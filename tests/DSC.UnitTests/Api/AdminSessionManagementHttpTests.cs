@@ -489,11 +489,226 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         );
     }
 
-    private void Authenticate(string role, long? userId = null)
+    [Fact]
+    public async Task SessionLifecycle_CreateEditCancel_RecordsHistoryAndBlocksEditsAndEnrollments()
+    {
+        // Rol sin permisos administrativos -> 403
+        Authenticate("SCOUT_LEADER", activeLeader.Id, participant1.Id);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync("/api/v1/admin/sessions/1/cancel", new { reason = "x" }))
+                .StatusCode
+        );
+
+        // 1. Crear programación con disertante interno como CAE
+        Authenticate("ADULT_RESOURCES_COORDINATOR", activeLeader.Id, activeLeader.PersonId);
+        using var createResp = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = 10,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facilityA.Id,
+                        instructor = new { type = "INTERNAL", userId = activeLeader.Id },
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var created = (await createResp.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        Assert.Equal("INTERNAL", created.Instructor?.Type);
+
+        // 2. Editar antes del fin cambiando a disertante externo
+        var adminSessions = (
+            await client.GetFromJsonAsync<AdminModuleSessionDto[]>(ListModuleSessionsUrl)
+        )!;
+        var blockId = Assert.Single(Assert.Single(adminSessions).Schedules).Id;
+
+        using var updateResp = await client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}",
+            new
+            {
+                capacity = 15,
+                isRegistrationOpen = true,
+                schedules = new[]
+                {
+                    new
+                    {
+                        id = blockId,
+                        partNumber = 1,
+                        sessionDate = "2026-12-06",
+                        startTime = "09:00:00",
+                        endTime = "13:00:00",
+                        facilityId = facilityB.Id,
+                        instructor = new
+                        {
+                            type = "EXTERNAL",
+                            externalName = "Dra. Elena Morales",
+                            externalPhone = "70712345",
+                            externalInstitution = "Cruz Roja",
+                        },
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
+
+        // 3. Cancelar con motivo explícito como ADMIN
+        Authenticate("ADMIN", activeLeader.Id, activeLeader.PersonId);
+        using var cancelResp = await client.PostAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}/cancel",
+            new { reason = "Clima adverso" }
+        );
+        Assert.Equal(HttpStatusCode.OK, cancelResp.StatusCode);
+        var cancelled = (await cancelResp.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
+        Assert.Equal("CANCELLED", cancelled.Status);
+        Assert.False(cancelled.IsRegistrationOpen);
+        Assert.False(cancelled.IsEditable);
+
+        // Historial persistido en BD (PLANNED inicial + CANCELLED)
+        var history = await db.TrainingModuleSessionStatusHistories
+            .AsNoTracking()
+            .Include(h => h.Status)
+            .SingleAsync(h => h.TrainingModuleSessionId == created.Id && h.Status.Code == "CANCELLED");
+        Assert.Equal("CANCELLED", history.Status.Code);
+        Assert.Equal(activeLeader.Id, history.ChangedByUserId);
+        Assert.Equal("Clima adverso", history.Reason);
+
+        // Calendario refleja CANCELLED
+        client.DefaultRequestHeaders.Authorization = null;
+        var calendar = (await client.GetFromJsonAsync<CalendarSessionDto[]>(CalendarUrl))!;
+        var calItem = Assert.Single(calendar, item => item.Id == created.Id);
+        Assert.Equal("CANCELLED", calItem.Status);
+
+        // Bloquea nuevas inscripciones -> 409
+        Authenticate("SCOUT_LEADER", activeLeader.Id, participant1.Id);
+        using var enrollResp = await client.PostAsync(
+            $"/api/v1/calendar/sessions/{created.Id}/enrollments",
+            null
+        );
+        Assert.Equal(HttpStatusCode.Conflict, enrollResp.StatusCode);
+
+        // Bloquea futuras ediciones, cambio de cupo y re-cancelación -> 409
+        Authenticate("ADMIN", activeLeader.Id);
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (
+                await client.PutAsJsonAsync(
+                    $"/api/v1/admin/sessions/{created.Id}",
+                    new
+                    {
+                        capacity = 20,
+                        schedules = new[]
+                        {
+                            new
+                            {
+                                id = blockId,
+                                partNumber = 1,
+                                sessionDate = "2026-12-08",
+                                startTime = "09:00:00",
+                                endTime = "13:00:00",
+                            },
+                        },
+                    }
+                )
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (
+                await client.PutAsJsonAsync(
+                    $"/api/v1/admin/sessions/{created.Id}/capacity",
+                    new { capacity = 25 }
+                )
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (
+                await client.PostAsJsonAsync(
+                    $"/api/v1/admin/sessions/{created.Id}/cancel",
+                    new { reason = "Segundo intento" }
+                )
+            ).StatusCode
+        );
+    }
+
+    [Fact]
+    public async Task CancelSession_AllowsEmptyBodyWithoutUserId_AndRejectsFinishedSessionWith409()
+    {
+        Authenticate("DISTRICT_SECRETARY");
+        using var createResp = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = 5,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-04",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                    },
+                },
+            }
+        );
+        var s1 = (await createResp.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+
+        using var emptyCancelResp = await client.PostAsync(
+            $"/api/v1/admin/sessions/{s1.Id}/cancel",
+            null
+        );
+        Assert.Equal(HttpStatusCode.OK, emptyCancelResp.StatusCode);
+        var cancelled = (await emptyCancelResp.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
+        Assert.Equal("CANCELLED", cancelled.Status);
+
+        var history = await db.TrainingModuleSessionStatusHistories
+            .AsNoTracking()
+            .SingleAsync(h => h.TrainingModuleSessionId == s1.Id && h.Status.Code == "CANCELLED");
+        Assert.Null(history.ChangedByUserId);
+        Assert.Null(history.Reason);
+
+        // Segunda sesión que ya finalizó cuando avanza el reloj -> 409
+        using var createResp2 = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = 5,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-02",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                    },
+                },
+            }
+        );
+        var s2 = (await createResp2.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+
+        clock.UtcNow = new DateTimeOffset(2026, 12, 2, 16, 30, 0, TimeSpan.Zero);
+        using var cancelAfterEndResp = await client.PostAsync(
+            $"/api/v1/admin/sessions/{s2.Id}/cancel",
+            null
+        );
+        Assert.Equal(HttpStatusCode.Conflict, cancelAfterEndResp.StatusCode);
+    }
+
+    private void Authenticate(string role, long? userId = null, long? personId = null)
     {
         var claims = new List<Claim> { new("roles", role) };
         if (userId is long id)
             claims.Add(new Claim("sub", id.ToString()));
+        if (personId is long pid)
+            claims.Add(new Claim("personId", pid.ToString()));
 
         var token = new JwtSecurityToken(
             claims: claims,

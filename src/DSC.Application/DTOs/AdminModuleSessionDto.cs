@@ -35,6 +35,11 @@ public record class AdminModuleSessionDto(
     bool IsEditable
 );
 
+/// <summary>
+/// Cuerpo opcional para cancelar una programación de módulo (`POST /api/v1/admin/sessions/{id}/cancel`).
+/// </summary>
+public record class CancelTrainingModuleSessionDto(string? Reason = null);
+
 internal static class AdminSessionMapping
 {
     public static AdminModuleSessionDto ToDto(TrainingModuleSession session, DateTimeOffset utcNow)

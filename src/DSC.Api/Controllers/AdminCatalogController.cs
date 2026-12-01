@@ -4,6 +4,7 @@ using DSC.Application.DTOs;
 using DSC.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace DSC.Api.Controllers;
 
@@ -22,6 +23,7 @@ public class AdminCatalogController(
     CreateTrainingModuleSessionCommandHandler createSessionHandler,
     ListAdminModuleSessionsQueryHandler listAdminSessionsHandler,
     UpdateTrainingModuleSessionCommandHandler updateSessionHandler,
+    CancelTrainingModuleSessionCommandHandler cancelSessionHandler,
     SearchInternalInstructorsQueryHandler searchInstructorsHandler
 ) : ControllerBase
 {
@@ -286,6 +288,34 @@ public class AdminCatalogController(
             cancellationToken
         );
         return Ok(updated);
+    }
+
+    /// <summary>
+    /// Cancela una programación existente antes de la finalización de su última sesión y registra la transición en historial.
+    /// </summary>
+    [HttpPost("sessions/{id:long}/cancel")]
+    [EndpointSummary("Cancela una programación existente (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Cambia el estado a CANCELLED, cierra inscripciones y registra la transición en training_module_session_status_history. Rechaza con 409 si ya finalizó, está cerrada o ya fue cancelada."
+    )]
+    [ProducesResponseType(typeof(AdminModuleSessionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminModuleSessionDto>> CancelSession(
+        [FromRoute] long id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)]
+            CancelTrainingModuleSessionDto? body,
+        CancellationToken cancellationToken
+    )
+    {
+        var cancelled = await cancelSessionHandler.HandleAsync(
+            new CancelTrainingModuleSessionCommand(id, body?.Reason),
+            cancellationToken
+        );
+        return Ok(cancelled);
     }
 
     [HttpPut("sessions/{id:long}/capacity")]

@@ -75,6 +75,17 @@ public class AdminCatalogControllerRouteTests
     }
 
     [Fact]
+    public void CancelSession_ShouldBeHttpPostUnderSessionsCancel()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.CancelSession)
+        );
+        var httpPost = method?.GetCustomAttribute<HttpPostAttribute>();
+        Assert.Equal("sessions/{id:long}/cancel", httpPost?.Template);
+        Assert.Null(method?.GetCustomAttribute<AuthorizeAttribute>());
+    }
+
+    [Fact]
     public void SearchInstructorCandidates_ShouldBeHttpGetUnderInstructorsCandidates()
     {
         var method = typeof(AdminCatalogController).GetMethod(
