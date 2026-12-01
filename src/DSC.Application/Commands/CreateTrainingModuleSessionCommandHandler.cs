@@ -62,6 +62,7 @@ public class CreateTrainingModuleSessionCommandHandler(
         if (
             command.Body.HasCapacity
             && !command.CanExpandCapacity
+            && defaultCapacity is not null
             && (capacity is null || capacity > defaultCapacity)
         )
             throw new CapacityPermissionException();
@@ -104,6 +105,9 @@ public class CreateTrainingModuleSessionCommandHandler(
                     StartTime = block.StartTime,
                     EndTime = block.EndTime,
                     FacilityId = block.FacilityId,
+                    CustomLocation = string.IsNullOrWhiteSpace(block.CustomLocation)
+                        ? null
+                        : block.CustomLocation.Trim(),
                     PartNumber = block.PartNumber,
                     PartTitle = string.IsNullOrWhiteSpace(block.PartTitle)
                         ? null
@@ -144,6 +148,14 @@ public class CreateTrainingModuleSessionCommandHandler(
             if (startsAt < nowBolivia)
                 throw new RequestValidationException(
                     "No se puede programar una sesión en una fecha u hora pasada."
+                );
+
+            if (
+                !string.IsNullOrWhiteSpace(block.CustomLocation)
+                && block.CustomLocation.Trim().Length > 200
+            )
+                throw new RequestValidationException(
+                    "La ubicación o enlace no puede superar los 200 caracteres."
                 );
         }
 

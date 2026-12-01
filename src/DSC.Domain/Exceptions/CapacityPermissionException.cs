@@ -3,5 +3,7 @@ namespace DSC.Domain.Exceptions;
 public sealed class CapacityPermissionException : Exception
 {
     public CapacityPermissionException()
-        : base("Solo ADMIN puede ampliar el cupo o establecerlo sin límite.") { }
+        : base(
+            "Solo ADMIN o CAE pueden ampliar el cupo o establecerlo sin límite cuando la sede tiene tope."
+        ) { }
 }

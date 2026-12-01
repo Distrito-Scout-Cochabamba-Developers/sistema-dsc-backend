@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<ListTrainingModulesQueryHandler>();
         services.AddScoped<GetTrainingModuleByIdQueryHandler>();
         services.AddScoped<ListTrainingLinesQueryHandler>();
+        services.AddScoped<ListFacilitiesQueryHandler>();
         services.AddScoped<ListTrainingLevelsQueryHandler>();
         services.AddScoped<GetTrainingLevelRequirementsQueryHandler>();
         services.AddScoped<ConfigureTrainingLevelRequirementsCommandHandler>();

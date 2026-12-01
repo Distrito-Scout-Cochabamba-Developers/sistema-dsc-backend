@@ -9,7 +9,8 @@ public record class WriteTrainingModuleScheduleDto(
     TimeOnly EndTime,
     long? FacilityId = null,
     short PartNumber = 1,
-    string? PartTitle = null
+    string? PartTitle = null,
+    string? CustomLocation = null
 );
 
 /// <summary>Alta de programación ligada a un módulo del catálogo de módulos.</summary>

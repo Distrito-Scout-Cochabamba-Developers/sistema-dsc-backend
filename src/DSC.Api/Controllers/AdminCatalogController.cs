@@ -15,6 +15,7 @@ public class AdminCatalogController(
     ListTrainingModulesQueryHandler listModulesHandler,
     GetTrainingModuleByIdQueryHandler getModuleHandler,
     ListTrainingLinesQueryHandler listTrainingLinesHandler,
+    ListFacilitiesQueryHandler listFacilitiesHandler,
     CreateTrainingModuleCommandHandler createHandler,
     UpdateTrainingModuleCommandHandler updateHandler,
     DeleteTrainingModuleCommandHandler deleteHandler,
@@ -175,6 +176,7 @@ public class AdminCatalogController(
                 id,
                 body,
                 User.IsInRole(CatalogAdminRoles.Admin)
+                    || User.IsInRole(SessionAdminRoles.AdultResourcesCoordinator)
             ),
             cancellationToken
         );
@@ -218,5 +220,24 @@ public class AdminCatalogController(
     {
         var lines = await listTrainingLinesHandler.HandleAsync(cancellationToken);
         return Ok(lines);
+    }
+
+    /// <summary>
+    /// Lista sedes activas disponibles para programar sesiones.
+    /// </summary>
+    [HttpGet("facilities")]
+    [EndpointSummary("Lista sedes activas (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Devuelve facility activas ordenadas por nombre."
+    )]
+    [ProducesResponseType(typeof(IReadOnlyList<FacilityDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<FacilityDto>>> ListFacilities(
+        CancellationToken cancellationToken
+    )
+    {
+        var facilities = await listFacilitiesHandler.HandleAsync(cancellationToken);
+        return Ok(facilities);
     }
 }

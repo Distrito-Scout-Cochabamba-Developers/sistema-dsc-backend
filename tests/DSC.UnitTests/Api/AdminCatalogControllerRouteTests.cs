@@ -55,7 +55,8 @@ public class AdminCatalogControllerRouteTests
     public void AdminTrainingLevelsController_ShouldRequireTrainingLevelAdminRolesUnderV1AdminTrainingLevels()
     {
         var route = typeof(AdminTrainingLevelsController).GetCustomAttribute<RouteAttribute>();
-        var authorize = typeof(AdminTrainingLevelsController).GetCustomAttribute<AuthorizeAttribute>();
+        var authorize =
+            typeof(AdminTrainingLevelsController).GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.Equal("v1/admin/training-levels", route?.Template);
         Assert.Equal(TrainingLevelAdminRoles.PolicyRoles, authorize?.Roles);
@@ -80,6 +81,15 @@ public class AdminCatalogControllerRouteTests
             nameof(AdminCatalogController.ListTrainingLines)
         );
         Assert.Equal("training-lines", method?.GetCustomAttribute<HttpGetAttribute>()?.Template);
+    }
+
+    [Fact]
+    public void ListFacilities_ShouldBeHttpGetFacilities()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.ListFacilities)
+        );
+        Assert.Equal("facilities", method?.GetCustomAttribute<HttpGetAttribute>()?.Template);
     }
 
     [Fact]

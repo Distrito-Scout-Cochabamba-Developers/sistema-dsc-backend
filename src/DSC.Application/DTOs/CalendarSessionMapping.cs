@@ -33,6 +33,24 @@ internal static class CalendarSessionMapping
         var facility = blocks
             .Select(block => block.Facility)
             .FirstOrDefault(item => item is not null);
+        var facilityLocation = string.IsNullOrWhiteSpace(facility?.Name)
+            ? (
+                string.IsNullOrWhiteSpace(facility?.PhysicalAddress)
+                    ? null
+                    : facility.PhysicalAddress.Trim()
+            )
+            : facility.Name.Trim();
+        var customLocation = blocks
+            .Select(block => block.CustomLocation)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
+            ?.Trim();
+        var location = (facilityLocation, customLocation) switch
+        {
+            (not null, not null) => $"{facilityLocation} · {customLocation}",
+            (not null, null) => facilityLocation,
+            (null, not null) => customLocation,
+            _ => null,
+        };
         var line = session
             .TrainingModule.ModuleLines.Select(link => link.TrainingLine)
             .OrderBy(item => item.Code)
@@ -51,7 +69,7 @@ internal static class CalendarSessionMapping
             line?.Name ?? string.Empty,
             At(first.SessionDate, first.StartTime),
             At(last.SessionDate, last.EndTime),
-            facility?.Name ?? facility?.PhysicalAddress,
+            location,
             statusCode,
             capacity,
             enrolledCount,
