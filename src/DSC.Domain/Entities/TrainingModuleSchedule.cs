@@ -17,4 +17,5 @@ public class TrainingModuleSchedule
     // Navegación
     public TrainingModuleSession Session { get; set; } = null!;
     public Facility? Facility { get; set; }
+    public TrainingModuleInstructor? Instructor { get; set; }
 }
