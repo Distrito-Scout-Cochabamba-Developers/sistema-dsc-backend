@@ -252,12 +252,7 @@ public class AdminCatalogController(
     )
     {
         var created = await createSessionHandler.HandleAsync(
-            new CreateTrainingModuleSessionCommand(
-                id,
-                body,
-                User.IsInRole(CatalogAdminRoles.Admin)
-                    || User.IsInRole(SessionAdminRoles.AdultResourcesCoordinator)
-            ),
+            new CreateTrainingModuleSessionCommand(id, body, CanCurrentUserExpandCapacity()),
             cancellationToken
         );
         return Created($"/api/v1/calendar/sessions/{created.Id}", created);
@@ -284,11 +279,15 @@ public class AdminCatalogController(
     )
     {
         var updated = await updateSessionHandler.HandleAsync(
-            new UpdateTrainingModuleSessionCommand(id, body),
+            new UpdateTrainingModuleSessionCommand(id, body, CanCurrentUserExpandCapacity()),
             cancellationToken
         );
         return Ok(updated);
     }
+
+    private bool CanCurrentUserExpandCapacity() =>
+        User.IsInRole(CatalogAdminRoles.Admin)
+        || User.IsInRole(SessionAdminRoles.AdultResourcesCoordinator);
 
     /// <summary>
     /// Cancela una programación existente antes de la finalización de su última sesión y registra la transición en historial.

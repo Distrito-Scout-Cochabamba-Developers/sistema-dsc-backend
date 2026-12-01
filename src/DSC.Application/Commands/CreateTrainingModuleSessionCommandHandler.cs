@@ -10,8 +10,7 @@ namespace DSC.Application.Commands;
 public record class CreateTrainingModuleSessionCommand(
     long TrainingModuleId,
     WriteTrainingModuleSessionDto Body,
-    bool CanExpandCapacity = false,
-    long? ChangedByUserId = null
+    bool CanExpandCapacity = false
 );
 
 public class CreateTrainingModuleSessionCommandHandler(
@@ -43,28 +42,22 @@ public class CreateTrainingModuleSessionCommandHandler(
             cancellationToken
         );
 
-        var firstFacility = schedules
-            .Where(block => block.FacilityId.HasValue)
-            .OrderBy(block => block.PartNumber)
-            .ThenBy(block => block.SessionDate)
-            .ThenBy(block => block.StartTime)
-            .FirstOrDefault();
-        int? defaultCapacity =
-            firstFacility is not null
-            && facilities[firstFacility.FacilityId!.Value].Capacity is short facilityCapacity
-                ? Math.Max(0, (int)facilityCapacity)
-                : null;
+        var defaultCapacity = TrainingModuleSessionWriter.GetDefaultFacilityCapacity(
+            schedules,
+            facilities
+        );
         var capacity = command.Body.HasCapacity ? command.Body.Capacity : defaultCapacity;
         if (capacity is < 0)
             throw new RequestValidationException("El cupo no puede ser negativo.");
 
-        if (
-            command.Body.HasCapacity
-            && !command.CanExpandCapacity
-            && defaultCapacity is not null
-            && (capacity is null || capacity > defaultCapacity)
-        )
-            throw new CapacityPermissionException();
+        if (command.Body.HasCapacity)
+        {
+            TrainingModuleSessionWriter.EnsureCapacityPermission(
+                command.CanExpandCapacity,
+                defaultCapacity,
+                capacity
+            );
+        }
 
         var statusCode = string.IsNullOrWhiteSpace(command.Body.StatusCode)
             ? CalendarSessionMapping.DefaultSessionStatusCode
@@ -90,7 +83,7 @@ public class CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleSessionStatusHistory
             {
                 StatusId = status.Id,
-                ChangedByUserId = command.ChangedByUserId ?? currentUser?.Id,
+                ChangedByUserId = currentUser?.Id,
                 ChangedAt = nowUtc.UtcDateTime,
             }
         );

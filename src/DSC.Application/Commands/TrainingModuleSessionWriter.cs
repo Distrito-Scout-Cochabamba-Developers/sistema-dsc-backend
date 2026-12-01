@@ -8,14 +8,37 @@ namespace DSC.Application.Commands;
 
 internal static class TrainingModuleSessionWriter
 {
-    internal sealed record ResolvedInstructorSpec(
-        InstructorType Type,
-        long? PersonId,
-        long? UserId,
-        string? ExternalName,
-        string? ExternalPhone,
-        string? ExternalInstitution
-    );
+    public static int? GetDefaultFacilityCapacity(
+        IEnumerable<WriteTrainingModuleScheduleDto> schedules,
+        IReadOnlyDictionary<long, Facility> facilities
+    )
+    {
+        var firstFacility = schedules
+            .Where(block => block.FacilityId.HasValue)
+            .OrderBy(block => block.PartNumber)
+            .ThenBy(block => block.SessionDate)
+            .ThenBy(block => block.StartTime)
+            .FirstOrDefault();
+
+        return firstFacility is not null
+            && facilities[firstFacility.FacilityId!.Value].Capacity is short facilityCapacity
+            ? Math.Max(0, (int)facilityCapacity)
+            : null;
+    }
+
+    public static void EnsureCapacityPermission(
+        bool canExpandCapacity,
+        int? facilityCapacityLimit,
+        int? resultingCapacity
+    )
+    {
+        if (
+            !canExpandCapacity
+            && facilityCapacityLimit is not null
+            && (resultingCapacity is null || resultingCapacity > facilityCapacityLimit)
+        )
+            throw new CapacityPermissionException();
+    }
 
     public static async Task<Dictionary<long, Facility>> LoadFacilitiesAsync(
         ITrainingModuleSessionRepository sessionRepository,
@@ -50,7 +73,7 @@ internal static class TrainingModuleSessionWriter
             );
     }
 
-    public static async Task<ResolvedInstructorSpec> ResolveInstructorAsync(
+    public static async Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveInstructorAsync(
         ITrainingModuleSessionRepository sessionRepository,
         WriteTrainingModuleInstructorDto dto,
         IDictionary<(long? UserId, long? PersonId), User> cache,
@@ -113,7 +136,7 @@ internal static class TrainingModuleSessionWriter
                 user = loaded;
             }
 
-            return new ResolvedInstructorSpec(
+            return new TrainingModuleSession.InstructorAssignmentSpec(
                 InstructorType.Internal,
                 user.PersonId,
                 user.Id,
@@ -159,7 +182,7 @@ internal static class TrainingModuleSessionWriter
                 "La institución del disertante externo no puede superar 150 caracteres."
             );
 
-        return new ResolvedInstructorSpec(
+        return new TrainingModuleSession.InstructorAssignmentSpec(
             InstructorType.External,
             null,
             null,
@@ -171,16 +194,16 @@ internal static class TrainingModuleSessionWriter
 
     public static void ApplyToEntity(
         TrainingModuleInstructor entity,
-        ResolvedInstructorSpec spec
-    )
-    {
-        entity.InstructorType = spec.Type;
-        entity.PersonId = spec.PersonId;
-        entity.UserId = spec.UserId;
-        entity.ExternalName = spec.ExternalName;
-        entity.ExternalPhone = spec.ExternalPhone;
-        entity.ExternalInstitution = spec.ExternalInstitution;
-    }
+        TrainingModuleSession.InstructorAssignmentSpec spec
+    ) =>
+        entity.ApplyAssignment(
+            spec.Type,
+            spec.PersonId,
+            spec.UserId,
+            spec.ExternalName,
+            spec.ExternalPhone,
+            spec.ExternalInstitution
+        );
 
     public static string? NormalizeOptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

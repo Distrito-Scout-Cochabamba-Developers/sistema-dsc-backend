@@ -375,7 +375,7 @@ public class AdminSessionManagementHandlerTests
             await db.TrainingModuleEnrollments.CountAsync(e => e.TrainingModuleSessionId == session.Id)
         );
 
-        // 2. Pasar cupo a null (sin límite) también funciona
+        // 2. Pasar cupo a null (sin límite) cuando CanExpandCapacity es true también funciona
         var unlimited = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
@@ -398,7 +398,8 @@ public class AdminSessionManagementHandlerTests
                 )
                 {
                     Capacity = null,
-                }
+                },
+                CanExpandCapacity: true
             )
         );
         Assert.Null(unlimited.Capacity);
@@ -793,6 +794,103 @@ public class AdminSessionManagementHandlerTests
                 new CancelTrainingModuleSessionCommand(session.Id, new string('a', 256))
             )
         );
+    }
+
+    [Fact]
+    public async Task UpdateSession_EnforcesCanExpandCapacityOnFiniteFacility()
+    {
+        using var db = CreateDb();
+        var seed = await SeedAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var session = new TrainingModuleSession
+        {
+            TrainingModuleId = seed.Module.Id,
+            TrainingModuleSessionStatusId = 1,
+            IsRegistrationOpen = true,
+            Capacity = 10,
+            Schedules =
+            [
+                new TrainingModuleSchedule
+                {
+                    PartNumber = 1,
+                    SessionDate = new DateOnly(2026, 12, 5),
+                    StartTime = new TimeOnly(8, 30),
+                    EndTime = new TimeOnly(12, 30),
+                    FacilityId = seed.FacilityA.Id, // cap 25
+                },
+            ],
+        };
+        db.TrainingModuleSessions.Add(session);
+        await db.SaveChangesAsync();
+
+        var blockId = session.Schedules.Single().Id;
+        var handler = new UpdateTrainingModuleSessionCommandHandler(
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        await Assert.ThrowsAsync<CapacityPermissionException>(() =>
+            handler.HandleAsync(
+                new UpdateTrainingModuleSessionCommand(
+                    session.Id,
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            FacilityId: seed.FacilityA.Id,
+                            Id: blockId
+                        ),
+                    ])
+                    {
+                        Capacity = 26,
+                    },
+                    CanExpandCapacity: false
+                )
+            )
+        );
+
+        await Assert.ThrowsAsync<CapacityPermissionException>(() =>
+            handler.HandleAsync(
+                new UpdateTrainingModuleSessionCommand(
+                    session.Id,
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            FacilityId: seed.FacilityA.Id,
+                            Id: blockId
+                        ),
+                    ])
+                    {
+                        Capacity = null,
+                    },
+                    CanExpandCapacity: false
+                )
+            )
+        );
+
+        // Sin sede con tope finito, incluso CanExpandCapacity=false puede quitar límite
+        var virtualUpdated = await handler.HandleAsync(
+            new UpdateTrainingModuleSessionCommand(
+                session.Id,
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        CustomLocation: "Virtual",
+                        Id: blockId
+                    ),
+                ])
+                {
+                    Capacity = null,
+                },
+                CanExpandCapacity: false
+            )
+        );
+        Assert.Null(virtualUpdated.Capacity);
     }
 
     private sealed record SeedContext(

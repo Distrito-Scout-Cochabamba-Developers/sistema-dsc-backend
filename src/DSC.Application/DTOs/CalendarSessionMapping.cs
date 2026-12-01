@@ -31,27 +31,17 @@ internal static class CalendarSessionMapping
 
         var first = blocks[0];
         var last = blocks[^1];
-        var facility = blocks
-            .Select(block => block.Facility)
-            .FirstOrDefault(item => item is not null);
-        var facilityLocation = string.IsNullOrWhiteSpace(facility?.Name)
-            ? (
-                string.IsNullOrWhiteSpace(facility?.PhysicalAddress)
-                    ? null
-                    : facility.PhysicalAddress.Trim()
-            )
-            : facility.Name.Trim();
-        var customLocation = blocks
-            .Select(block => block.CustomLocation)
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
-            ?.Trim();
-        var location = (facilityLocation, customLocation) switch
+        var locationParts = new List<string>();
+        var seenLocations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var block in blocks)
         {
-            (not null, not null) => $"{facilityLocation} · {customLocation}",
-            (not null, null) => facilityLocation,
-            (null, not null) => customLocation,
-            _ => null,
-        };
+            foreach (var part in BlockLocationParts(block))
+            {
+                if (seenLocations.Add(part))
+                    locationParts.Add(part);
+            }
+        }
+        var location = locationParts.Count > 0 ? string.Join(" · ", locationParts) : null;
         var line = session
             .TrainingModule.ModuleLines.Select(link => link.TrainingLine)
             .OrderBy(item => item.Code)
@@ -81,6 +71,23 @@ internal static class CalendarSessionMapping
             instructors.FirstOrDefault(),
             instructors
         );
+    }
+
+    private static IEnumerable<string> BlockLocationParts(TrainingModuleSchedule block)
+    {
+        var facility = block.Facility;
+        var facilityLocation = string.IsNullOrWhiteSpace(facility?.Name)
+            ? (
+                string.IsNullOrWhiteSpace(facility?.PhysicalAddress)
+                    ? null
+                    : facility.PhysicalAddress.Trim()
+            )
+            : facility.Name.Trim();
+        if (facilityLocation is not null)
+            yield return facilityLocation;
+
+        if (!string.IsNullOrWhiteSpace(block.CustomLocation))
+            yield return block.CustomLocation.Trim();
     }
 
     internal static CalendarSessionInstructorDto MapInstructor(TrainingModuleInstructor instructor) =>

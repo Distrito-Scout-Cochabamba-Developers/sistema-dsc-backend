@@ -1,3 +1,4 @@
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 
 namespace DSC.Domain.Entities;
@@ -60,44 +61,223 @@ public class TrainingModuleSession
     /// </summary>
     public bool CanEditAt(DateTimeOffset utcNow) => !IsImmutableAt(utcNow);
 
-    /// <summary>
-    /// Valida que la programación no esté cerrada, cancelada ni finalizada; de lo contrario
-    /// lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict).
-    /// </summary>
-    public void EnsureCanEdit(DateTimeOffset utcNow)
+    public sealed record InstructorAssignmentSpec(
+        InstructorType Type,
+        long? PersonId,
+        long? UserId,
+        string? ExternalName,
+        string? ExternalPhone,
+        string? ExternalInstitution
+    );
+
+    public sealed record ScheduleSyncSpec(
+        TrainingModuleSchedule? ExistingSchedule,
+        DateOnly SessionDate,
+        TimeOnly StartTime,
+        TimeOnly EndTime,
+        long? FacilityId,
+        string? CustomLocation,
+        short PartNumber,
+        string? PartTitle,
+        InstructorAssignmentSpec? Instructor
+    );
+
+    public sealed record ScheduleSyncRemovals(
+        IReadOnlyList<TrainingModuleSchedule> RemovedSchedules,
+        IReadOnlyList<TrainingModuleInstructor> RemovedInstructors
+    );
+
+    private void EnsureMutableAt(DateTimeOffset utcNow, string action, string cancelledMessage)
     {
         var status = Status?.Code?.ToUpperInvariant();
         if (status is "CANCELLED")
-            throw new InvalidOperationException("No se puede modificar una programación cancelada.");
+            throw new InvalidOperationException(cancelledMessage);
 
         if (status is "CLOSED")
-            throw new InvalidOperationException("No se puede modificar una programación cerrada.");
+            throw new InvalidOperationException(
+                $"No se puede {action} una programación cerrada."
+            );
 
         var endsAt = GetLastScheduleEndsAt();
         if (endsAt.HasValue && utcNow >= endsAt.Value)
             throw new InvalidOperationException(
-                "No se puede modificar una programación que ya finalizó."
+                $"No se puede {action} una programación que ya finalizó."
             );
     }
+
+    /// <summary>
+    /// Valida que la programación no esté cerrada, cancelada ni finalizada; de lo contrario
+    /// lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict).
+    /// </summary>
+    public void EnsureCanEdit(DateTimeOffset utcNow) =>
+        EnsureMutableAt(utcNow, "modificar", "No se puede modificar una programación cancelada.");
 
     /// <summary>
     /// Valida que la programación siga vigente y no esté cerrada ni cancelada; de lo contrario
     /// lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict).
     /// </summary>
-    public void EnsureCanCancel(DateTimeOffset utcNow)
+    public void EnsureCanCancel(DateTimeOffset utcNow) =>
+        EnsureMutableAt(utcNow, "cancelar", "La programación ya fue cancelada.");
+
+    /// <summary>
+    /// Actualiza cupo y apertura de inscripciones validando que el nuevo cupo no sea negativo ni
+    /// menor al número actual de inscritos.
+    /// </summary>
+    public void UpdateDetails(bool hasCapacity, int? capacity, bool? isRegistrationOpen)
     {
-        var status = Status?.Code?.ToUpperInvariant();
-        if (status is "CANCELLED")
-            throw new InvalidOperationException("La programación ya fue cancelada.");
+        if (hasCapacity)
+        {
+            if (capacity is < 0)
+                throw new RequestValidationException("El cupo no puede ser negativo.");
 
-        if (status is "CLOSED")
-            throw new InvalidOperationException("No se puede cancelar una programación cerrada.");
+            if (capacity is int cap && cap < Enrollments.Count)
+                throw new InvalidOperationException(
+                    $"El cupo ({cap}) no puede ser menor a la cantidad actual de inscritos ({Enrollments.Count})."
+                );
 
-        var endsAt = GetLastScheduleEndsAt();
-        if (endsAt.HasValue && utcNow >= endsAt.Value)
-            throw new InvalidOperationException(
-                "No se puede cancelar una programación que ya finalizó."
+            Capacity = capacity;
+        }
+
+        if (isRegistrationOpen.HasValue)
+            IsRegistrationOpen = isRegistrationOpen.Value;
+    }
+
+    /// <summary>
+    /// Sincroniza los bloques horarios y sus disertantes asignados preservando inscripciones y
+    /// evaluaciones existentes; devuelve las entidades desvinculadas que deben eliminarse del repositorio.
+    /// </summary>
+    public ScheduleSyncRemovals SyncSchedules(
+        IReadOnlyList<ScheduleSyncSpec> specs,
+        DateTimeOffset utcNow
+    )
+    {
+        var removedSchedules = new List<TrainingModuleSchedule>();
+        var removedInstructors = new List<TrainingModuleInstructor>();
+        var survivingIds = specs
+            .Where(item => item.ExistingSchedule is not null)
+            .Select(item => item.ExistingSchedule!.Id)
+            .ToHashSet();
+
+        // Quitar primero instructores ligados a bloques eliminados para respetar DeleteBehavior.Restrict.
+        foreach (var oldSchedule in Schedules.Where(s => !survivingIds.Contains(s.Id)).ToArray())
+        {
+            var boundInstructors = Instructors
+                .Where(i => i.TrainingModuleScheduleId == oldSchedule.Id)
+                .ToArray();
+            foreach (var instructor in boundInstructors)
+            {
+                if (instructor.Evaluations.Count > 0)
+                {
+                    instructor.TrainingModuleScheduleId = null;
+                }
+                else
+                {
+                    Instructors.Remove(instructor);
+                    removedInstructors.Add(instructor);
+                }
+            }
+
+            Schedules.Remove(oldSchedule);
+            removedSchedules.Add(oldSchedule);
+        }
+
+        foreach (var spec in specs)
+        {
+            TrainingModuleSchedule schedule;
+            if (spec.ExistingSchedule is not null)
+            {
+                schedule = spec.ExistingSchedule;
+                schedule.SessionDate = spec.SessionDate;
+                schedule.StartTime = spec.StartTime;
+                schedule.EndTime = spec.EndTime;
+                schedule.FacilityId = spec.FacilityId;
+                schedule.CustomLocation = spec.CustomLocation;
+                schedule.PartNumber = spec.PartNumber;
+                schedule.PartTitle = spec.PartTitle;
+            }
+            else
+            {
+                schedule = new TrainingModuleSchedule
+                {
+                    TrainingModuleSessionId = Id,
+                    SessionDate = spec.SessionDate,
+                    StartTime = spec.StartTime,
+                    EndTime = spec.EndTime,
+                    FacilityId = spec.FacilityId,
+                    CustomLocation = spec.CustomLocation,
+                    PartNumber = spec.PartNumber,
+                    PartTitle = spec.PartTitle,
+                };
+                Schedules.Add(schedule);
+            }
+
+            var existingInstructor = Instructors.FirstOrDefault(item =>
+                item.TrainingModuleScheduleId == schedule.Id && schedule.Id > 0
             );
+
+            if (spec.Instructor is not null)
+            {
+                if (existingInstructor is not null)
+                {
+                    existingInstructor.ApplyAssignment(
+                        spec.Instructor.Type,
+                        spec.Instructor.PersonId,
+                        spec.Instructor.UserId,
+                        spec.Instructor.ExternalName,
+                        spec.Instructor.ExternalPhone,
+                        spec.Instructor.ExternalInstitution
+                    );
+                }
+                else
+                {
+                    var createdInstructor = new TrainingModuleInstructor
+                    {
+                        TrainingModuleSessionId = Id,
+                        Schedule = schedule,
+                        InvitedAt = utcNow.UtcDateTime,
+                    };
+                    createdInstructor.ApplyAssignment(
+                        spec.Instructor.Type,
+                        spec.Instructor.PersonId,
+                        spec.Instructor.UserId,
+                        spec.Instructor.ExternalName,
+                        spec.Instructor.ExternalPhone,
+                        spec.Instructor.ExternalInstitution
+                    );
+                    Instructors.Add(createdInstructor);
+                }
+            }
+            else if (existingInstructor is not null)
+            {
+                if (existingInstructor.Evaluations.Count > 0)
+                    throw new InvalidOperationException(
+                        "No se puede quitar un disertante que ya tiene evaluaciones registradas."
+                    );
+
+                Instructors.Remove(existingInstructor);
+                removedInstructors.Add(existingInstructor);
+            }
+        }
+
+        // Limpiar instructores heredados sin bloque si ahora cada bloque define el suyo.
+        if (specs.Any(spec => spec.Instructor is not null))
+        {
+            foreach (
+                var legacy in Instructors
+                    .Where(item =>
+                        item.Id > 0
+                        && item.TrainingModuleScheduleId is null
+                        && item.Evaluations.Count == 0
+                    )
+                    .ToArray()
+            )
+            {
+                Instructors.Remove(legacy);
+                removedInstructors.Add(legacy);
+            }
+        }
+
+        return new ScheduleSyncRemovals(removedSchedules, removedInstructors);
     }
 
     /// <summary>

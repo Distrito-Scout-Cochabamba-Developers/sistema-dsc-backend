@@ -26,4 +26,24 @@ public class TrainingModuleInstructor
     public Person? Person { get; set; }
     public User? User { get; set; }
     public ICollection<TrainingModuleEvaluation> Evaluations { get; set; } = [];
+
+    /// <summary>
+    /// Actualiza el tipo y los datos internos o externos del disertante asignado.
+    /// </summary>
+    public void ApplyAssignment(
+        InstructorType type,
+        long? personId,
+        long? userId,
+        string? externalName,
+        string? externalPhone,
+        string? externalInstitution
+    )
+    {
+        InstructorType = type;
+        PersonId = personId;
+        UserId = userId;
+        ExternalName = externalName;
+        ExternalPhone = externalPhone;
+        ExternalInstitution = externalInstitution;
+    }
 }

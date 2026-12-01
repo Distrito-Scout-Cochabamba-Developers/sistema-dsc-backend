@@ -21,7 +21,7 @@ public class ListAdminModuleSessionsQueryHandler(
             _ =
                 await moduleRepository.GetByIdAsync(query.ModuleId.Value, cancellationToken)
                 ?? throw new KeyNotFoundException(
-                    $"No se encontró ningún módulo de capacitación con el id '{query.ModuleId.Value}'."
+                    $"No se encontró ningún módulo de formación con el id '{query.ModuleId.Value}'."
                 );
         }
 

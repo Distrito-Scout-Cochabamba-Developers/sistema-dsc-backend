@@ -7,7 +7,8 @@ namespace DSC.Application.Commands;
 
 public record class UpdateTrainingModuleSessionCommand(
     long SessionId,
-    WriteTrainingModuleSessionDto Body
+    WriteTrainingModuleSessionDto Body,
+    bool CanExpandCapacity = false
 );
 
 public class UpdateTrainingModuleSessionCommandHandler(
@@ -98,171 +99,64 @@ public class UpdateTrainingModuleSessionCommandHandler(
                 "La última sesión debe finalizar en una fecha y hora posterior a la actual."
             );
 
-        if (command.Body.HasCapacity)
-        {
-            var nextCapacity = command.Body.Capacity;
-            if (nextCapacity is < 0)
-                throw new RequestValidationException("El cupo no puede ser negativo.");
-
-            if (nextCapacity is int cap && cap < session.Enrollments.Count)
-                throw new InvalidOperationException(
-                    $"El cupo ({cap}) no puede ser menor a la cantidad actual de inscritos ({session.Enrollments.Count})."
-                );
-        }
-
-        _ = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
+        var facilities = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
             sessionRepository,
             incomingSchedules,
             cancellationToken
         );
 
-        var validatedUsersByKey = new Dictionary<(long? UserId, long? PersonId), User>();
-        var resolvedInstructors = new List<TrainingModuleSessionWriter.ResolvedInstructorSpec?>(
-            matchedSchedules.Count
+        var facilityCapacityLimit = TrainingModuleSessionWriter.GetDefaultFacilityCapacity(
+            incomingSchedules,
+            facilities
         );
-        foreach (var (block, _) in matchedSchedules)
+        var resultingCapacity = command.Body.HasCapacity
+            ? command.Body.Capacity
+            : session.Capacity;
+        TrainingModuleSessionWriter.EnsureCapacityPermission(
+            command.CanExpandCapacity,
+            facilityCapacityLimit,
+            resultingCapacity
+        );
+
+        var validatedUsersByKey = new Dictionary<(long? UserId, long? PersonId), User>();
+        var syncSpecs = new List<TrainingModuleSession.ScheduleSyncSpec>(matchedSchedules.Count);
+        foreach (var (block, existing) in matchedSchedules)
         {
             var instructorDto = block.Instructor ?? command.Body.Instructor;
-            if (instructorDto is null)
-            {
-                resolvedInstructors.Add(null);
-                continue;
-            }
-
-            resolvedInstructors.Add(
-                await TrainingModuleSessionWriter.ResolveInstructorAsync(
+            var instructorSpec = instructorDto is null
+                ? null
+                : await TrainingModuleSessionWriter.ResolveInstructorAsync(
                     sessionRepository,
                     instructorDto,
                     validatedUsersByKey,
                     cancellationToken
+                );
+
+            syncSpecs.Add(
+                new TrainingModuleSession.ScheduleSyncSpec(
+                    existing,
+                    block.SessionDate,
+                    block.StartTime,
+                    block.EndTime,
+                    block.FacilityId,
+                    TrainingModuleSessionWriter.NormalizeOptionalText(block.CustomLocation),
+                    block.PartNumber,
+                    TrainingModuleSessionWriter.NormalizeOptionalText(block.PartTitle),
+                    instructorSpec
                 )
             );
         }
 
-        if (command.Body.HasCapacity)
-            session.Capacity = command.Body.Capacity;
-
-        if (command.Body.IsRegistrationOpen.HasValue)
-            session.IsRegistrationOpen = command.Body.IsRegistrationOpen.Value;
-
-        var survivingIds = matchedSchedules
-            .Where(item => item.Existing is not null)
-            .Select(item => item.Existing!.Id)
-            .ToHashSet();
-
-        // Quitar primero instructores ligados a bloques eliminados para respetar DeleteBehavior.Restrict.
-        foreach (var oldSchedule in session.Schedules.Where(s => !survivingIds.Contains(s.Id)).ToArray())
-        {
-            var boundInstructors = session
-                .Instructors.Where(i => i.TrainingModuleScheduleId == oldSchedule.Id)
-                .ToArray();
-            foreach (var instructor in boundInstructors)
-            {
-                if (instructor.Evaluations.Count > 0)
-                {
-                    instructor.TrainingModuleScheduleId = null;
-                }
-                else
-                {
-                    session.Instructors.Remove(instructor);
-                    sessionRepository.RemoveInstructor(instructor);
-                }
-            }
-
-            session.Schedules.Remove(oldSchedule);
-            sessionRepository.RemoveSchedule(oldSchedule);
-        }
-
-        for (var i = 0; i < matchedSchedules.Count; i++)
-        {
-            var (block, existing) = matchedSchedules[i];
-            var instructorSpec = resolvedInstructors[i];
-
-            TrainingModuleSchedule schedule;
-            if (existing is not null)
-            {
-                existing.SessionDate = block.SessionDate;
-                existing.StartTime = block.StartTime;
-                existing.EndTime = block.EndTime;
-                existing.FacilityId = block.FacilityId;
-                existing.CustomLocation = TrainingModuleSessionWriter.NormalizeOptionalText(
-                    block.CustomLocation
-                );
-                existing.PartNumber = block.PartNumber;
-                existing.PartTitle = TrainingModuleSessionWriter.NormalizeOptionalText(
-                    block.PartTitle
-                );
-                schedule = existing;
-            }
-            else
-            {
-                schedule = new TrainingModuleSchedule
-                {
-                    TrainingModuleSessionId = session.Id,
-                    SessionDate = block.SessionDate,
-                    StartTime = block.StartTime,
-                    EndTime = block.EndTime,
-                    FacilityId = block.FacilityId,
-                    CustomLocation = TrainingModuleSessionWriter.NormalizeOptionalText(
-                        block.CustomLocation
-                    ),
-                    PartNumber = block.PartNumber,
-                    PartTitle = TrainingModuleSessionWriter.NormalizeOptionalText(block.PartTitle),
-                };
-                session.Schedules.Add(schedule);
-            }
-
-            var existingInstructor = session.Instructors.FirstOrDefault(item =>
-                item.TrainingModuleScheduleId == schedule.Id && schedule.Id > 0
-            );
-
-            if (instructorSpec is not null)
-            {
-                if (existingInstructor is not null)
-                {
-                    TrainingModuleSessionWriter.ApplyToEntity(existingInstructor, instructorSpec);
-                }
-                else
-                {
-                    var createdInstructor = new TrainingModuleInstructor
-                    {
-                        TrainingModuleSessionId = session.Id,
-                        Schedule = schedule,
-                        InvitedAt = nowUtc.UtcDateTime,
-                    };
-                    TrainingModuleSessionWriter.ApplyToEntity(createdInstructor, instructorSpec);
-                    session.Instructors.Add(createdInstructor);
-                }
-            }
-            else if (existingInstructor is not null)
-            {
-                if (existingInstructor.Evaluations.Count > 0)
-                    throw new InvalidOperationException(
-                        "No se puede quitar un disertante que ya tiene evaluaciones registradas."
-                    );
-
-                session.Instructors.Remove(existingInstructor);
-                sessionRepository.RemoveInstructor(existingInstructor);
-            }
-        }
-
-        // Limpiar instructores heredados sin bloque si ahora cada bloque define el suyo.
-        if (resolvedInstructors.Any(spec => spec is not null))
-        {
-            foreach (
-                var legacy in session
-                    .Instructors.Where(item =>
-                        item.Id > 0
-                        && item.TrainingModuleScheduleId is null
-                        && item.Evaluations.Count == 0
-                    )
-                    .ToArray()
-            )
-            {
-                session.Instructors.Remove(legacy);
-                sessionRepository.RemoveInstructor(legacy);
-            }
-        }
+        session.UpdateDetails(
+            command.Body.HasCapacity,
+            command.Body.Capacity,
+            command.Body.IsRegistrationOpen
+        );
+        var removals = session.SyncSchedules(syncSpecs, nowUtc);
+        foreach (var instructor in removals.RemovedInstructors)
+            sessionRepository.RemoveInstructor(instructor);
+        foreach (var schedule in removals.RemovedSchedules)
+            sessionRepository.RemoveSchedule(schedule);
 
         await sessionRepository.SaveChangesAsync(cancellationToken);
 

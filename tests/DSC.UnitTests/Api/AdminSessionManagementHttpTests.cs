@@ -702,6 +702,124 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         Assert.Equal(HttpStatusCode.Conflict, cancelAfterEndResp.StatusCode);
     }
 
+    [Fact]
+    public async Task PutSession_EnforcesCapacityPermissionForDistrictSecretary_AndProjectsDistinctBlockLocations()
+    {
+        // DISTRICT_SECRETARY crea sesión en facilityA (tope 25) con cupo 20
+        Authenticate("DISTRICT_SECRETARY");
+        using var createResp = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = 20,
+                schedules = new[]
+                {
+                    new
+                    {
+                        partNumber = 1,
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facilityA.Id,
+                        customLocation = "Salón 1",
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var created = (await createResp.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        var adminSessions = (
+            await client.GetFromJsonAsync<AdminModuleSessionDto[]>(ListModuleSessionsUrl)
+        )!;
+        var blockId = Assert.Single(Assert.Single(adminSessions).Schedules).Id;
+
+        // DISTRICT_SECRETARY no puede ampliar cupo sobre tope de sede ni quitar límite vía PUT -> 403
+        using var raiseResp = await client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}",
+            new
+            {
+                capacity = 30,
+                schedules = new[]
+                {
+                    new
+                    {
+                        id = blockId,
+                        partNumber = 1,
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facilityA.Id,
+                        customLocation = "Salón 1",
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, raiseResp.StatusCode);
+
+        using var unlimitedResp = await client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}",
+            new
+            {
+                capacity = (int?)null,
+                schedules = new[]
+                {
+                    new
+                    {
+                        id = blockId,
+                        partNumber = 1,
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facilityA.Id,
+                        customLocation = "Salón 1",
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, unlimitedResp.StatusCode);
+
+        // CAE sí puede ampliar cupo sobre el tope y agregar un segundo bloque con ubicación distinta
+        Authenticate("ADULT_RESOURCES_COORDINATOR");
+        using var caeResp = await client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}",
+            new
+            {
+                capacity = 35,
+                schedules = new object[]
+                {
+                    new
+                    {
+                        id = blockId,
+                        partNumber = 1,
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facilityA.Id,
+                        customLocation = "Salón 1",
+                    },
+                    new
+                    {
+                        partNumber = 2,
+                        sessionDate = "2026-12-06",
+                        startTime = "14:00:00",
+                        endTime = "18:00:00",
+                        facilityId = facilityB.Id,
+                        customLocation = "Patio",
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.OK, caeResp.StatusCode);
+        var updated = (await caeResp.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
+        Assert.Equal(35, updated.Capacity);
+        Assert.Equal(2, updated.Schedules.Count);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        var calendar = (await client.GetFromJsonAsync<CalendarSessionDto[]>(CalendarUrl))!;
+        var calItem = Assert.Single(calendar, item => item.Id == created.Id);
+        Assert.Equal("Casa Distrital · Salón 1 · Campo Escuela · Patio", calItem.Location);
+    }
+
     private void Authenticate(string role, long? userId = null, long? personId = null)
     {
         var claims = new List<Claim> { new("roles", role) };
