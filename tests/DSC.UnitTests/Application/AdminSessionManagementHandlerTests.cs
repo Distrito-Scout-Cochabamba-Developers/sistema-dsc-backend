@@ -653,6 +653,148 @@ public class AdminSessionManagementHandlerTests
         );
     }
 
+    [Fact]
+    public async Task CancelSession_BeforeEnd_ShouldTransitionToCancelledCloseRegistrationAndRecordStatusHistory()
+    {
+        using var db = CreateDb();
+        var seed = await SeedAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var currentUser = new StubCurrentUser(seed.InstructorUser.Id);
+
+        var session = new TrainingModuleSession
+        {
+            TrainingModuleId = seed.Module.Id,
+            TrainingModuleSessionStatusId = 1, // PLANNED
+            IsRegistrationOpen = true,
+            Capacity = 20,
+            Schedules =
+            [
+                new TrainingModuleSchedule
+                {
+                    PartNumber = 1,
+                    SessionDate = new DateOnly(2026, 12, 5),
+                    StartTime = new TimeOnly(8, 30),
+                    EndTime = new TimeOnly(12, 30),
+                },
+            ],
+        };
+        db.TrainingModuleSessions.Add(session);
+        await db.SaveChangesAsync();
+
+        var repo = new TrainingModuleSessionRepository(db);
+        var handler = new CancelTrainingModuleSessionCommandHandler(repo, currentUser, clock);
+
+        var result = await handler.HandleAsync(
+            new CancelTrainingModuleSessionCommand(session.Id, "  Falta de disponibilidad de sede  ")
+        );
+
+        Assert.Equal("CANCELLED", result.Status);
+        Assert.False(result.IsRegistrationOpen);
+        Assert.False(result.IsEditable);
+
+        var history = await db.TrainingModuleSessionStatusHistories
+            .Include(h => h.Status)
+            .SingleAsync(h => h.TrainingModuleSessionId == session.Id);
+        Assert.Equal("CANCELLED", history.Status.Code);
+        Assert.Equal(seed.InstructorUser.Id, history.ChangedByUserId);
+        Assert.Equal("Falta de disponibilidad de sede", history.Reason);
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, history.ChangedAt);
+    }
+
+    [Theory]
+    [InlineData("FINISHED_AT_END")]
+    [InlineData("AFTER_END")]
+    [InlineData("CLOSED")]
+    [InlineData("CANCELLED")]
+    public async Task CancelSession_WhenFinishedClosedOrAlreadyCancelled_ShouldThrowInvalidOperationException(
+        string scenario
+    )
+    {
+        using var db = CreateDb();
+        var seed = await SeedAsync(db);
+
+        var nowUtc = scenario switch
+        {
+            "FINISHED_AT_END" => new DateTimeOffset(2026, 12, 1, 16, 0, 0, TimeSpan.Zero),
+            "AFTER_END" => new DateTimeOffset(2026, 12, 1, 16, 0, 1, TimeSpan.Zero),
+            _ => new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero),
+        };
+        short statusId = scenario switch
+        {
+            "CLOSED" => 3,
+            "CANCELLED" => 4,
+            _ => 2,
+        };
+
+        var session = new TrainingModuleSession
+        {
+            TrainingModuleId = seed.Module.Id,
+            TrainingModuleSessionStatusId = statusId,
+            IsRegistrationOpen = true,
+            Capacity = 10,
+            Schedules =
+            [
+                new TrainingModuleSchedule
+                {
+                    PartNumber = 1,
+                    SessionDate = new DateOnly(2026, 12, 1),
+                    StartTime = new TimeOnly(8, 0),
+                    EndTime = new TimeOnly(12, 0),
+                },
+            ],
+        };
+        db.TrainingModuleSessions.Add(session);
+        await db.SaveChangesAsync();
+
+        var repo = new TrainingModuleSessionRepository(db);
+        var handler = new CancelTrainingModuleSessionCommandHandler(
+            repo,
+            new StubCurrentUser(seed.InstructorUser.Id),
+            new FixedTimeProvider(nowUtc)
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(new CancelTrainingModuleSessionCommand(session.Id, "Motivo"))
+        );
+    }
+
+    [Fact]
+    public async Task CancelSession_WhenReasonExceeds255Chars_ShouldThrowRequestValidationException()
+    {
+        using var db = CreateDb();
+        var seed = await SeedAsync(db);
+        var session = new TrainingModuleSession
+        {
+            TrainingModuleId = seed.Module.Id,
+            TrainingModuleSessionStatusId = 1,
+            IsRegistrationOpen = true,
+            Schedules =
+            [
+                new TrainingModuleSchedule
+                {
+                    PartNumber = 1,
+                    SessionDate = new DateOnly(2026, 12, 5),
+                    StartTime = new TimeOnly(8, 30),
+                    EndTime = new TimeOnly(12, 30),
+                },
+            ],
+        };
+        db.TrainingModuleSessions.Add(session);
+        await db.SaveChangesAsync();
+
+        var handler = new CancelTrainingModuleSessionCommandHandler(
+            new TrainingModuleSessionRepository(db),
+            new StubCurrentUser(null),
+            new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero))
+        );
+
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
+            handler.HandleAsync(
+                new CancelTrainingModuleSessionCommand(session.Id, new string('a', 256))
+            )
+        );
+    }
+
     private sealed record SeedContext(
         TrainingModule Module,
         User InstructorUser,
@@ -665,5 +807,16 @@ public class AdminSessionManagementHandlerTests
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class StubCurrentUser(long? id) : DSC.Application.Interfaces.ICurrentUser
+    {
+        public long? Id => id;
+        public long? PersonId => id;
+        public string? Username => null;
+        public string? Email => null;
+        public IEnumerable<string> Roles => [];
+        public bool IsAuthenticated => id.HasValue;
+        public bool IsInRole(string role) => false;
     }
 }
