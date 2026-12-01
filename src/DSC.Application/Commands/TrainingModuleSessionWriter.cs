@@ -1,0 +1,200 @@
+using DSC.Application.DTOs;
+using DSC.Domain.Entities;
+using DSC.Domain.Enums;
+using DSC.Domain.Exceptions;
+using DSC.Domain.Repositories;
+
+namespace DSC.Application.Commands;
+
+internal static class TrainingModuleSessionWriter
+{
+    internal sealed record ResolvedInstructorSpec(
+        InstructorType Type,
+        long? PersonId,
+        long? UserId,
+        string? ExternalName,
+        string? ExternalPhone,
+        string? ExternalInstitution
+    );
+
+    public static async Task<Dictionary<long, Facility>> LoadFacilitiesAsync(
+        ITrainingModuleSessionRepository sessionRepository,
+        IEnumerable<WriteTrainingModuleScheduleDto> schedules,
+        CancellationToken cancellationToken
+    )
+    {
+        var facilities = new Dictionary<long, Facility>();
+        foreach (var id in schedules.Select(block => block.FacilityId).OfType<long>().Distinct())
+        {
+            facilities[id] =
+                await sessionRepository.GetFacilityByIdAsync(id, cancellationToken)
+                ?? throw new KeyNotFoundException($"No se encontró la sede con el id '{id}'.");
+        }
+
+        return facilities;
+    }
+
+    public static void ValidateBlockBasics(WriteTrainingModuleScheduleDto block)
+    {
+        if (block.EndTime <= block.StartTime)
+            throw new RequestValidationException(
+                "La hora de fin debe ser posterior a la hora de inicio."
+            );
+
+        if (
+            !string.IsNullOrWhiteSpace(block.CustomLocation)
+            && block.CustomLocation.Trim().Length > 200
+        )
+            throw new RequestValidationException(
+                "La ubicación o enlace no puede superar los 200 caracteres."
+            );
+    }
+
+    public static async Task<ResolvedInstructorSpec> ResolveInstructorAsync(
+        ITrainingModuleSessionRepository sessionRepository,
+        WriteTrainingModuleInstructorDto dto,
+        IDictionary<(long? UserId, long? PersonId), User> cache,
+        CancellationToken cancellationToken
+    )
+    {
+        var type = ParseInstructorType(dto.Type);
+        if (type == InstructorType.Internal)
+        {
+            if (
+                !string.IsNullOrWhiteSpace(dto.ExternalName)
+                || !string.IsNullOrWhiteSpace(dto.ExternalPhone)
+                || !string.IsNullOrWhiteSpace(dto.ExternalInstitution)
+            )
+            {
+                throw new RequestValidationException(
+                    "Un disertante interno no debe incluir datos de disertante externo."
+                );
+            }
+
+            if (!dto.UserId.HasValue && !dto.PersonId.HasValue)
+            {
+                throw new RequestValidationException(
+                    "Debes seleccionar un dirigente con cuenta activa como disertante interno."
+                );
+            }
+
+            var cacheKey = (dto.UserId, dto.PersonId);
+            if (!cache.TryGetValue(cacheKey, out var user))
+            {
+                var loaded = await sessionRepository.GetInstructorCandidateUserAsync(
+                    dto.UserId,
+                    dto.PersonId,
+                    cancellationToken
+                );
+
+                if (
+                    loaded is null
+                    || loaded.Person is null
+                    || !string.Equals(
+                        loaded.UserStatus?.Code,
+                        "ACTIVE",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        loaded.Person.FormationCondition,
+                        "ROVER",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || (dto.UserId.HasValue && loaded.Id != dto.UserId.Value)
+                    || (dto.PersonId.HasValue && loaded.PersonId != dto.PersonId.Value)
+                )
+                {
+                    throw new RequestValidationException(
+                        "El disertante interno seleccionado no existe o no tiene una cuenta activa."
+                    );
+                }
+
+                cache[cacheKey] = loaded;
+                user = loaded;
+            }
+
+            return new ResolvedInstructorSpec(
+                InstructorType.Internal,
+                user.PersonId,
+                user.Id,
+                null,
+                null,
+                null
+            );
+        }
+
+        if (dto.UserId.HasValue || dto.PersonId.HasValue)
+        {
+            throw new RequestValidationException(
+                "Un disertante externo no debe vincularse a una cuenta de usuario ni persona."
+            );
+        }
+
+        var externalName = dto.ExternalName?.Trim();
+        var externalPhone = dto.ExternalPhone?.Trim();
+        var externalInstitution = string.IsNullOrWhiteSpace(dto.ExternalInstitution)
+            ? null
+            : dto.ExternalInstitution.Trim();
+
+        if (string.IsNullOrWhiteSpace(externalName))
+            throw new RequestValidationException("El nombre del disertante externo es obligatorio.");
+
+        if (externalName.Length > 150)
+            throw new RequestValidationException(
+                "El nombre del disertante externo no puede superar 150 caracteres."
+            );
+
+        if (string.IsNullOrWhiteSpace(externalPhone))
+            throw new RequestValidationException(
+                "El teléfono del disertante externo es obligatorio."
+            );
+
+        if (externalPhone.Length > 40)
+            throw new RequestValidationException(
+                "El teléfono del disertante externo no puede superar 40 caracteres."
+            );
+
+        if (externalInstitution is { Length: > 150 })
+            throw new RequestValidationException(
+                "La institución del disertante externo no puede superar 150 caracteres."
+            );
+
+        return new ResolvedInstructorSpec(
+            InstructorType.External,
+            null,
+            null,
+            externalName,
+            externalPhone,
+            externalInstitution
+        );
+    }
+
+    public static void ApplyToEntity(
+        TrainingModuleInstructor entity,
+        ResolvedInstructorSpec spec
+    )
+    {
+        entity.InstructorType = spec.Type;
+        entity.PersonId = spec.PersonId;
+        entity.UserId = spec.UserId;
+        entity.ExternalName = spec.ExternalName;
+        entity.ExternalPhone = spec.ExternalPhone;
+        entity.ExternalInstitution = spec.ExternalInstitution;
+    }
+
+    public static string? NormalizeOptionalText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static InstructorType ParseInstructorType(string? rawType)
+    {
+        if (string.Equals(rawType?.Trim(), "INTERNAL", StringComparison.OrdinalIgnoreCase))
+            return InstructorType.Internal;
+
+        if (string.Equals(rawType?.Trim(), "EXTERNAL", StringComparison.OrdinalIgnoreCase))
+            return InstructorType.External;
+
+        throw new RequestValidationException(
+            "El tipo de disertante debe ser INTERNAL o EXTERNAL."
+        );
+    }
+}

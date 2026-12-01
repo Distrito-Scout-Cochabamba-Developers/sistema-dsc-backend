@@ -24,7 +24,17 @@ public interface ITrainingModuleSessionRepository
         CancellationToken cancellationToken = default
     );
 
+    Task<IReadOnlyList<TrainingModuleSession>> ListForAdminAsync(
+        long? moduleId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<TrainingModuleSession?> GetByIdForCalendarAsync(
+        long id,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<TrainingModuleSession?> GetByIdForEditAsync(
         long id,
         CancellationToken cancellationToken = default
     );
@@ -80,9 +90,16 @@ public interface ITrainingModuleSessionRepository
         CancellationToken cancellationToken = default
     );
 
+    void RemoveSchedule(TrainingModuleSchedule schedule);
+
+    void RemoveInstructor(TrainingModuleInstructor instructor);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
     Task ExpandCapacityAsync(
         long sessionId,
         int? capacity,
+        DateTimeOffset? utcNow = null,
         CancellationToken cancellationToken = default
     );
 

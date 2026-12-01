@@ -24,6 +24,62 @@ public class TrainingModuleSession
     public ICollection<TrainingModuleInstructor> Instructors { get; set; } = [];
     public ICollection<TrainingModuleEnrollment> Enrollments { get; set; } = [];
 
+    /// <summary>Desfase horario fijo de Cochabamba (<c>America/La_Paz</c>, UTC-04:00).</summary>
+    public static readonly TimeSpan BoliviaOffset = TimeSpan.FromHours(-4);
+
+    /// <summary>
+    /// Instante de finalización de la última sesión según los horarios registrados en <c>-04:00</c>.
+    /// </summary>
+    public DateTimeOffset? GetLastScheduleEndsAt()
+    {
+        if (Schedules.Count == 0)
+            return null;
+
+        return Schedules.Max(block => new DateTimeOffset(
+            block.SessionDate.ToDateTime(block.EndTime),
+            BoliviaOffset
+        ));
+    }
+
+    /// <summary>
+    /// Indica si la programación es inmutable en el instante <paramref name="utcNow"/>
+    /// por estar cerrada, cancelada o haber alcanzado el fin de su última sesión.
+    /// </summary>
+    public bool IsImmutableAt(DateTimeOffset utcNow)
+    {
+        var status = Status?.Code?.ToUpperInvariant();
+        if (status is "CANCELLED" or "CLOSED")
+            return true;
+
+        var endsAt = GetLastScheduleEndsAt();
+        return endsAt.HasValue && utcNow >= endsAt.Value;
+    }
+
+    /// <summary>
+    /// Indica si la programación aún puede editarse en el instante <paramref name="utcNow"/>.
+    /// </summary>
+    public bool CanEditAt(DateTimeOffset utcNow) => !IsImmutableAt(utcNow);
+
+    /// <summary>
+    /// Valida que la programación no esté cerrada, cancelada ni finalizada; de lo contrario
+    /// lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict).
+    /// </summary>
+    public void EnsureCanEdit(DateTimeOffset utcNow)
+    {
+        var status = Status?.Code?.ToUpperInvariant();
+        if (status is "CANCELLED")
+            throw new InvalidOperationException("No se puede modificar una programación cancelada.");
+
+        if (status is "CLOSED")
+            throw new InvalidOperationException("No se puede modificar una programación cerrada.");
+
+        var endsAt = GetLastScheduleEndsAt();
+        if (endsAt.HasValue && utcNow >= endsAt.Value)
+            throw new InvalidOperationException(
+                "No se puede modificar una programación que ya finalizó."
+            );
+    }
+
     /// <summary>
     /// Reglas de ventana, duplicado y cupo propio de la programación. Debe
     /// invocarse sobre una lectura bloqueada y con <see cref="Enrollments"/>

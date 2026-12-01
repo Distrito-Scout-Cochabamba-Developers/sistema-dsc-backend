@@ -45,6 +45,36 @@ public class AdminCatalogControllerRouteTests
     }
 
     [Fact]
+    public void ListAdminSessions_ShouldBeHttpGetUnderSessions()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.ListSessions)
+        );
+        var httpGet = method?.GetCustomAttribute<HttpGetAttribute>();
+        Assert.Equal("sessions", httpGet?.Template);
+    }
+
+    [Fact]
+    public void ListModuleSessions_ShouldBeHttpGetUnderModules()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.ListModuleSessions)
+        );
+        var httpGet = method?.GetCustomAttribute<HttpGetAttribute>();
+        Assert.Equal("modules/{id:long}/sessions", httpGet?.Template);
+    }
+
+    [Fact]
+    public void UpdateSession_ShouldBeHttpPutUnderSessions()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.UpdateSession)
+        );
+        var httpPut = method?.GetCustomAttribute<HttpPutAttribute>();
+        Assert.Equal("sessions/{id:long}", httpPut?.Template);
+    }
+
+    [Fact]
     public void SearchInstructorCandidates_ShouldBeHttpGetUnderInstructorsCandidates()
     {
         var method = typeof(AdminCatalogController).GetMethod(

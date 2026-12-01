@@ -23,7 +23,8 @@ public record class WriteTrainingModuleScheduleDto(
     short PartNumber = 1,
     string? PartTitle = null,
     string? CustomLocation = null,
-    WriteTrainingModuleInstructorDto? Instructor = null
+    WriteTrainingModuleInstructorDto? Instructor = null,
+    long? Id = null
 );
 
 /// <summary>Alta de programación ligada a un módulo del catálogo de módulos.</summary>
