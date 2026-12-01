@@ -30,10 +30,36 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         return await query.OrderBy(session => session.Id).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TrainingModuleSession>> ListForAdminAsync(
+        long? moduleId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var query = CalendarQuery();
+        if (moduleId.HasValue)
+            query = query.Where(session => session.TrainingModuleId == moduleId.Value);
+
+        return await query.OrderBy(session => session.Id).ToListAsync(cancellationToken);
+    }
+
     public Task<TrainingModuleSession?> GetByIdForCalendarAsync(
         long id,
         CancellationToken cancellationToken = default
     ) => CalendarQuery().FirstOrDefaultAsync(session => session.Id == id, cancellationToken);
+
+    public Task<TrainingModuleSession?> GetByIdForEditAsync(
+        long id,
+        CancellationToken cancellationToken = default
+    ) =>
+        dbContext
+            .TrainingModuleSessions.Include(session => session.Status)
+            .Include(session => session.TrainingModule)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.Facility)
+            .Include(session => session.Instructors)
+                .ThenInclude(instructor => instructor.Evaluations)
+            .Include(session => session.Enrollments)
+            .FirstOrDefaultAsync(session => session.Id == id, cancellationToken);
 
     public Task<TrainingModuleSessionStatus?> GetStatusByCodeAsync(
         string code,
@@ -220,6 +246,15 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public void RemoveSchedule(TrainingModuleSchedule schedule) =>
+        dbContext.TrainingModuleSchedules.Remove(schedule);
+
+    public void RemoveInstructor(TrainingModuleInstructor instructor) =>
+        dbContext.TrainingModuleInstructors.Remove(instructor);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        dbContext.SaveChangesAsync(cancellationToken);
+
     public async Task<TrainingModuleEnrollment> EnrollAsync(
         SessionEnrollmentRequest request,
         CancellationToken cancellationToken = default
@@ -312,9 +347,22 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
     public async Task ExpandCapacityAsync(
         long sessionId,
         int? capacity,
+        DateTimeOffset? utcNow = null,
         CancellationToken cancellationToken = default
     )
     {
+        var loaded =
+            await dbContext
+                .TrainingModuleSessions.AsNoTracking()
+                .Include(item => item.Status)
+                .Include(item => item.Schedules)
+                .FirstOrDefaultAsync(item => item.Id == sessionId, cancellationToken)
+            ?? throw new KeyNotFoundException(
+                $"No se encontró la programación con el id '{sessionId}'."
+            );
+
+        loaded.EnsureCanEdit(utcNow ?? DateTimeOffset.UtcNow);
+
         var session = dbContext.TrainingModuleSessions.Where(item => item.Id == sessionId);
         var updated = await session
             .Where(item => capacity == null || (item.Capacity != null && item.Capacity <= capacity))
@@ -324,11 +372,6 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             );
         if (updated != 0)
             return;
-
-        if (!await session.AnyAsync(cancellationToken))
-            throw new KeyNotFoundException(
-                $"No se encontró la programación con el id '{sessionId}'."
-            );
 
         throw new InvalidOperationException("La ampliación no puede reducir el cupo actual.");
     }

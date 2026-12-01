@@ -4,7 +4,8 @@ using DSC.Domain.Repositories;
 namespace DSC.Application.Commands;
 
 public class ExpandTrainingModuleSessionCapacityCommandHandler(
-    ITrainingModuleSessionRepository repository
+    ITrainingModuleSessionRepository repository,
+    TimeProvider? timeProvider = null
 )
 {
     public Task HandleAsync(
@@ -16,6 +17,7 @@ public class ExpandTrainingModuleSessionCapacityCommandHandler(
         if (capacity is < 0)
             throw new RequestValidationException("El cupo no puede ser negativo.");
 
-        return repository.ExpandCapacityAsync(sessionId, capacity, cancellationToken);
+        var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        return repository.ExpandCapacityAsync(sessionId, capacity, utcNow, cancellationToken);
     }
 }

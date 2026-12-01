@@ -20,6 +20,8 @@ public class AdminCatalogController(
     UpdateTrainingModuleCommandHandler updateHandler,
     DeleteTrainingModuleCommandHandler deleteHandler,
     CreateTrainingModuleSessionCommandHandler createSessionHandler,
+    ListAdminModuleSessionsQueryHandler listAdminSessionsHandler,
+    UpdateTrainingModuleSessionCommandHandler updateSessionHandler,
     SearchInternalInstructorsQueryHandler searchInstructorsHandler
 ) : ControllerBase
 {
@@ -181,6 +183,54 @@ public class AdminCatalogController(
     }
 
     /// <summary>
+    /// Lista todas las programaciones para gestión administrativa (opcionalmente filtradas por módulo).
+    /// </summary>
+    [HttpGet("sessions")]
+    [EndpointSummary("Lista programaciones de módulos (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Devuelve programaciones con sus bloques horarios, disertante, cupo/inscritos e indicador de editabilidad."
+    )]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminModuleSessionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<AdminModuleSessionDto>>> ListSessions(
+        [FromQuery] long? moduleId,
+        CancellationToken cancellationToken
+    )
+    {
+        var sessions = await listAdminSessionsHandler.HandleAsync(
+            new ListAdminModuleSessionsQuery(moduleId),
+            cancellationToken
+        );
+        return Ok(sessions);
+    }
+
+    /// <summary>
+    /// Lista las programaciones de un módulo específico.
+    /// </summary>
+    [HttpGet("modules/{id:long}/sessions")]
+    [EndpointSummary("Lista programaciones de un módulo (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Devuelve las programaciones del módulo con bloques detallados, lugar, cupo/inscritos, disertante e indicador isEditable."
+    )]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminModuleSessionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<AdminModuleSessionDto>>> ListModuleSessions(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        var sessions = await listAdminSessionsHandler.HandleAsync(
+            new ListAdminModuleSessionsQuery(id),
+            cancellationToken
+        );
+        return Ok(sessions);
+    }
+
+    /// <summary>
     /// Crea una programación con bloques de horario para un módulo del catálogo de módulos.
     /// </summary>
     [HttpPost("modules/{id:long}/sessions")]
@@ -209,6 +259,33 @@ public class AdminCatalogController(
             cancellationToken
         );
         return Created($"/api/v1/calendar/sessions/{created.Id}", created);
+    }
+
+    /// <summary>
+    /// Edita una programación existente antes de la finalización de su última sesión y mientras no esté cerrada ni cancelada.
+    /// </summary>
+    [HttpPut("sessions/{id:long}")]
+    [EndpointSummary("Edita una programación existente (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Permite modificar fechas/horarios, lugar, disertantes y cupo (>= inscritos o null) hasta antes del fin de la última sesión en -04:00."
+    )]
+    [ProducesResponseType(typeof(AdminModuleSessionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminModuleSessionDto>> UpdateSession(
+        [FromRoute] long id,
+        [FromBody] WriteTrainingModuleSessionDto body,
+        CancellationToken cancellationToken
+    )
+    {
+        var updated = await updateSessionHandler.HandleAsync(
+            new UpdateTrainingModuleSessionCommand(id, body),
+            cancellationToken
+        );
+        return Ok(updated);
     }
 
     [HttpPut("sessions/{id:long}/capacity")]

@@ -6,7 +6,7 @@ namespace DSC.Application.DTOs;
 internal static class CalendarSessionMapping
 {
     /// <summary>Hora de pared de Cochabamba; los schedules no guardan zona.</summary>
-    internal static readonly TimeSpan BoliviaOffset = TimeSpan.FromHours(-4);
+    internal static readonly TimeSpan BoliviaOffset = TrainingModuleSession.BoliviaOffset;
 
     internal const string AuthenticatedEnrollmentSourceCode = "AUTHENTICATED_USER";
     internal const string AuthenticatedEnrollmentSourceName = "Usuario autenticado";
@@ -83,6 +83,27 @@ internal static class CalendarSessionMapping
         );
     }
 
+    internal static CalendarSessionInstructorDto MapInstructor(TrainingModuleInstructor instructor) =>
+        instructor.InstructorType == InstructorType.External
+            ? new CalendarSessionInstructorDto(
+                "EXTERNAL",
+                instructor.ExternalName ?? string.Empty,
+                instructor.ExternalPhone,
+                instructor.ExternalInstitution,
+                null,
+                null,
+                instructor.Schedule?.PartNumber
+            )
+            : new CalendarSessionInstructorDto(
+                "INTERNAL",
+                instructor.Person?.FullName ?? string.Empty,
+                null,
+                null,
+                instructor.PersonId,
+                instructor.UserId,
+                instructor.Schedule?.PartNumber
+            );
+
     private static IReadOnlyList<CalendarSessionInstructorDto> MapInstructors(
         TrainingModuleSession session
     ) =>
@@ -91,27 +112,7 @@ internal static class CalendarSessionMapping
             .ThenBy(instructor => instructor.Schedule?.SessionDate)
             .ThenBy(instructor => instructor.Schedule?.StartTime)
             .ThenBy(instructor => instructor.Id)
-            .Select(instructor =>
-                instructor.InstructorType == InstructorType.External
-                    ? new CalendarSessionInstructorDto(
-                        "EXTERNAL",
-                        instructor.ExternalName ?? string.Empty,
-                        instructor.ExternalPhone,
-                        instructor.ExternalInstitution,
-                        null,
-                        null,
-                        instructor.Schedule?.PartNumber
-                    )
-                    : new CalendarSessionInstructorDto(
-                        "INTERNAL",
-                        instructor.Person?.FullName ?? string.Empty,
-                        null,
-                        null,
-                        instructor.PersonId,
-                        instructor.UserId,
-                        instructor.Schedule?.PartNumber
-                    )
-            )
+            .Select(MapInstructor)
             .ToArray();
 
     internal static string MapStatus(string? catalogCode, int? remainingSeats)
