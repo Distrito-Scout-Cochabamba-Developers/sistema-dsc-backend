@@ -70,9 +70,11 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
         var handler = new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         );
 
         var result = await handler.HandleAsync(
@@ -94,7 +96,7 @@ public class CalendarSessionHandlerTests
         Assert.Equal(module.Id.ToString(), result.ModuleCode);
         Assert.Equal("Primeros auxilios", result.ModuleName);
         Assert.Equal("PJ", result.ModuleTypeCode);
-        Assert.Equal("OPEN", result.Status);
+        Assert.Equal("SCHEDULED", result.Status);
         Assert.Equal(new TimeSpan(-4, 0, 0), result.StartsAt.Offset);
         Assert.Equal(8, result.StartsAt.Hour);
         Assert.Equal(30, result.StartsAt.Minute);
@@ -104,7 +106,7 @@ public class CalendarSessionHandlerTests
     }
 
     [Fact]
-    public async Task Create_WhenOpenStatusMissing_ShouldInsertCatalogRow()
+    public async Task Create_WhenPlannedStatusMissing_ShouldInsertCatalogRow()
     {
         using var db = CreateDb();
         db.TrainingLines.Add(new TrainingLine(1, "PJ", "Programa de Jóvenes"));
@@ -116,9 +118,11 @@ public class CalendarSessionHandlerTests
         db.TrainingModules.Add(module);
         await db.SaveChangesAsync();
 
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
         var handler = new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         );
 
         var result = await handler.HandleAsync(
@@ -136,8 +140,8 @@ public class CalendarSessionHandlerTests
             )
         );
 
-        Assert.Equal("OPEN", result.Status);
-        Assert.Equal("OPEN", db.TrainingModuleSessionStatuses.Single().Code);
+        Assert.Equal("SCHEDULED", result.Status);
+        Assert.Equal("PLANNED", db.TrainingModuleSessionStatuses.Single().Code);
     }
 
     [Fact]
@@ -165,9 +169,11 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
         var create = new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         );
         await create.HandleAsync(
             new CreateTrainingModuleSessionCommand(
@@ -215,9 +221,11 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
         var created = await new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
@@ -238,6 +246,7 @@ public class CalendarSessionHandlerTests
 
         var result = await enroll.HandleAsync(new EnrollInCalendarSessionCommand(created.Id));
 
+        Assert.Equal("SCHEDULED", result.Session.Status);
         Assert.True(result.EnrollmentId > 0);
         Assert.True(result.Session.IsEnrolled);
         Assert.Equal(1, result.Session.EnrolledCount);
@@ -248,9 +257,11 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
         var created = await new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
@@ -283,9 +294,11 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
         var created = await new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
@@ -338,9 +351,11 @@ public class CalendarSessionHandlerTests
         );
         await db.SaveChangesAsync();
 
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
         var created = await new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingModuleSessionRepository(db)
+            new TrainingModuleSessionRepository(db),
+            clock
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
@@ -384,6 +399,155 @@ public class CalendarSessionHandlerTests
             repository,
             user
         );
+    }
+
+    [Fact]
+    public async Task Create_WithoutStatusCode_ShouldDefaultToPlannedAndRecordStatusHistory()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var nowUtc = new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero); // 10:00 -04:00
+        var clock = new FixedTimeProvider(nowUtc);
+        var currentUser = new FakeCurrentUser { Id = 42, PersonId = 4 };
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock,
+            currentUser
+        );
+
+        var result = await handler.HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30)
+                        ),
+                    ]
+                )
+            )
+        );
+
+        Assert.Equal("SCHEDULED", result.Status);
+        var persisted = await db
+            .TrainingModuleSessions.Include(s => s.Status)
+            .Include(s => s.StatusHistories)
+            .SingleAsync(s => s.Id == result.Id);
+        Assert.Equal("PLANNED", persisted.Status.Code);
+        var history = Assert.Single(persisted.StatusHistories);
+        Assert.Equal(persisted.TrainingModuleSessionStatusId, history.StatusId);
+        Assert.Equal(42L, history.ChangedByUserId);
+        Assert.Equal(nowUtc.UtcDateTime, history.ChangedAt);
+    }
+
+    [Fact]
+    public async Task Create_WhenStartIsInPastInBolivia_ShouldThrowRequestValidationException()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        // 2026-12-01T01:00:00Z == 2026-11-30 21:00:00 -04:00 (Cochabamba)
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
+            handler.HandleAsync(
+                new CreateTrainingModuleSessionCommand(
+                    module.Id,
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 30),
+                                new TimeOnly(20, 30),
+                                new TimeOnly(22, 0)
+                            ),
+                        ]
+                    )
+                )
+            )
+        );
+    }
+
+    [Fact]
+    public async Task Create_WhenUserUnauthenticated_ShouldRecordStatusHistoryWithNullUser()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var nowUtc = new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero);
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            new FixedTimeProvider(nowUtc),
+            new FakeCurrentUser { Id = null, PersonId = null }
+        );
+
+        var result = await handler.HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30)
+                        ),
+                    ]
+                )
+            )
+        );
+
+        var history = await db.TrainingModuleSessionStatusHistories.SingleAsync(
+            h => h.TrainingModuleSessionId == result.Id
+        );
+        Assert.Null(history.ChangedByUserId);
+    }
+
+    [Fact]
+    public async Task Create_WhenSecondBlockIsInPast_ShouldThrowRequestValidationException()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
+            handler.HandleAsync(
+                new CreateTrainingModuleSessionCommand(
+                    module.Id,
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                PartNumber: 1
+                            ),
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 29),
+                                new TimeOnly(14, 0),
+                                new TimeOnly(16, 0),
+                                PartNumber: 2
+                            ),
+                        ]
+                    )
+                )
+            )
+        );
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     private sealed class FakeCurrentUser : ICurrentUser

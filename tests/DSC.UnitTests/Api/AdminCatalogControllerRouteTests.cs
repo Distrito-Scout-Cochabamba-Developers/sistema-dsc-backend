@@ -12,15 +12,26 @@ namespace DSC.UnitTests.Api;
 public class AdminCatalogControllerRouteTests
 {
     [Fact]
-    public void Controller_ShouldRequireCatalogAdminRolesUnderV1Admin()
+    public void Controller_ShouldRequireSessionAdminRolesUnderV1Admin()
     {
         var route = typeof(AdminCatalogController).GetCustomAttribute<RouteAttribute>();
         var authorize = typeof(AdminCatalogController).GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.Equal("v1/admin", route?.Template);
-        Assert.Equal(CatalogAdminRoles.PolicyRoles, authorize?.Roles);
+        Assert.Equal(SessionAdminRoles.PolicyRoles, authorize?.Roles);
         var tags = typeof(AdminCatalogController).GetCustomAttribute<TagsAttribute>();
         Assert.Equal(OpenApiTags.Modules, tags?.Tags.Single());
+    }
+
+    [Theory]
+    [InlineData(nameof(AdminCatalogController.CreateModule))]
+    [InlineData(nameof(AdminCatalogController.UpdateModule))]
+    [InlineData(nameof(AdminCatalogController.DeleteModule))]
+    public void CatalogWriteEndpoints_ShouldRemainRestrictedToCatalogAdminRoles(string actionName)
+    {
+        var method = typeof(AdminCatalogController).GetMethod(actionName);
+        var authorize = method?.GetCustomAttribute<AuthorizeAttribute>();
+        Assert.Equal(CatalogAdminRoles.PolicyRoles, authorize?.Roles);
     }
 
     [Fact]
