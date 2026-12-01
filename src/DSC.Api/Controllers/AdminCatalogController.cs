@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DSC.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = CatalogAdminRoles.PolicyRoles)]
+[Authorize(Roles = SessionAdminRoles.PolicyRoles)]
 [Tags(OpenApiTags.Modules)]
 [Route("v1/admin")]
 public class AdminCatalogController(
@@ -22,12 +22,12 @@ public class AdminCatalogController(
 ) : ControllerBase
 {
     /// <summary>
-    /// Lista el catálogo de módulos curricular para administración.
+    /// Lista el catálogo de módulos curricular para administración y programación.
     /// </summary>
     [HttpGet("modules")]
-    [EndpointSummary("Lista módulos de formación (admin / secretaría)")]
+    [EndpointSummary("Lista módulos de formación (admin / secretaría / CAE)")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. Devuelve training_module ordenado por nombre, con sus líneas de formación. Permite filtro por búsqueda en el nombre."
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Devuelve training_module ordenado por nombre, con sus líneas de formación. Permite filtro por búsqueda en el nombre."
     )]
     [ProducesResponseType(typeof(IReadOnlyList<TrainingModuleDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -77,6 +77,7 @@ public class AdminCatalogController(
     /// Crea un módulo de formación.
     /// </summary>
     [HttpPost("modules")]
+    [Authorize(Roles = CatalogAdminRoles.PolicyRoles)]
     [EndpointSummary("Crea un módulo de formación")]
     [EndpointDescription(
         "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. El nombre debe ser único (máx. 150, case-insensitive). trainingLineCodes debe contener al menos un código existente en training_line, sin duplicados (p. ej. AE, PJ)."
@@ -100,6 +101,7 @@ public class AdminCatalogController(
     /// Actualiza nombre, descripción y líneas. El id de la ruta no cambia.
     /// </summary>
     [HttpPut("modules/{id:long}")]
+    [Authorize(Roles = CatalogAdminRoles.PolicyRoles)]
     [EndpointSummary("Actualiza un módulo de formación")]
     [EndpointDescription(
         "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. El id de la URL identifica el módulo y no se modifica. El body usa name, description y trainingLineCodes; reemplaza las líneas actuales por al menos una línea existente, sin duplicados."
@@ -126,6 +128,7 @@ public class AdminCatalogController(
     /// Elimina un módulo si no tiene requisitos de nivel, asistencia, sesiones ni plantillas.
     /// </summary>
     [HttpDelete("modules/{id:long}")]
+    [Authorize(Roles = CatalogAdminRoles.PolicyRoles)]
     [EndpointSummary("Elimina un módulo de formación")]
     [EndpointDescription(
         "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. 204 si se elimina. 409 si el módulo tiene requisitos de nivel, asistencia, sesiones o plantillas asociadas (FK Restrict)."
@@ -154,7 +157,7 @@ public class AdminCatalogController(
     [HttpPost("modules/{id:long}/sessions")]
     [EndpointSummary("Crea una programación de un módulo")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. Fecha y horas van en schedules (training_module_schedule). statusCode por defecto OPEN. La sede (facilityId) es opcional."
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Fecha y horas van en schedules (training_module_schedule). statusCode por defecto PLANNED (Programado). La sede (facilityId) es opcional."
     )]
     [ProducesResponseType(typeof(CalendarSessionDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

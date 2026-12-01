@@ -62,6 +62,9 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
             )
             .AddApplicationPart(typeof(CalendarController).Assembly);
         builder.Services.AddApplication();
+        builder.Services.AddSingleton<TimeProvider>(
+            new FixedClock(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero))
+        );
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddApi();
         builder
@@ -301,6 +304,11 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
             "Bearer",
             new JwtSecurityTokenHandler().WriteToken(token)
         );
+    }
+
+    private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     public async Task DisposeAsync()

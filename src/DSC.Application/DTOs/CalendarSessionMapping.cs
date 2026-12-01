@@ -9,7 +9,7 @@ internal static class CalendarSessionMapping
 
     internal const string AuthenticatedEnrollmentSourceCode = "AUTHENTICATED_USER";
     internal const string AuthenticatedEnrollmentSourceName = "Usuario autenticado";
-    internal const string DefaultSessionStatusCode = "OPEN";
+    internal const string DefaultSessionStatusCode = "PLANNED";
 
     public static DateTimeOffset At(DateOnly date, TimeOnly time) =>
         new(date.ToDateTime(time), BoliviaOffset);

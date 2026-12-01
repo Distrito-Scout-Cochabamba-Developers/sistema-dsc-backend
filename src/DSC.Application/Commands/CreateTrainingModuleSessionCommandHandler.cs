@@ -1,4 +1,5 @@
 using DSC.Application.DTOs;
+using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
@@ -8,12 +9,15 @@ namespace DSC.Application.Commands;
 public record class CreateTrainingModuleSessionCommand(
     long TrainingModuleId,
     WriteTrainingModuleSessionDto Body,
-    bool CanExpandCapacity = false
+    bool CanExpandCapacity = false,
+    long? ChangedByUserId = null
 );
 
 public class CreateTrainingModuleSessionCommandHandler(
     ITrainingModuleRepository moduleRepository,
-    ITrainingModuleSessionRepository sessionRepository
+    ITrainingModuleSessionRepository sessionRepository,
+    TimeProvider? timeProvider = null,
+    ICurrentUser? currentUser = null
 )
 {
     public async Task<CalendarSessionDto> HandleAsync(
@@ -21,13 +25,17 @@ public class CreateTrainingModuleSessionCommandHandler(
         CancellationToken cancellationToken = default
     )
     {
+        var clock = timeProvider ?? TimeProvider.System;
+        var nowUtc = clock.GetUtcNow();
+        var nowBolivia = nowUtc.ToOffset(CalendarSessionMapping.BoliviaOffset);
+
         var module =
             await moduleRepository.GetByIdAsync(command.TrainingModuleId, cancellationToken)
             ?? throw new KeyNotFoundException(
                 $"No se encontró ningún módulo de capacitación con el id '{command.TrainingModuleId}'."
             );
 
-        var schedules = NormalizeSchedules(command.Body.Schedules);
+        var schedules = NormalizeSchedules(command.Body.Schedules, nowBolivia);
         var facilities = new Dictionary<long, Facility>();
         foreach (var id in schedules.Select(block => block.FacilityId).OfType<long>().Distinct())
         {
@@ -75,7 +83,17 @@ public class CreateTrainingModuleSessionCommandHandler(
             IsRegistrationOpen = command.Body.IsRegistrationOpen ?? true,
             Capacity = capacity,
             QrToken = Guid.NewGuid(),
+            CreatedAt = nowUtc.UtcDateTime,
         };
+
+        session.StatusHistories.Add(
+            new TrainingModuleSessionStatusHistory
+            {
+                StatusId = status.Id,
+                ChangedByUserId = command.ChangedByUserId ?? currentUser?.Id,
+                ChangedAt = nowUtc.UtcDateTime,
+            }
+        );
 
         foreach (var block in schedules)
         {
@@ -106,7 +124,8 @@ public class CreateTrainingModuleSessionCommandHandler(
     }
 
     private static IReadOnlyList<WriteTrainingModuleScheduleDto> NormalizeSchedules(
-        IReadOnlyList<WriteTrainingModuleScheduleDto>? schedules
+        IReadOnlyList<WriteTrainingModuleScheduleDto>? schedules,
+        DateTimeOffset nowBolivia
     )
     {
         if (schedules is null || schedules.Count == 0)
@@ -119,6 +138,12 @@ public class CreateTrainingModuleSessionCommandHandler(
             if (block.EndTime <= block.StartTime)
                 throw new RequestValidationException(
                     "La hora de fin debe ser posterior a la hora de inicio."
+                );
+
+            var startsAt = CalendarSessionMapping.At(block.SessionDate, block.StartTime);
+            if (startsAt < nowBolivia)
+                throw new RequestValidationException(
+                    "No se puede programar una sesión en una fecha u hora pasada."
                 );
         }
 
