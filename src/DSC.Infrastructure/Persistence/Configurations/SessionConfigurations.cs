@@ -148,6 +148,8 @@ public class TrainingModuleScheduleConfiguration : IEntityTypeConfiguration<Trai
 
         builder.Property(x => x.FacilityId).HasColumnName("facility_id");
 
+        builder.Property(x => x.CustomLocation).HasColumnName("custom_location").HasMaxLength(200);
+
         builder
             .Property(x => x.PartNumber)
             .HasColumnName("part_number")

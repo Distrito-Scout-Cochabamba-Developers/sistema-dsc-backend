@@ -22,6 +22,7 @@ public record class WriteTrainingModuleScheduleDto(
     long? FacilityId = null,
     short PartNumber = 1,
     string? PartTitle = null,
+    string? CustomLocation = null,
     WriteTrainingModuleInstructorDto? Instructor = null
 );
 

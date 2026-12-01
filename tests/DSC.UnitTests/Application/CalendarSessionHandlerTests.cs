@@ -25,7 +25,18 @@ public class CalendarSessionHandlerTests
 
     private static async Task<TrainingModule> SeedModuleAsync(ScoutDbContext db)
     {
-        db.Persons.AddRange(Enumerable.Range(1, 4).Select(id => new Person { Id = id, IdCard = id.ToString(), FirstName = "Prueba", FirstLastName = "Persona", PersonStatusId = 1 }));
+        db.Persons.AddRange(
+            Enumerable
+                .Range(1, 4)
+                .Select(id => new Person
+                {
+                    Id = id,
+                    IdCard = id.ToString(),
+                    FirstName = "Prueba",
+                    FirstLastName = "Persona",
+                    PersonStatusId = 1,
+                })
+        );
         db.TrainingLines.Add(new TrainingLine(1, "PJ", "Programa de Jóvenes"));
         db.TrainingModuleSessionStatuses.AddRange(
             new TrainingModuleSessionStatus
@@ -70,7 +81,9 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
-        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FixedTimeProvider(
+            new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero)
+        );
         var handler = new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
             new TrainingModuleSessionRepository(db),
@@ -80,15 +93,13 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 28),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 28),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
             )
         );
 
@@ -118,7 +129,9 @@ public class CalendarSessionHandlerTests
         db.TrainingModules.Add(module);
         await db.SaveChangesAsync();
 
-        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FixedTimeProvider(
+            new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero)
+        );
         var handler = new CreateTrainingModuleSessionCommandHandler(
             new TrainingModuleRepository(db),
             new TrainingModuleSessionRepository(db),
@@ -128,15 +141,13 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 1),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 1),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
             )
         );
 
@@ -178,29 +189,25 @@ public class CalendarSessionHandlerTests
         await create.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 10),
-                            new TimeOnly(9, 0),
-                            new TimeOnly(11, 0)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 10),
+                        new TimeOnly(9, 0),
+                        new TimeOnly(11, 0)
+                    ),
+                ])
             )
         );
         await create.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 1),
-                            new TimeOnly(9, 0),
-                            new TimeOnly(11, 0)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 1),
+                        new TimeOnly(9, 0),
+                        new TimeOnly(11, 0)
+                    ),
+                ])
             )
         );
 
@@ -213,7 +220,10 @@ public class CalendarSessionHandlerTests
             new ListCalendarSessionsQuery(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31))
         );
 
-        Assert.Equal(new DateOnly(2026, 12, 1), DateOnly.FromDateTime(december.Single().StartsAt.DateTime));
+        Assert.Equal(
+            new DateOnly(2026, 12, 1),
+            DateOnly.FromDateTime(december.Single().StartsAt.DateTime)
+        );
     }
 
     [Fact]
@@ -229,15 +239,13 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 28),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 28),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
             )
         );
 
@@ -265,22 +273,17 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 28),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 28),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
             )
         );
 
-        var enroll = CreateEnrollHandler(
-            db,
-            new FakeCurrentUser { Id = 9, PersonId = 4 }
-        );
+        var enroll = CreateEnrollHandler(db, new FakeCurrentUser { Id = 9, PersonId = 4 });
         await enroll.HandleAsync(new EnrollInCalendarSessionCommand(created.Id));
 
         var error = await Assert.ThrowsAsync<AlreadyEnrolledException>(() =>
@@ -315,10 +318,7 @@ public class CalendarSessionHandlerTests
             )
         );
 
-        var enroll = CreateEnrollHandler(
-            db,
-            new FakeCurrentUser { Id = 9, PersonId = 4 }
-        );
+        var enroll = CreateEnrollHandler(db, new FakeCurrentUser { Id = 9, PersonId = 4 });
 
         var error = await Assert.ThrowsAsync<SessionCancelledException>(() =>
             enroll.HandleAsync(new EnrollInCalendarSessionCommand(created.Id))
@@ -359,29 +359,21 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 28),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            FacilityId: 10
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 28),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        FacilityId: 10
+                    ),
+                ])
             )
         );
 
-        var first = CreateEnrollHandler(
-            db,
-            new FakeCurrentUser { Id = 1, PersonId = 1 }
-        );
+        var first = CreateEnrollHandler(db, new FakeCurrentUser { Id = 1, PersonId = 1 });
         await first.HandleAsync(new EnrollInCalendarSessionCommand(created.Id));
 
-        var second = CreateEnrollHandler(
-            db,
-            new FakeCurrentUser { Id = 2, PersonId = 2 }
-        );
+        var second = CreateEnrollHandler(db, new FakeCurrentUser { Id = 2, PersonId = 2 });
         var error = await Assert.ThrowsAsync<SessionFullException>(() =>
             second.HandleAsync(new EnrollInCalendarSessionCommand(created.Id))
         );
@@ -419,15 +411,13 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
             )
         );
 
@@ -460,15 +450,13 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 11, 30),
-                                new TimeOnly(20, 30),
-                                new TimeOnly(22, 0)
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 30),
+                            new TimeOnly(20, 30),
+                            new TimeOnly(22, 0)
+                        ),
+                    ])
                 )
             )
         );
@@ -490,22 +478,236 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30)
+                    ),
+                ])
+            )
+        );
+
+        var history = await db.TrainingModuleSessionStatusHistories.SingleAsync(h =>
+            h.TrainingModuleSessionId == result.Id
+        );
+        Assert.Null(history.ChangedByUserId);
+    }
+
+    [Fact]
+    public async Task ListFacilities_ShouldReturnOnlyActiveFacilitiesOrderedByName()
+    {
+        using var db = CreateDb();
+        var hallType = new FacilityType
+        {
+            Id = 1,
+            Code = "HALL",
+            Name = "Salón",
+        };
+        db.FacilityTypes.Add(hallType);
+        db.Facilities.AddRange(
+            new Facility
+            {
+                Id = 1,
+                FacilityTypeId = 1,
+                Code = "ZONA-B",
+                Name = "Salón Z",
+                PhysicalAddress = "Calle 2",
+                Capacity = 40,
+                IsActive = true,
+            },
+            new Facility
+            {
+                Id = 2,
+                FacilityTypeId = 1,
+                Code = "INACTIVA",
+                Name = "Sede Cerrada",
+                Capacity = 10,
+                IsActive = false,
+            },
+            new Facility
+            {
+                Id = 3,
+                FacilityTypeId = 1,
+                Code = "CASA-A",
+                Name = "Casa Distrital",
+                PhysicalAddress = "Av. Heroínas 100",
+                Capacity = null,
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var handler = new ListFacilitiesQueryHandler(new TrainingModuleSessionRepository(db));
+
+        var result = await handler.HandleAsync();
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(["Casa Distrital", "Salón Z"], result.Select(item => item.Name).ToArray());
+        Assert.Equal("Av. Heroínas 100", result[0].PhysicalAddress);
+        Assert.Null(result[0].Capacity);
+        Assert.Equal("HALL", result[0].FacilityTypeCode);
+        Assert.Equal("Salón", result[0].FacilityTypeName);
+        Assert.Equal((short)40, result[1].Capacity);
+    }
+
+    [Fact]
+    public async Task Create_WithCustomLocation_ShouldPersistAndExposeLocation()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        db.FacilityTypes.Add(
+            new FacilityType
+            {
+                Id = 1,
+                Code = "HALL",
+                Name = "Salón",
+            }
+        );
+        db.Facilities.Add(
+            new Facility
+            {
+                Id = 10,
+                FacilityTypeId = 1,
+                Name = "Casa Distrital",
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        var virtualOnly = await handler.HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        CustomLocation: "  https://meet.google.com/scout-cbba  "
+                    ),
+                ])
+            )
+        );
+        Assert.Equal("https://meet.google.com/scout-cbba", virtualOnly.Location);
+
+        var hybrid = await handler.HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 6),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        FacilityId: 10,
+                        CustomLocation: "Salón B"
+                    ),
+                ])
+            )
+        );
+        Assert.Equal("Casa Distrital · Salón B", hybrid.Location);
+    }
+
+    [Fact]
+    public async Task Create_WithCustomLocationExceeding200Chars_ShouldThrowRequestValidationException()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
+            handler.HandleAsync(
+                new CreateTrainingModuleSessionCommand(
+                    module.Id,
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            CustomLocation: new string('a', 201)
+                        ),
+                    ])
+                )
+            )
+        );
+    }
+
+    [Fact]
+    public async Task Create_WithExplicitNullCapacityAndNoFacility_ShouldAllowWithoutCanExpandCapacity()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        var result = await handler.HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        CustomLocation: "Virtual Zoom"
+                    ),
+                ])
+                {
+                    Capacity = null,
+                },
+                CanExpandCapacity: false
+            )
+        );
+
+        Assert.Null(result.Capacity);
+        Assert.Null(result.RemainingSeats);
+        Assert.Equal("Virtual Zoom", result.Location);
+    }
+
+    [Fact]
+    public async Task Create_WithNegativeCapacity_ShouldThrowRequestValidationException()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero));
+        var handler = new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            clock
+        );
+
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
+            handler.HandleAsync(
+                new CreateTrainingModuleSessionCommand(
+                    module.Id,
+                    new WriteTrainingModuleSessionDto([
                         new WriteTrainingModuleScheduleDto(
                             new DateOnly(2026, 12, 5),
                             new TimeOnly(8, 30),
                             new TimeOnly(12, 30)
                         ),
-                    ]
+                    ])
+                    {
+                        Capacity = -1,
+                    },
+                    CanExpandCapacity: true
                 )
             )
         );
-
-        var history = await db.TrainingModuleSessionStatusHistories.SingleAsync(
-            h => h.TrainingModuleSessionId == result.Id
-        );
-        Assert.Null(history.ChangedByUserId);
     }
 
     [Fact]
@@ -524,22 +726,20 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 12, 5),
-                                new TimeOnly(8, 30),
-                                new TimeOnly(12, 30),
-                                PartNumber: 1
-                            ),
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 11, 29),
-                                new TimeOnly(14, 0),
-                                new TimeOnly(16, 0),
-                                PartNumber: 2
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            PartNumber: 1
+                        ),
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 29),
+                            new TimeOnly(14, 0),
+                            new TimeOnly(16, 0),
+                            PartNumber: 2
+                        ),
+                    ])
                 )
             )
         );
@@ -558,6 +758,7 @@ public class CalendarSessionHandlerTests
         public string? Email => "tester@example.test";
         public IEnumerable<string> Roles => [];
         public bool IsAuthenticated => PersonId is not null;
+
         public bool IsInRole(string role) => false;
     }
 }

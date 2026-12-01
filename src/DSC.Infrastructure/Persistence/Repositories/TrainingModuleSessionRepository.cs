@@ -20,13 +20,14 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         var query = CalendarQuery();
 
         if (from.HasValue || to.HasValue)
-            query = query.Where(session => session.Schedules.Any(block =>
-                (!from.HasValue || block.SessionDate >= from.Value) &&
-                (!to.HasValue || block.SessionDate <= to.Value)));
+            query = query.Where(session =>
+                session.Schedules.Any(block =>
+                    (!from.HasValue || block.SessionDate >= from.Value)
+                    && (!to.HasValue || block.SessionDate <= to.Value)
+                )
+            );
 
-        return await query
-            .OrderBy(session => session.Id)
-            .ToListAsync(cancellationToken);
+        return await query.OrderBy(session => session.Id).ToListAsync(cancellationToken);
     }
 
     public Task<TrainingModuleSession?> GetByIdForCalendarAsync(
@@ -119,6 +120,17 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         dbContext
             .Facilities.AsNoTracking()
             .FirstOrDefaultAsync(facility => facility.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Facility>> ListActiveFacilitiesAsync(
+        CancellationToken cancellationToken = default
+    ) =>
+        await dbContext
+            .Facilities.AsNoTracking()
+            .Include(facility => facility.FacilityType)
+            .Where(facility => facility.IsActive)
+            .OrderBy(facility => facility.Name)
+            .ThenBy(facility => facility.Id)
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<User>> SearchActiveInstructorCandidatesAsync(
         string? search,
@@ -238,11 +250,21 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
 
         if (dbContext.Database.IsRelational())
             await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM person WHERE id = {request.PersonId} FOR UPDATE", cancellationToken);
-        var person = await dbContext.Persons.AsNoTracking().SingleOrDefaultAsync(p => p.Id == request.PersonId, cancellationToken)
+                $"SELECT 1 FROM person WHERE id = {request.PersonId} FOR UPDATE",
+                cancellationToken
+            );
+        var person =
+            await dbContext
+                .Persons.AsNoTracking()
+                .SingleOrDefaultAsync(p => p.Id == request.PersonId, cancellationToken)
             ?? throw new KeyNotFoundException();
-        if (request.EnrollmentSourceCode == "SECRETARIAT" && person.FormationCondition is not ("ROVER" or "LEADER"))
-            throw new DomainException("La condición de formación de la persona no está registrada.");
+        if (
+            request.EnrollmentSourceCode == "SECRETARIAT"
+            && person.FormationCondition is not ("ROVER" or "LEADER")
+        )
+            throw new DomainException(
+                "La condición de formación de la persona no está registrada."
+            );
 
         var session =
             await GetByIdForCalendarAsync(request.SessionId, cancellationToken)
@@ -282,11 +304,10 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
     }
 
     private static bool IsDuplicateEnrollment(DbUpdateException exception) =>
-        exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation
-        } postgres
-        && postgres.ConstraintName == "IX_training_module_enrollment_training_module_session_id_perso~";
+        exception.InnerException
+            is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres
+        && postgres.ConstraintName
+            == "IX_training_module_enrollment_training_module_session_id_perso~";
 
     public async Task ExpandCapacityAsync(
         long sessionId,

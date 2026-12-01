@@ -21,6 +21,31 @@ public static class CalendarCatalogSeeder
         await EnsureStatusAsync(db, "CLOSED", "Cerrada", cancellationToken);
         await EnsureStatusAsync(db, "CANCELLED", "Cancelada", cancellationToken);
 
+        var facilityType = await EnsureFacilityTypeAsync(
+            db,
+            "SEDE",
+            "Sede distrital",
+            cancellationToken
+        );
+        await EnsureFacilityAsync(
+            db,
+            facilityType.Id,
+            "CASA_DISTRITAL",
+            "Casa Distrital Cochabamba",
+            "Av. Heroínas, Cochabamba",
+            40,
+            cancellationToken
+        );
+        await EnsureFacilityAsync(
+            db,
+            facilityType.Id,
+            "SALON_PRINCIPAL",
+            "Salón Principal Casa Distrital",
+            "Av. Heroínas, Cochabamba",
+            25,
+            cancellationToken
+        );
+
         await EnsureEnrollmentSourceAsync(
             db,
             "AUTHENTICATED_USER",
@@ -36,14 +61,19 @@ public static class CalendarCatalogSeeder
             cancellationToken
         );
 
-        var open =
-            await db.TrainingModuleSessionStatuses.SingleAsync(
-                status => status.Code == "OPEN",
-                cancellationToken
-            );
+        var open = await db.TrainingModuleSessionStatuses.SingleAsync(
+            status => status.Code == "OPEN",
+            cancellationToken
+        );
         var today = DateOnly.FromDateTime(DateTime.Now);
 
-        await EnsureDemoSessionAsync(db, "Primeros auxilios", open.Id, today.AddDays(6), cancellationToken);
+        await EnsureDemoSessionAsync(
+            db,
+            "Primeros auxilios",
+            open.Id,
+            today.AddDays(6),
+            cancellationToken
+        );
         await EnsureDemoSessionAsync(db, "Liderazgo", open.Id, today.AddDays(2), cancellationToken);
         await EnsureDemoSessionAsync(
             db,
@@ -53,7 +83,9 @@ public static class CalendarCatalogSeeder
             cancellationToken
         );
 
-        Console.WriteLine("Catálogo de módulos de calendario: estados, orígenes de inscripción y sesiones de demo.");
+        Console.WriteLine(
+            "Catálogo de módulos de calendario: estados, orígenes de inscripción y sesiones de demo."
+        );
     }
 
     private static async Task EnsureStatusAsync(
@@ -63,7 +95,12 @@ public static class CalendarCatalogSeeder
         CancellationToken cancellationToken
     )
     {
-        if (await db.TrainingModuleSessionStatuses.AnyAsync(status => status.Code == code, cancellationToken))
+        if (
+            await db.TrainingModuleSessionStatuses.AnyAsync(
+                status => status.Code == code,
+                cancellationToken
+            )
+        )
             return;
 
         db.TrainingModuleSessionStatuses.Add(
@@ -72,6 +109,58 @@ public static class CalendarCatalogSeeder
                 Code = code,
                 Name = name,
                 Description = name,
+            }
+        );
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task<FacilityType> EnsureFacilityTypeAsync(
+        ScoutDbContext db,
+        string code,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await db.FacilityTypes.FirstOrDefaultAsync(
+            type => type.Code == code,
+            cancellationToken
+        );
+        if (existing is not null)
+            return existing;
+
+        var created = new FacilityType
+        {
+            Code = code,
+            Name = name,
+            Description = name,
+        };
+        db.FacilityTypes.Add(created);
+        await db.SaveChangesAsync(cancellationToken);
+        return created;
+    }
+
+    private static async Task EnsureFacilityAsync(
+        ScoutDbContext db,
+        short facilityTypeId,
+        string code,
+        string name,
+        string? address,
+        short? capacity,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await db.Facilities.AnyAsync(facility => facility.Code == code, cancellationToken))
+            return;
+
+        db.Facilities.Add(
+            new Facility
+            {
+                FacilityTypeId = facilityTypeId,
+                Code = code,
+                Name = name,
+                PhysicalAddress = address,
+                Capacity = capacity,
+                IsActive = true,
             }
         );
         await db.SaveChangesAsync(cancellationToken);

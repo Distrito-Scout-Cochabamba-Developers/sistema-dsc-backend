@@ -51,8 +51,9 @@ public interface ITrainingModuleSessionRepository
         CancellationToken cancellationToken = default
     );
 
-    Task<Facility?> GetFacilityByIdAsync(
-        long id,
+    Task<Facility?> GetFacilityByIdAsync(long id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Facility>> ListActiveFacilitiesAsync(
         CancellationToken cancellationToken = default
     );
 

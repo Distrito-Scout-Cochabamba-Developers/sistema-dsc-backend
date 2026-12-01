@@ -8,6 +8,7 @@ public class TrainingModuleSchedule
     public long Id { get; set; }
     public long TrainingModuleSessionId { get; set; }
     public long? FacilityId { get; set; }
+    public string? CustomLocation { get; set; }
     public short PartNumber { get; set; } = 1;
     public string? PartTitle { get; set; }
     public DateOnly SessionDate { get; set; }

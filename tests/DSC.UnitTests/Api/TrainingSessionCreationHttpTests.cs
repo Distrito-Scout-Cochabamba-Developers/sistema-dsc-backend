@@ -33,6 +33,8 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
     private const string CreateSessionUrl = "/api/v1/admin/modules/1/sessions";
     private const string ListModulesUrl = "/api/v1/admin/modules";
     private const string ListLinesUrl = "/api/v1/admin/training-lines";
+    private const string ListFacilitiesUrl = "/api/v1/admin/facilities";
+    private const string CalendarSessionsUrl = "/api/v1/calendar/sessions";
     private const string CreateModuleUrl = "/api/v1/admin/modules";
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
 
@@ -40,7 +42,9 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
     private WebApplication app = null!;
     private HttpClient client = null!;
     private long operatorUserId;
-    private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero)); // 10:00 -04:00
+    private readonly FixedClock clock = new(
+        new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero)
+    ); // 10:00 -04:00
 
     public async Task InitializeAsync()
     {
@@ -218,6 +222,179 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.Contains("pasada", problem?.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("ADMIN")]
+    [InlineData("DISTRICT_SECRETARY")]
+    [InlineData("ADULT_RESOURCES_COORDINATOR")]
+    public async Task ListFacilities_ReturnsActiveFacilitiesForAuthorizedRoles(string role)
+    {
+        var hallType = new FacilityType { Code = "HALL", Name = "Salón" };
+        db.FacilityTypes.Add(hallType);
+        db.Facilities.AddRange(
+            new Facility
+            {
+                FacilityType = hallType,
+                Code = "CASA",
+                Name = "Casa Distrital",
+                PhysicalAddress = "Av. Heroínas",
+                Capacity = 20,
+                IsActive = true,
+            },
+            new Facility
+            {
+                FacilityType = hallType,
+                Code = "OLD",
+                Name = "Sede Inactiva",
+                Capacity = 10,
+                IsActive = false,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        Authenticate(role, userId: operatorUserId);
+        var response = await client.GetAsync(ListFacilitiesUrl);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var facilities = (await response.Content.ReadFromJsonAsync<FacilityDto[]>())!;
+        var active = Assert.Single(facilities);
+        Assert.Equal("Casa Distrital", active.Name);
+        Assert.Equal((short)20, active.Capacity);
+    }
+
+    [Fact]
+    public async Task ListFacilities_RejectsUnauthorizedRoleWith403()
+    {
+        Authenticate("SCOUT_LEADER", userId: operatorUserId);
+        var response = await client.GetAsync(ListFacilitiesUrl);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("ADMIN")]
+    [InlineData("ADULT_RESOURCES_COORDINATOR")]
+    public async Task AdminAndCae_CanOverrideFacilityCapacityAndSetUnlimited(string role)
+    {
+        var hallType = new FacilityType { Code = "HALL", Name = "Salón" };
+        var facility = new Facility
+        {
+            FacilityType = hallType,
+            Code = "CASA",
+            Name = "Casa Distrital",
+            Capacity = 20,
+            IsActive = true,
+        };
+        db.Facilities.Add(facility);
+        await db.SaveChangesAsync();
+
+        Authenticate(role, userId: operatorUserId);
+
+        using var expanded = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = 45,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-06",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facility.Id,
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, expanded.StatusCode);
+        var expandedDto = (await expanded.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        Assert.Equal(45, expandedDto.Capacity);
+        Assert.Equal("Casa Distrital", expandedDto.Location);
+
+        using var unlimited = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = (int?)null,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-07",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        facilityId = facility.Id,
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, unlimited.StatusCode);
+        var unlimitedDto = (await unlimited.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        Assert.Null(unlimitedDto.Capacity);
+        Assert.Null(unlimitedDto.RemainingSeats);
+    }
+
+    [Fact]
+    public async Task Secretariat_CanScheduleWithCustomLocationAndUnlimitedCapacity()
+    {
+        Authenticate("DISTRICT_SECRETARY", userId: operatorUserId);
+
+        using var response = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                capacity = (int?)null,
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-08",
+                        startTime = "19:00:00",
+                        endTime = "21:00:00",
+                        customLocation = "https://meet.google.com/dsc-cbba",
+                    },
+                },
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        Assert.Equal("https://meet.google.com/dsc-cbba", created.Location);
+        Assert.Null(created.Capacity);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        var calendar = (await client.GetFromJsonAsync<CalendarSessionDto[]>(CalendarSessionsUrl))!;
+        var published = Assert.Single(calendar, item => item.Id == created.Id);
+        Assert.Equal("https://meet.google.com/dsc-cbba", published.Location);
+        Assert.Null(published.Capacity);
+    }
+
+    [Fact]
+    public async Task CustomLocationExceeding200Chars_Returns400ProblemDetails()
+    {
+        Authenticate("ADMIN", userId: operatorUserId);
+
+        using var response = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new
+            {
+                schedules = new[]
+                {
+                    new
+                    {
+                        sessionDate = "2026-12-08",
+                        startTime = "19:00:00",
+                        endTime = "21:00:00",
+                        customLocation = new string('x', 201),
+                    },
+                },
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Contains("200", problem?.Detail);
     }
 
     private void Authenticate(string role, long? userId = null)
