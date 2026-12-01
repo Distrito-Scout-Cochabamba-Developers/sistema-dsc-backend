@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateTrainingModuleCommandHandler>();
         services.AddScoped<DeleteTrainingModuleCommandHandler>();
         services.AddScoped<ListCalendarSessionsQueryHandler>();
+        services.AddScoped<SearchInternalInstructorsQueryHandler>();
         services.AddScoped<EnrollParticipantInSessionCommandHandler>();
         services.AddScoped<EnrollNewRoverFromSecretariatCommandHandler>();
         services.AddScoped<EnrollInCalendarSessionCommandHandler>();

@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 
 namespace DSC.Application.DTOs;
 
@@ -60,6 +61,7 @@ internal static class CalendarSessionMapping
         var capacity = session.Capacity;
         int? remaining = capacity is null ? null : Math.Max(0, capacity.Value - enrolledCount);
         var statusCode = MapStatus(session.Status?.Code, remaining);
+        var instructors = MapInstructors(session);
 
         return new CalendarSessionDto(
             session.Id,
@@ -75,9 +77,42 @@ internal static class CalendarSessionMapping
             enrolledCount,
             remaining,
             currentPersonId is long personId
-                && session.Enrollments.Any(enrollment => enrollment.PersonId == personId)
+                && session.Enrollments.Any(enrollment => enrollment.PersonId == personId),
+            instructors.FirstOrDefault(),
+            instructors
         );
     }
+
+    private static IReadOnlyList<CalendarSessionInstructorDto> MapInstructors(
+        TrainingModuleSession session
+    ) =>
+        session
+            .Instructors.OrderBy(instructor => instructor.Schedule?.PartNumber ?? short.MaxValue)
+            .ThenBy(instructor => instructor.Schedule?.SessionDate)
+            .ThenBy(instructor => instructor.Schedule?.StartTime)
+            .ThenBy(instructor => instructor.Id)
+            .Select(instructor =>
+                instructor.InstructorType == InstructorType.External
+                    ? new CalendarSessionInstructorDto(
+                        "EXTERNAL",
+                        instructor.ExternalName ?? string.Empty,
+                        instructor.ExternalPhone,
+                        instructor.ExternalInstitution,
+                        null,
+                        null,
+                        instructor.Schedule?.PartNumber
+                    )
+                    : new CalendarSessionInstructorDto(
+                        "INTERNAL",
+                        instructor.Person?.FullName ?? string.Empty,
+                        null,
+                        null,
+                        instructor.PersonId,
+                        instructor.UserId,
+                        instructor.Schedule?.PartNumber
+                    )
+            )
+            .ToArray();
 
     internal static string MapStatus(string? catalogCode, int? remainingSeats)
     {

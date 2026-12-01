@@ -1280,6 +1280,29 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmed_at");
 
+                    b.Property<string>("ExternalInstitution")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("external_institution");
+
+                    b.Property<string>("ExternalName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("external_name");
+
+                    b.Property<string>("ExternalPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("external_phone");
+
+                    b.Property<string>("InstructorType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("INTERNAL")
+                        .HasColumnName("instructor_type");
+
                     b.Property<DateTime>("InvitedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1292,22 +1315,40 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_confirmed");
 
-                    b.Property<long>("PersonId")
+                    b.Property<long?>("PersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
+
+                    b.Property<long?>("TrainingModuleScheduleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_schedule_id");
 
                     b.Property<long>("TrainingModuleSessionId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_session_id");
 
+                    b.Property<long?>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PersonId");
 
-                    b.HasIndex("TrainingModuleSessionId", "PersonId")
-                        .IsUnique();
+                    b.HasIndex("TrainingModuleScheduleId")
+                        .IsUnique()
+                        .HasFilter("training_module_schedule_id IS NOT NULL");
 
-                    b.ToTable("training_module_instructor", (string)null);
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TrainingModuleSessionId", "PersonId");
+
+                    b.ToTable("training_module_instructor", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_training_module_instructor_fields", "(instructor_type = 'INTERNAL' AND person_id IS NOT NULL AND external_name IS NULL AND external_phone IS NULL AND external_institution IS NULL) OR (instructor_type = 'EXTERNAL' AND person_id IS NULL AND user_id IS NULL AND external_name IS NOT NULL AND length(btrim(external_name)) > 0 AND external_phone IS NOT NULL AND length(btrim(external_phone)) > 0)");
+
+                            t.HasCheckConstraint("CK_training_module_instructor_type", "instructor_type IN ('INTERNAL', 'EXTERNAL')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLessonPlan", b =>
@@ -2236,8 +2277,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.Person", "Person")
                         .WithMany("InstructorAssignments")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleSchedule", "Schedule")
+                        .WithOne("Instructor")
+                        .HasForeignKey("DSC.Domain.Entities.TrainingModuleInstructor", "TrainingModuleScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DSC.Domain.Entities.TrainingModuleSession", "Session")
                         .WithMany("Instructors")
@@ -2245,9 +2290,18 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DSC.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Person");
 
+                    b.Navigation("Schedule");
+
                     b.Navigation("Session");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLessonPlan", b =>
@@ -2622,6 +2676,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Activities");
 
                     b.Navigation("DerivedLessonPlans");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
+                {
+                    b.Navigation("Instructor");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSession", b =>

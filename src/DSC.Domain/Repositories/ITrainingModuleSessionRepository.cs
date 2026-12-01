@@ -57,6 +57,24 @@ public interface ITrainingModuleSessionRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Busca usuarios con cuenta activa (y persona asociada) aptos como disertante interno.
+    /// </summary>
+    Task<IReadOnlyList<User>> SearchActiveInstructorCandidatesAsync(
+        string? search,
+        int limit,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Obtiene un usuario por <paramref name="userId"/> o <paramref name="personId"/> con estado y persona cargados.
+    /// </summary>
+    Task<User?> GetInstructorCandidateUserAsync(
+        long? userId,
+        long? personId,
+        CancellationToken cancellationToken = default
+    );
+
     Task AddSessionAsync(
         TrainingModuleSession session,
         CancellationToken cancellationToken = default

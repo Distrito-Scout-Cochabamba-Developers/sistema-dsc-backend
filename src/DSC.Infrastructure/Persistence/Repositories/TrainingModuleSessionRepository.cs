@@ -132,6 +132,85 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             .ThenBy(facility => facility.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<User>> SearchActiveInstructorCandidatesAsync(
+        string? search,
+        int limit,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var query = dbContext
+            .Users.AsNoTracking()
+            .Include(user => user.UserStatus)
+            .Include(user => user.Person)
+            .Include(user => user.UserRoles)
+                .ThenInclude(userRole => userRole.Role)
+            .Where(user =>
+                user.UserStatus != null
+                && user.UserStatus.Code.ToUpper() == "ACTIVE"
+                && user.Person != null
+                && (
+                    user.Person.FormationCondition == null
+                    || user.Person.FormationCondition.ToUpper() != "ROVER"
+                )
+            );
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(user =>
+                user.Username.ToLower().Contains(term)
+                || user.Email.ToLower().Contains(term)
+                || user.Person.IdCard.ToLower().Contains(term)
+                || user.Person.FirstName.ToLower().Contains(term)
+                || (user.Person.MiddleName != null && user.Person.MiddleName.ToLower().Contains(term))
+                || user.Person.FirstLastName.ToLower().Contains(term)
+                || (
+                    user.Person.SecondLastName != null
+                    && user.Person.SecondLastName.ToLower().Contains(term)
+                )
+                || (
+                    user.Person.FirstName
+                    + " "
+                    + (user.Person.MiddleName != null ? user.Person.MiddleName + " " : "")
+                    + user.Person.FirstLastName
+                    + (user.Person.SecondLastName != null ? " " + user.Person.SecondLastName : "")
+                )
+                    .ToLower()
+                    .Contains(term)
+            );
+        }
+
+        return await query
+            .OrderBy(user => user.Person.FirstName)
+            .ThenBy(user => user.Person.FirstLastName)
+            .ThenBy(user => user.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<User?> GetInstructorCandidateUserAsync(
+        long? userId,
+        long? personId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var query = dbContext
+            .Users.AsNoTracking()
+            .Include(user => user.UserStatus)
+            .Include(user => user.Person);
+
+        if (userId.HasValue)
+            return query.FirstOrDefaultAsync(user => user.Id == userId.Value, cancellationToken);
+
+        if (personId.HasValue)
+            return query.FirstOrDefaultAsync(
+                user => user.PersonId == personId.Value,
+                cancellationToken
+            );
+
+        return Task.FromResult<User?>(null);
+    }
+
     public async Task AddSessionAsync(
         TrainingModuleSession session,
         CancellationToken cancellationToken = default
@@ -263,6 +342,10 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                     .ThenInclude(link => link.TrainingLine)
             .Include(session => session.Schedules)
                 .ThenInclude(block => block.Facility)
+            .Include(session => session.Instructors)
+                .ThenInclude(instructor => instructor.Person)
+            .Include(session => session.Instructors)
+                .ThenInclude(instructor => instructor.Schedule)
             .Include(session => session.Enrollments)
             .Where(session => session.Schedules.Any());
 }
