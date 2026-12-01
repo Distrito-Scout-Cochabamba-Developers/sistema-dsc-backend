@@ -45,6 +45,16 @@ public class AdminCatalogControllerRouteTests
     }
 
     [Fact]
+    public void SearchInstructorCandidates_ShouldBeHttpGetUnderInstructorsCandidates()
+    {
+        var method = typeof(AdminCatalogController).GetMethod(
+            nameof(AdminCatalogController.SearchInstructorCandidates)
+        );
+        var httpGet = method?.GetCustomAttribute<HttpGetAttribute>();
+        Assert.Equal("instructors/candidates", httpGet?.Template);
+    }
+
+    [Fact]
     public void Attendance_ShouldUseAttendanceOpenApiTag()
     {
         var tags = typeof(AttendanceController).GetCustomAttribute<TagsAttribute>();
