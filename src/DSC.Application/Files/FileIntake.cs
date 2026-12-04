@@ -10,20 +10,13 @@ public sealed class FileIntakeOptions
 {
     public FileIntakeOptions(long maxFileSizeBytes)
     {
-        if (maxFileSizeBytes <= 0)
-            throw new InvalidOperationException(
-                "FileStorage:MaxFileSizeBytes debe ser mayor que cero."
-            );
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxFileSizeBytes);
         MaxFileSizeBytes = maxFileSizeBytes;
     }
 
     public long MaxFileSizeBytes { get; }
 }
 
-/// <summary>
-/// Recepción de archivos: aplica las reglas del propósito, registra el <see cref="FileAsset"/> y deja los
-/// bytes en un <see cref="IFileContentStore"/>.
-/// </summary>
 public sealed class FileIntake(
     IFileContentStore contents,
     IFileAssetRepository files,
@@ -66,26 +59,26 @@ public sealed class FileIntake(
 
         using var measured = new MeasuringStream(content, header[..headerLength], maxBytes);
         var key = await contents.SaveAsync(measured, cancellationToken);
+        var asset = new FileAsset
+        {
+            OriginalName = name,
+            StoragePath = key,
+            MimeType = normalizedContentType,
+            Purpose = filePurpose.Code,
+            FileSizeBytes = measured.Size,
+            Sha256Hash = measured.Hash(),
+            UploadedByUserId = uploadedByUserId,
+        };
         try
         {
-            var asset = new FileAsset
-            {
-                OriginalName = name,
-                StoragePath = key,
-                MimeType = normalizedContentType,
-                Purpose = filePurpose.Code,
-                FileSizeBytes = measured.Size,
-                Sha256Hash = measured.Hash(),
-                UploadedByUserId = uploadedByUserId,
-            };
             await files.AddAsync(asset, cancellationToken);
-            return await ToStoredFileAsync(asset, cancellationToken);
         }
         catch
         {
             await contents.DeleteAsync(key, CancellationToken.None);
             throw;
         }
+        return await ToStoredFileAsync(asset, cancellationToken);
     }
 
     public async Task<StoredFile?> FindAsync(
