@@ -16,7 +16,7 @@ public static class SystemRoles
 
     public static readonly IReadOnlyList<SystemRole> All =
     [
-        new(Admin, Admin),
+        new(Admin, "Administrador del sistema"),
         new(DistrictDirector, "Director Distrital"),
         new(DistrictSecretary, "Secretaría Distrital"),
         new(AdultResourcesCoordinator, "Coordinador de Adultos en el Escultismo"),

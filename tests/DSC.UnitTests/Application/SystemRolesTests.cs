@@ -38,14 +38,12 @@ public class SystemRolesTests
         );
     }
 
-    [Fact]
-    public void DistrictTrainingManagerHasItsDisplayName()
-    {
-        Assert.Contains(
-            new SystemRole("DISTRICT_TRAINING_MANAGER", "Responsable de Formación Distrital"),
-            SystemRoles.All
-        );
-    }
+    [Theory]
+    [InlineData("ADMIN", "Administrador del sistema")]
+    [InlineData("DISTRICT_DIRECTOR", "Director Distrital")]
+    [InlineData("DISTRICT_TRAINING_MANAGER", "Responsable de Formación Distrital")]
+    public void RoleHasItsDisplayName(string code, string displayName) =>
+        Assert.Contains(new SystemRole(code, displayName), SystemRoles.All);
 
     private static IEnumerable<(string Source, string Code)> UseCaseRoleCodes()
     {
