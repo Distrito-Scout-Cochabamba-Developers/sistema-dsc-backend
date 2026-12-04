@@ -4,37 +4,18 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DSC.Infrastructure.Persistence.Configurations;
 
-public class ModuleTypeConfiguration : IEntityTypeConfiguration<ModuleType>
+public class TrainingLineConfiguration : IEntityTypeConfiguration<TrainingLine>
 {
-    public void Configure(EntityTypeBuilder<ModuleType> builder)
+    public void Configure(EntityTypeBuilder<TrainingLine> builder)
     {
-        builder.ToTable("module_type");
+        builder.ToTable("training_line");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
         builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(20).IsRequired();
 
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(100).IsRequired();
-
-        builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(255);
-
-        builder.HasIndex(x => x.Code).IsUnique();
-    }
-}
-
-public class TrainingStageConfiguration : IEntityTypeConfiguration<TrainingStage>
-{
-    public void Configure(EntityTypeBuilder<TrainingStage> builder)
-    {
-        builder.ToTable("training_stage");
-
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
-
-        builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(30).IsRequired();
-
-        builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
 
         builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(255);
 
@@ -49,15 +30,13 @@ public class TrainingLevelConfiguration : IEntityTypeConfiguration<TrainingLevel
         builder.ToTable("training_level");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
         builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(30).IsRequired();
 
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(100).IsRequired();
 
-        builder.Property(x => x.ModuleTypeId).HasColumnName("module_type_id");
-
-        builder.Property(x => x.TrainingStageId).HasColumnName("training_stage_id");
+        builder.Property(x => x.TrainingLineId).HasColumnName("training_line_id").IsRequired();
 
         builder
             .Property(x => x.IsActive)
@@ -68,15 +47,9 @@ public class TrainingLevelConfiguration : IEntityTypeConfiguration<TrainingLevel
         builder.HasIndex(x => x.Code).IsUnique();
 
         builder
-            .HasOne(x => x.ModuleType)
+            .HasOne(x => x.TrainingLine)
             .WithMany(mt => mt.TrainingLevels)
-            .HasForeignKey(x => x.ModuleTypeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder
-            .HasOne(x => x.TrainingStage)
-            .WithMany(ts => ts.TrainingLevels)
-            .HasForeignKey(x => x.TrainingStageId)
+            .HasForeignKey(x => x.TrainingLineId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -88,22 +61,35 @@ public class TrainingModuleConfiguration : IEntityTypeConfiguration<TrainingModu
         builder.ToTable("training_module");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
-
-        builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(30).IsRequired();
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(150).IsRequired();
 
         builder.Property(x => x.Description).HasColumnName("description");
 
-        builder.Property(x => x.ModuleTypeId).HasColumnName("module_type_id").IsRequired();
+        builder.HasIndex(x => x.Name).IsUnique();
+    }
+}
 
-        builder.HasIndex(x => x.Code).IsUnique();
+public class TrainingModuleLineConfiguration : IEntityTypeConfiguration<TrainingModuleLine>
+{
+    public void Configure(EntityTypeBuilder<TrainingModuleLine> builder)
+    {
+        builder.ToTable("training_module_line");
+        builder.HasKey(x => new { x.TrainingModuleId, x.TrainingLineId });
+        builder.Property(x => x.TrainingModuleId).HasColumnName("training_module_id");
+        builder.Property(x => x.TrainingLineId).HasColumnName("training_line_id");
 
         builder
-            .HasOne(x => x.ModuleType)
-            .WithMany(mt => mt.TrainingModules)
-            .HasForeignKey(x => x.ModuleTypeId)
+            .HasOne(x => x.TrainingModule)
+            .WithMany(x => x.ModuleLines)
+            .HasForeignKey(x => x.TrainingModuleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(x => x.TrainingLine)
+            .WithMany(x => x.ModuleLines)
+            .HasForeignKey(x => x.TrainingLineId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -116,7 +102,7 @@ public class TrainingModuleLessonPlanTemplateConfiguration
         builder.ToTable("training_module_lesson_plan_template");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
         builder.Property(x => x.TrainingModuleId).HasColumnName("training_module_id").IsRequired();
 
@@ -185,7 +171,7 @@ public class TrainingModuleLessonPlanTemplateActivityConfiguration
         builder.ToTable("training_module_lesson_plan_template_activity");
 
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
         builder.Property(x => x.TemplateId).HasColumnName("template_id").IsRequired();
 

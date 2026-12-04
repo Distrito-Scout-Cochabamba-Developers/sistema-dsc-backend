@@ -28,7 +28,12 @@ public class TrainingModuleSessionConfiguration : IEntityTypeConfiguration<Train
 {
     public void Configure(EntityTypeBuilder<TrainingModuleSession> builder)
     {
-        builder.ToTable("training_module_session");
+        builder.ToTable(
+            "training_module_session",
+            table =>
+                table.HasCheckConstraint("CK_training_module_session_capacity", "capacity >= 0")
+        );
+        builder.Property(x => x.Capacity).HasColumnName("capacity");
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -143,6 +148,8 @@ public class TrainingModuleScheduleConfiguration : IEntityTypeConfiguration<Trai
 
         builder.Property(x => x.FacilityId).HasColumnName("facility_id");
 
+        builder.Property(x => x.CustomLocation).HasColumnName("custom_location").HasMaxLength(200);
+
         builder
             .Property(x => x.PartNumber)
             .HasColumnName("part_number")
@@ -176,7 +183,20 @@ public class TrainingModuleInstructorConfiguration
 {
     public void Configure(EntityTypeBuilder<TrainingModuleInstructor> builder)
     {
-        builder.ToTable("training_module_instructor");
+        builder.ToTable(
+            "training_module_instructor",
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_training_module_instructor_type",
+                    "instructor_type IN ('INTERNAL', 'EXTERNAL')"
+                );
+                table.HasCheckConstraint(
+                    "CK_training_module_instructor_fields",
+                    "(instructor_type = 'INTERNAL' AND person_id IS NOT NULL AND external_name IS NULL AND external_phone IS NULL AND external_institution IS NULL) OR (instructor_type = 'EXTERNAL' AND person_id IS NULL AND user_id IS NULL AND external_name IS NOT NULL AND length(btrim(external_name)) > 0 AND external_phone IS NOT NULL AND length(btrim(external_phone)) > 0)"
+                );
+            }
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -186,7 +206,37 @@ public class TrainingModuleInstructorConfiguration
             .HasColumnName("training_module_session_id")
             .IsRequired();
 
-        builder.Property(x => x.PersonId).HasColumnName("person_id").IsRequired();
+        builder
+            .Property(x => x.TrainingModuleScheduleId)
+            .HasColumnName("training_module_schedule_id");
+
+        builder
+            .Property(x => x.InstructorType)
+            .HasColumnName("instructor_type")
+            .HasConversion(
+                value =>
+                    value == DSC.Domain.Enums.InstructorType.External ? "EXTERNAL" : "INTERNAL",
+                value =>
+                    string.Equals(value, "EXTERNAL", StringComparison.OrdinalIgnoreCase)
+                        ? DSC.Domain.Enums.InstructorType.External
+                        : DSC.Domain.Enums.InstructorType.Internal
+            )
+            .HasMaxLength(20)
+            .HasDefaultValue(DSC.Domain.Enums.InstructorType.Internal)
+            .IsRequired();
+
+        builder.Property(x => x.PersonId).HasColumnName("person_id");
+
+        builder.Property(x => x.UserId).HasColumnName("user_id");
+
+        builder.Property(x => x.ExternalName).HasColumnName("external_name").HasMaxLength(150);
+
+        builder.Property(x => x.ExternalPhone).HasColumnName("external_phone").HasMaxLength(40);
+
+        builder
+            .Property(x => x.ExternalInstitution)
+            .HasColumnName("external_institution")
+            .HasMaxLength(150);
 
         builder
             .Property(x => x.InvitedAt)
@@ -202,7 +252,14 @@ public class TrainingModuleInstructorConfiguration
 
         builder.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
 
-        builder.HasIndex(x => new { x.TrainingModuleSessionId, x.PersonId }).IsUnique();
+        builder.HasIndex(x => new { x.TrainingModuleSessionId, x.PersonId });
+
+        builder
+            .HasIndex(x => x.TrainingModuleScheduleId)
+            .IsUnique()
+            .HasFilter("training_module_schedule_id IS NOT NULL");
+
+        builder.HasIndex(x => x.UserId);
 
         builder
             .HasOne(x => x.Session)
@@ -211,9 +268,21 @@ public class TrainingModuleInstructorConfiguration
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
+            .HasOne(x => x.Schedule)
+            .WithOne(sc => sc.Instructor)
+            .HasForeignKey<TrainingModuleInstructor>(x => x.TrainingModuleScheduleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
             .HasOne(x => x.Person)
             .WithMany(p => p.InstructorAssignments)
             .HasForeignKey(x => x.PersonId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

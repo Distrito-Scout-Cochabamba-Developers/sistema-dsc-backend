@@ -18,12 +18,78 @@ namespace DSC.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.2")
+                .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "gender_type", new[] { "female", "male", "other" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "gender_type", "gender_type", new[] { "male", "female", "other" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("DSC.Domain.Entities.AccountInvitation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("EnrollmentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("LastFailureCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_failure_code");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnrollmentId")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("account_invitation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_invitation_status", "status IN ('PENDING','SENT','CLOSED')");
+                        });
+                });
 
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>
                 {
@@ -441,40 +507,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("ModuleAttendances", (string)null);
                 });
 
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleType", b =>
-                {
-                    b.Property<short>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("name");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("module_type", (string)null);
-                });
-
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
                 {
                     b.Property<long>("Id")
@@ -499,6 +531,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("first_name");
+
+                    b.Property<string>("FormationCondition")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("formation_condition");
 
                     b.Property<GenderType?>("Gender")
                         .HasColumnType("gender_type")
@@ -934,9 +971,105 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
-                    b.Property<short?>("ModuleTypeId")
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<short>("TrainingLineId")
                         .HasColumnType("smallint")
-                        .HasColumnName("module_type_id");
+                        .HasColumnName("training_line_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("TrainingLineId");
+
+                    b.ToTable("training_level", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLevelMandatoryModule", b =>
+                {
+                    b.Property<int>("TrainingLevelRequirementId")
+                        .HasColumnType("integer")
+                        .HasColumnName("training_level_requirement_id");
+
+                    b.Property<long>("TrainingModuleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_id");
+
+                    b.HasKey("TrainingLevelRequirementId", "TrainingModuleId");
+
+                    b.HasIndex("TrainingModuleId");
+
+                    b.ToTable("training_level_mandatory_module", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLevelRequirement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MinMandatoryModulesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_mandatory_modules_count");
+
+                    b.Property<string>("RequirementType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("requirement_type");
+
+                    b.Property<int>("TotalModulesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_modules_count");
+
+                    b.Property<short>("TrainingLevelId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("training_level_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrainingLevelId", "RequirementType")
+                        .IsUnique();
+
+                    b.ToTable("training_level_requirement", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_training_level_requirement_counts", "total_modules_count >= 0 AND min_mandatory_modules_count >= 0 AND min_mandatory_modules_count <= total_modules_count");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLine", b =>
+                {
+                    b.Property<short>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("description");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -944,20 +1077,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
-                    b.Property<short?>("TrainingStageId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("training_stage_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.HasIndex("ModuleTypeId");
-
-                    b.HasIndex("TrainingStageId");
-
-                    b.ToTable("training_level", (string)null);
+                    b.ToTable("training_line", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModule", b =>
@@ -969,19 +1094,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("code");
-
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
-
-                    b.Property<short>("ModuleTypeId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("module_type_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -991,10 +1106,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("Name")
                         .IsUnique();
-
-                    b.HasIndex("ModuleTypeId");
 
                     b.ToTable("training_module", (string)null);
                 });
@@ -1028,6 +1141,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("enrollment_source_id");
 
+                    b.Property<string>("FormationCondition")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("formation_condition");
+
                     b.Property<long>("PersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
@@ -1035,6 +1153,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Property<long?>("RegisteredByUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("registered_by_user_id");
+
+                    b.Property<bool?>("RoverWithoutAccount")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rover_without_account");
 
                     b.Property<long>("TrainingModuleSessionId")
                         .HasColumnType("bigint")
@@ -1158,6 +1280,29 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmed_at");
 
+                    b.Property<string>("ExternalInstitution")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("external_institution");
+
+                    b.Property<string>("ExternalName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("external_name");
+
+                    b.Property<string>("ExternalPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("external_phone");
+
+                    b.Property<string>("InstructorType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("INTERNAL")
+                        .HasColumnName("instructor_type");
+
                     b.Property<DateTime>("InvitedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1170,22 +1315,40 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_confirmed");
 
-                    b.Property<long>("PersonId")
+                    b.Property<long?>("PersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
+
+                    b.Property<long?>("TrainingModuleScheduleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_schedule_id");
 
                     b.Property<long>("TrainingModuleSessionId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_session_id");
 
+                    b.Property<long?>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PersonId");
 
-                    b.HasIndex("TrainingModuleSessionId", "PersonId")
-                        .IsUnique();
+                    b.HasIndex("TrainingModuleScheduleId")
+                        .IsUnique()
+                        .HasFilter("training_module_schedule_id IS NOT NULL");
 
-                    b.ToTable("training_module_instructor", (string)null);
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TrainingModuleSessionId", "PersonId");
+
+                    b.ToTable("training_module_instructor", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_training_module_instructor_fields", "(instructor_type = 'INTERNAL' AND person_id IS NOT NULL AND external_name IS NULL AND external_phone IS NULL AND external_institution IS NULL) OR (instructor_type = 'EXTERNAL' AND person_id IS NULL AND user_id IS NULL AND external_name IS NOT NULL AND length(btrim(external_name)) > 0 AND external_phone IS NOT NULL AND length(btrim(external_phone)) > 0)");
+
+                            t.HasCheckConstraint("CK_training_module_instructor_type", "instructor_type IN ('INTERNAL', 'EXTERNAL')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLessonPlan", b =>
@@ -1405,6 +1568,23 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("training_module_lesson_plan_template_activity", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLine", b =>
+                {
+                    b.Property<long>("TrainingModuleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_id");
+
+                    b.Property<short>("TrainingLineId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("training_line_id");
+
+                    b.HasKey("TrainingModuleId", "TrainingLineId");
+
+                    b.HasIndex("TrainingLineId");
+
+                    b.ToTable("training_module_line", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
                 {
                     b.Property<long>("Id")
@@ -1413,6 +1593,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CustomLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("custom_location");
 
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone")
@@ -1463,6 +1648,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1498,7 +1687,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrainingModuleSessionStatusId");
 
-                    b.ToTable("training_module_session", (string)null);
+                    b.ToTable("training_module_session", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_training_module_session_capacity", "capacity >= 0");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSessionStatus", b =>
@@ -1578,40 +1770,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("training_module_session_status_history", (string)null);
                 });
 
-            modelBuilder.Entity("DSC.Domain.Entities.TrainingStage", b =>
-                {
-                    b.Property<short>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("name");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("training_stage", (string)null);
-                });
-
             modelBuilder.Entity("DSC.Domain.Entities.User", b =>
                 {
                     b.Property<long>("Id")
@@ -1620,6 +1778,15 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ActivationExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activation_expires_at");
+
+                    b.Property<string>("ActivationTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("activation_token_hash");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1666,6 +1833,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("username");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActivationTokenHash")
+                        .IsUnique();
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -1744,6 +1914,25 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("user_status", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AccountInvitation", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.EvaluationCriterion", b =>
@@ -1958,30 +2147,43 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
                 {
-                    b.HasOne("DSC.Domain.Entities.ModuleType", "ModuleType")
+                    b.HasOne("DSC.Domain.Entities.TrainingLine", "TrainingLine")
                         .WithMany("TrainingLevels")
-                        .HasForeignKey("ModuleTypeId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("DSC.Domain.Entities.TrainingStage", "TrainingStage")
-                        .WithMany("TrainingLevels")
-                        .HasForeignKey("TrainingStageId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("ModuleType");
-
-                    b.Navigation("TrainingStage");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.TrainingModule", b =>
-                {
-                    b.HasOne("DSC.Domain.Entities.ModuleType", "ModuleType")
-                        .WithMany("TrainingModules")
-                        .HasForeignKey("ModuleTypeId")
+                        .HasForeignKey("TrainingLineId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("ModuleType");
+                    b.Navigation("TrainingLine");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLevelMandatoryModule", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.TrainingLevelRequirement", "TrainingLevelRequirement")
+                        .WithMany("MandatoryModules")
+                        .HasForeignKey("TrainingLevelRequirementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModule", "TrainingModule")
+                        .WithMany("MandatoryForLevelRequirements")
+                        .HasForeignKey("TrainingModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TrainingLevelRequirement");
+
+                    b.Navigation("TrainingModule");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLevelRequirement", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.TrainingLevel", "TrainingLevel")
+                        .WithMany("Requirements")
+                        .HasForeignKey("TrainingLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TrainingLevel");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleEnrollment", b =>
@@ -2075,8 +2277,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.Person", "Person")
                         .WithMany("InstructorAssignments")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleSchedule", "Schedule")
+                        .WithOne("Instructor")
+                        .HasForeignKey("DSC.Domain.Entities.TrainingModuleInstructor", "TrainingModuleScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DSC.Domain.Entities.TrainingModuleSession", "Session")
                         .WithMany("Instructors")
@@ -2084,9 +2290,18 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DSC.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Person");
 
+                    b.Navigation("Schedule");
+
                     b.Navigation("Session");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLessonPlan", b =>
@@ -2180,6 +2395,25 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleLine", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.TrainingLine", "TrainingLine")
+                        .WithMany("ModuleLines")
+                        .HasForeignKey("TrainingLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModule", "TrainingModule")
+                        .WithMany("ModuleLines")
+                        .HasForeignKey("TrainingModuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrainingLine");
+
+                    b.Navigation("TrainingModule");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
@@ -2339,13 +2573,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("LeaderTrainingLevels");
                 });
 
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleType", b =>
-                {
-                    b.Navigation("TrainingLevels");
-
-                    b.Navigation("TrainingModules");
-                });
-
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
                 {
                     b.Navigation("Affiliations");
@@ -2397,11 +2624,29 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
                 {
                     b.Navigation("LeaderLevels");
+
+                    b.Navigation("Requirements");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLevelRequirement", b =>
+                {
+                    b.Navigation("MandatoryModules");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingLine", b =>
+                {
+                    b.Navigation("ModuleLines");
+
+                    b.Navigation("TrainingLevels");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModule", b =>
                 {
                     b.Navigation("LessonPlanTemplates");
+
+                    b.Navigation("MandatoryForLevelRequirements");
+
+                    b.Navigation("ModuleLines");
 
                     b.Navigation("Sessions");
                 });
@@ -2433,6 +2678,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("DerivedLessonPlans");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
+                {
+                    b.Navigation("Instructor");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSession", b =>
                 {
                     b.Navigation("Enrollments");
@@ -2451,11 +2701,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Sessions");
 
                     b.Navigation("StatusHistories");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.TrainingStage", b =>
-                {
-                    b.Navigation("TrainingLevels");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.User", b =>

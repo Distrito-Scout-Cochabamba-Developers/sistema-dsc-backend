@@ -1,5 +1,7 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
+using DSC.Domain.ValueObjects;
+using DSC.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 
 namespace DSC.Infrastructure.Persistence;
@@ -34,18 +36,23 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<AccountInvitation> AccountInvitations => Set<AccountInvitation>();
 
-    // 5. Catálogo Curricular y Plantillas Maestras
-    public DbSet<ModuleType> ModuleTypes => Set<ModuleType>();
-    public DbSet<TrainingStage> TrainingStages => Set<TrainingStage>();
+    // 5. Catálogo de módulos Curricular y Plantillas Maestras
+    public DbSet<TrainingLine> TrainingLines => Set<TrainingLine>();
     public DbSet<TrainingLevel> TrainingLevels => Set<TrainingLevel>();
+    public DbSet<TrainingLevelRequirement> TrainingLevelRequirements =>
+        Set<TrainingLevelRequirement>();
+    public DbSet<TrainingLevelMandatoryModule> TrainingLevelMandatoryModules =>
+        Set<TrainingLevelMandatoryModule>();
     public DbSet<TrainingModule> TrainingModules => Set<TrainingModule>();
+    public DbSet<TrainingModuleLine> TrainingModuleLines => Set<TrainingModuleLine>();
     public DbSet<TrainingModuleLessonPlanTemplate> TrainingModuleLessonPlanTemplates =>
         Set<TrainingModuleLessonPlanTemplate>();
     public DbSet<TrainingModuleLessonPlanTemplateActivity> TrainingModuleLessonPlanTemplateActivities =>
         Set<TrainingModuleLessonPlanTemplateActivity>();
 
-    // 6. Convocatorias, Sesiones y Trazabilidad de Estados
+    // 6. Programaciones, Sesiones y Trazabilidad de Estados
     public DbSet<TrainingModuleSessionStatus> TrainingModuleSessionStatuses =>
         Set<TrainingModuleSessionStatus>();
     public DbSet<TrainingModuleSession> TrainingModuleSessions => Set<TrainingModuleSession>();
@@ -80,6 +87,17 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
 
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.Properties<TrainingLineId>().HaveConversion<TrainingLineIdConverter>();
+
+        configurationBuilder
+            .Properties<TrainingLevelId>()
+            .HaveConversion<TrainingLevelIdConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

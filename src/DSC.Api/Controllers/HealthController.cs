@@ -57,7 +57,7 @@ public class HealthController(ScoutDbContext dbContext, IHostEnvironment environ
     }
 
     /// <summary>
-    /// Diagnóstico rápido de tablas y conteo de registros en el catálogo.
+    /// Diagnóstico rápido de tablas y conteo de registros en el catálogo de módulos.
     /// </summary>
     [HttpGet("db-check")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -75,7 +75,7 @@ public class HealthController(ScoutDbContext dbContext, IHostEnvironment environ
                 );
             }
 
-            var moduleTypesCount = await dbContext.ModuleTypes.CountAsync(cancellationToken);
+            var trainingLinesCount = await dbContext.TrainingLines.CountAsync(cancellationToken);
             var branchesCount = await dbContext.Branches.CountAsync(cancellationToken);
             var rolesCount = await dbContext.Roles.CountAsync(cancellationToken);
             var scoutGroupsCount = await dbContext.ScoutGroups.CountAsync(cancellationToken);
@@ -88,7 +88,7 @@ public class HealthController(ScoutDbContext dbContext, IHostEnvironment environ
                     Provider = dbContext.Database.ProviderName,
                     CatalogSummary = new
                     {
-                        ModuleTypes = moduleTypesCount,
+                        TrainingLines = trainingLinesCount,
                         Branches = branchesCount,
                         Roles = rolesCount,
                         ScoutGroups = scoutGroupsCount,

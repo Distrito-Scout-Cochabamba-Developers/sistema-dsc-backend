@@ -20,23 +20,37 @@ public class RegisterDigitalAttendanceHandlerTests
 
         var dbContext = new ScoutDbContext(options);
         dbContext.Database.EnsureCreated();
-        return dbContext;
-    }
 
-    private static async Task<TrainingModule> CreateTrainingModuleAsync(
-        ScoutDbContext db,
-        string code
-    )
-    {
-        var module = new TrainingModule
-        {
-            Code = code,
-            Name = "Módulo de Prueba",
-            ModuleType = new ModuleType { Code = "TEST", Name = "Tipo de Prueba" },
-        };
-        db.TrainingModules.Add(module);
-        await db.SaveChangesAsync();
-        return module;
+        // GetByCodeAsync includes the module's training lines.
+        dbContext.TrainingLines.Add(new TrainingLine(1, "AE", "Adjuntos/Asesores de Formación"));
+        // Ids deliberadamente distintos de los históricos (1, 2, 1): el handler debe resolver por código.
+        dbContext.PersonStatuses.Add(
+            new PersonStatus
+            {
+                Id = 7,
+                Code = "ACTIVE",
+                Name = "Activa",
+            }
+        );
+        dbContext.ContactMechanismTypes.Add(
+            new ContactMechanismType
+            {
+                Id = 9,
+                Code = "CELLPHONE",
+                Name = "Celular",
+            }
+        );
+        dbContext.ContactPurposeTypes.Add(
+            new ContactPurposeType
+            {
+                Id = 5,
+                Code = "PERSONAL",
+                Name = "Personal",
+            }
+        );
+        dbContext.SaveChanges();
+
+        return dbContext;
     }
 
     [Fact]
@@ -44,7 +58,14 @@ public class RegisterDigitalAttendanceHandlerTests
     {
         // Arrange
         using var db = CreateInMemoryDbContext();
-        var sampleModule = await CreateTrainingModuleAsync(db, "TOKEN-123");
+        var sampleModule = new TrainingModule
+        {
+            Id = 123,
+            Name = "Módulo de Prueba",
+            ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+        };
+        db.TrainingModules.Add(sampleModule);
+        await db.SaveChangesAsync();
 
         var moduleRepo = new TrainingModuleRepository(db);
         var leaderRepo = new ScoutLeaderRepository(db);
@@ -52,11 +73,12 @@ public class RegisterDigitalAttendanceHandlerTests
         var handler = new RegisterDigitalAttendanceCommandHandler(
             moduleRepo,
             leaderRepo,
-            attendanceRepo
+            attendanceRepo,
+            new UnitOfWork(db)
         );
 
         var request = new RegisterDigitalAttendanceDto(
-            SessionToken: "TOKEN-123",
+            SessionToken: sampleModule.Id.ToString(),
             CiNumber: "7654321",
             Extension: "CB",
             FirstName: "Juan",
@@ -79,6 +101,10 @@ public class RegisterDigitalAttendanceHandlerTests
         Assert.NotNull(savedPerson);
         Assert.False(savedPerson.IsProfileComplete);
         Assert.Contains(savedPerson.ContactMechanisms, cm => cm.ContactValue == "77712345");
+        Assert.Equal(7, savedPerson.PersonStatusId);
+        var phone = Assert.Single(savedPerson.ContactMechanisms);
+        Assert.Equal(9, phone.ContactMechanismTypeId);
+        Assert.Equal(5, phone.ContactPurposeTypeId);
 
         var savedAttendance = await db.ModuleAttendances.FirstOrDefaultAsync(a =>
             a.TrainingModuleId == sampleModule.Id
@@ -87,11 +113,89 @@ public class RegisterDigitalAttendanceHandlerTests
     }
 
     [Fact]
+    public async Task RegisterAttendance_WithExistingLeaderWithoutPhone_AddsPhoneWithCatalogIds()
+    {
+        using var db = CreateInMemoryDbContext();
+        db.TrainingModules.Add(
+            new TrainingModule
+            {
+                Id = 321,
+                Name = "M",
+                ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+            }
+        );
+        db.Persons.Add(
+            new Person
+            {
+                IdCard = "4040404",
+                FirstName = "A",
+                FirstLastName = "B",
+                PersonStatusId = 7,
+            }
+        );
+        await db.SaveChangesAsync();
+        var handler = new RegisterDigitalAttendanceCommandHandler(
+            new TrainingModuleRepository(db),
+            new ScoutLeaderRepository(db),
+            new ModuleAttendanceRepository(db),
+            new UnitOfWork(db)
+        );
+
+        await handler.HandleAsync(
+            new RegisterDigitalAttendanceDto("321", "4040404", "", "A", "B", "70000001"),
+            CancellationToken.None
+        );
+
+        var mechanism = await db.PersonContactMechanisms.SingleAsync();
+        Assert.Equal(9, mechanism.ContactMechanismTypeId);
+        Assert.Equal(5, mechanism.ContactPurposeTypeId);
+    }
+
+    [Fact]
+    public async Task RegisterAttendance_WithoutRequiredCatalog_FailsWithoutCreatingPersonOrAttendance()
+    {
+        using var db = CreateInMemoryDbContext();
+        db.PersonStatuses.RemoveRange(db.PersonStatuses);
+        db.TrainingModules.Add(
+            new TrainingModule
+            {
+                Id = 322,
+                Name = "M",
+                ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+            }
+        );
+        await db.SaveChangesAsync();
+        var handler = new RegisterDigitalAttendanceCommandHandler(
+            new TrainingModuleRepository(db),
+            new ScoutLeaderRepository(db),
+            new ModuleAttendanceRepository(db),
+            new UnitOfWork(db)
+        );
+
+        await Assert.ThrowsAsync<CatalogMissingException>(() =>
+            handler.HandleAsync(
+                new RegisterDigitalAttendanceDto("322", "4040405", "", "A", "B", "70000002"),
+                CancellationToken.None
+            )
+        );
+
+        Assert.Empty(db.Persons);
+        Assert.Empty(db.ModuleAttendances);
+    }
+
+    [Fact]
     public async Task RegisterAttendance_WithDuplicateAttendance_ShouldThrowInvalidOperationException()
     {
         // Arrange
         using var db = CreateInMemoryDbContext();
-        await CreateTrainingModuleAsync(db, "TOKEN-DUPLICATE");
+        var sampleModule = new TrainingModule
+        {
+            Id = 456,
+            Name = "Módulo de Prueba",
+            ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+        };
+        db.TrainingModules.Add(sampleModule);
+        await db.SaveChangesAsync();
 
         var moduleRepo = new TrainingModuleRepository(db);
         var leaderRepo = new ScoutLeaderRepository(db);
@@ -99,11 +203,12 @@ public class RegisterDigitalAttendanceHandlerTests
         var handler = new RegisterDigitalAttendanceCommandHandler(
             moduleRepo,
             leaderRepo,
-            attendanceRepo
+            attendanceRepo,
+            new UnitOfWork(db)
         );
 
         var request = new RegisterDigitalAttendanceDto(
-            SessionToken: "TOKEN-DUPLICATE",
+            SessionToken: sampleModule.Id.ToString(),
             CiNumber: "8888888",
             Extension: "LP",
             FirstName: "María",
@@ -133,11 +238,12 @@ public class RegisterDigitalAttendanceHandlerTests
         var handler = new RegisterDigitalAttendanceCommandHandler(
             moduleRepo,
             leaderRepo,
-            attendanceRepo
+            attendanceRepo,
+            new UnitOfWork(db)
         );
 
         var request = new RegisterDigitalAttendanceDto(
-            SessionToken: "TOKEN-INVALID",
+            SessionToken: "999999",
             CiNumber: "7654321",
             Extension: "CB",
             FirstName: "Juan",
@@ -156,7 +262,14 @@ public class RegisterDigitalAttendanceHandlerTests
     {
         // Arrange
         using var db = CreateInMemoryDbContext();
-        await CreateTrainingModuleAsync(db, "TOKEN-INVALID-CI");
+        var sampleModule = new TrainingModule
+        {
+            Id = 789,
+            Name = "Módulo de Prueba",
+            ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+        };
+        db.TrainingModules.Add(sampleModule);
+        await db.SaveChangesAsync();
 
         var moduleRepo = new TrainingModuleRepository(db);
         var leaderRepo = new ScoutLeaderRepository(db);
@@ -164,12 +277,13 @@ public class RegisterDigitalAttendanceHandlerTests
         var handler = new RegisterDigitalAttendanceCommandHandler(
             moduleRepo,
             leaderRepo,
-            attendanceRepo
+            attendanceRepo,
+            new UnitOfWork(db)
         );
 
         var request = new RegisterDigitalAttendanceDto(
-            SessionToken: "TOKEN-INVALID-CI",
-            CiNumber: "7654321A", // Invalid alphabetic CI
+            SessionToken: sampleModule.Id.ToString(),
+            CiNumber: "7654321A", // Invalid alphabetic Carnet de Identidad
             Extension: "CB",
             FirstName: "Juan",
             LastName: "Pérez",
@@ -195,7 +309,14 @@ public class RegisterDigitalAttendanceHandlerTests
     {
         // Arrange
         using var db = CreateInMemoryDbContext();
-        await CreateTrainingModuleAsync(db, "TOKEN-NO-NAME");
+        var sampleModule = new TrainingModule
+        {
+            Id = 101,
+            Name = "Módulo de Prueba",
+            ModuleLines = [new TrainingModuleLine { TrainingLineId = 1 }],
+        };
+        db.TrainingModules.Add(sampleModule);
+        await db.SaveChangesAsync();
 
         var moduleRepo = new TrainingModuleRepository(db);
         var leaderRepo = new ScoutLeaderRepository(db);
@@ -203,11 +324,12 @@ public class RegisterDigitalAttendanceHandlerTests
         var handler = new RegisterDigitalAttendanceCommandHandler(
             moduleRepo,
             leaderRepo,
-            attendanceRepo
+            attendanceRepo,
+            new UnitOfWork(db)
         );
 
         var request = new RegisterDigitalAttendanceDto(
-            SessionToken: "TOKEN-NO-NAME",
+            SessionToken: sampleModule.Id.ToString(),
             CiNumber: "7654321",
             Extension: "CB",
             FirstName: firstName,

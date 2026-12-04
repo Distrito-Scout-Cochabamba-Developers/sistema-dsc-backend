@@ -44,7 +44,7 @@ public partial class Program
                         Title = "DSC System API",
                         Version = "v1",
                         Description =
-                            "API de backend para DSC System: autenticación, usuarios y roles.",
+                            "API de backend para DSC System: autenticación JWT, catálogo de módulos de módulos, calendario de programaciones e inscripción, y registro de asistencia.",
                     };
 
                     var securityScheme = new OpenApiSecurityScheme
@@ -60,6 +60,49 @@ public partial class Program
 
                     document.Components ??= new OpenApiComponents();
                     document.Components.SecuritySchemes["Bearer"] = securityScheme;
+
+                    var configuration =
+                        context.ApplicationServices.GetRequiredService<IConfiguration>();
+                    var publicApiUrl = configuration["Api:PublicUrl"];
+                    if (!string.IsNullOrWhiteSpace(publicApiUrl))
+                    {
+                        document.Servers =
+                        [
+                            new OpenApiServer
+                            {
+                                Url = publicApiUrl.TrimEnd('/'),
+                                Description = "API publicada en el host (Docker :5090 → :8080)",
+                            },
+                        ];
+                    }
+
+                    document.Tags ??= [];
+                    EnsureTag(
+                        document,
+                        OpenApiTags.Attendance,
+                        "Asistencia digital a módulos: listado y detalle anónimos, lookup por Carnet de Identidad y registro."
+                    );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.Modules,
+                        "CRUD del catálogo de módulos curricular (`training_module`) y alta de programaciones. Requiere JWT con rol ADMIN o DISTRICT_SECRETARY."
+                    );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.Calendar,
+                        "Calendario de programaciones (`training_module_session` + `training_module_schedule`) e inscripción digital."
+                    );
+
+                    foreach (
+                        var leftover in document
+                            .Tags.Where(tag =>
+                                tag.Name is "AdminCatalog" or "Administración de módulos"
+                            )
+                            .ToList()
+                    )
+                    {
+                        document.Tags.Remove(leftover);
+                    }
 
                     return Task.CompletedTask;
                 }
@@ -125,6 +168,7 @@ public partial class Program
         var app = builder.Build();
 
         // 3. Global Exception Handling RFC 7807 Problem Details
+        app.UseMiddleware<SecretariatLookupPrivacyMiddleware>();
         app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
         if (app.Environment.IsDevelopment())
@@ -205,6 +249,22 @@ public partial class Program
         }
 
         app.Run();
+
+        static void EnsureTag(OpenApiDocument document, string name, string description)
+        {
+            document.Tags ??= [];
+            var existing = document.Tags.FirstOrDefault(tag =>
+                string.Equals(tag.Name, name, StringComparison.Ordinal)
+            );
+            if (existing is null)
+            {
+                document.Tags.Add(new OpenApiTag { Name = name, Description = description });
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(existing.Description))
+                existing.Description = description;
+        }
 
         static string ResolveConnectionString(IConfiguration configuration)
         {

@@ -1,4 +1,5 @@
 using DSC.Application.DTOs;
+using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
@@ -9,7 +10,8 @@ namespace DSC.Application.Commands;
 public class RegisterDigitalAttendanceCommandHandler(
     ITrainingModuleRepository moduleRepository,
     IScoutLeaderRepository leaderRepository,
-    IModuleAttendanceRepository attendanceRepository
+    IModuleAttendanceRepository attendanceRepository,
+    IUnitOfWork unitOfWork
 )
 {
     public async Task<ModuleAttendanceResultDto> HandleAsync(
@@ -26,16 +28,42 @@ public class RegisterDigitalAttendanceCommandHandler(
         )
             throw new DomainException("El nombre completo (nombre y apellido) es obligatorio.");
 
-        // 1. Verify training module existence by code
-        var module =
-            await moduleRepository.GetByCodeAsync(request.SessionToken, cancellationToken)
-            ?? throw new KeyNotFoundException(
-                $"No se encontró ningún módulo de capacitación activo con el código '{request.SessionToken}'."
+        // 1. Verify training module existence by id
+        if (!long.TryParse(request.SessionToken, out var moduleId))
+            throw new KeyNotFoundException(
+                $"No se encontró ningún módulo de capacitación activo con el identificador '{request.SessionToken}'."
             );
 
-        // 2. Validate CI Value Object
+        var module =
+            await moduleRepository.GetByIdAsync(moduleId, cancellationToken)
+            ?? throw new KeyNotFoundException(
+                $"No se encontró ningún módulo de capacitación activo con el identificador '{request.SessionToken}'."
+            );
+
+        // 2. Validate Carnet de Identidad Value Object
         var ci = new CiNumber(request.CiNumber, request.Extension);
 
+        // Mismo bloqueo por Carnet de Identidad que la inscripción asistida: el alta de persona se serializa
+        // entre canales y, junto con el índice único, no puede duplicarse.
+        return await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                await leaderRepository.LockCiAsync(ci.Number, token, required: false);
+                return await RegisterAsync(request, module, ci, token);
+            },
+            cancellationToken
+        );
+    }
+
+    private async Task<ModuleAttendanceResultDto> RegisterAsync(
+        RegisterDigitalAttendanceDto request,
+        TrainingModule module,
+        CiNumber ci,
+        CancellationToken cancellationToken
+    )
+    {
+        // Catálogos por código (no ids fijos): falla antes de escribir si la instalación no los tiene.
+        var catalogs = await leaderRepository.GetPersonCatalogIdsAsync(cancellationToken);
         // 3. Find or Create Person / Scout Leader
         var person = await leaderRepository.GetByCiNumberAsync(ci.Number, cancellationToken);
         if (person == null)
@@ -46,7 +74,7 @@ public class RegisterDigitalAttendanceCommandHandler(
                 IdCardExtension = string.IsNullOrWhiteSpace(ci.Extension) ? null : ci.Extension,
                 FirstName = request.FirstName.Trim(),
                 FirstLastName = request.LastName.Trim(),
-                PersonStatusId = 1, // ACTIVE
+                PersonStatusId = catalogs.ActiveStatusId,
                 IsProfileComplete = false,
                 ScoutLeader = new ScoutLeader { IsSpeakerEligible = false },
             };
@@ -56,8 +84,8 @@ public class RegisterDigitalAttendanceCommandHandler(
                 person.ContactMechanisms.Add(
                     new PersonContactMechanism
                     {
-                        ContactMechanismTypeId = 2, // CELLPHONE
-                        ContactPurposeTypeId = 1, // PERSONAL
+                        ContactMechanismTypeId = catalogs.CellphoneTypeId,
+                        ContactPurposeTypeId = catalogs.PersonalPurposeId,
                         ContactValue = request.Phone.Trim(),
                         IsPrimary = true,
                         ValidFrom = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -78,7 +106,7 @@ public class RegisterDigitalAttendanceCommandHandler(
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
                 var phoneMechanism = person.ContactMechanisms.FirstOrDefault(cm =>
-                    cm.ContactMechanismTypeId == 2
+                    cm.ContactMechanismTypeId == catalogs.CellphoneTypeId
                 );
                 if (phoneMechanism != null)
                 {
@@ -89,8 +117,8 @@ public class RegisterDigitalAttendanceCommandHandler(
                     person.ContactMechanisms.Add(
                         new PersonContactMechanism
                         {
-                            ContactMechanismTypeId = 2,
-                            ContactPurposeTypeId = 1,
+                            ContactMechanismTypeId = catalogs.CellphoneTypeId,
+                            ContactPurposeTypeId = catalogs.PersonalPurposeId,
                             ContactValue = request.Phone.Trim(),
                             IsPrimary = true,
                             ValidFrom = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -110,7 +138,7 @@ public class RegisterDigitalAttendanceCommandHandler(
         );
         if (alreadyRegistered)
             throw new InvalidOperationException(
-                $"El dirigente con CI '{ci}' ya registró su asistencia para el módulo '{module.Name}'."
+                $"El dirigente con Carnet de Identidad '{ci}' ya registró su asistencia para el módulo '{module.Name}'."
             );
 
         // 5. Create Attendance Record

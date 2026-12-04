@@ -47,12 +47,31 @@ var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
 var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
 var activePersonStatus = await db.PersonStatuses.SingleOrDefaultAsync(x => x.Code == "ACTIVE");
-var activeUserStatus = await db.UserStatuses.SingleOrDefaultAsync(x => x.Code == "ACTIVE");
-
-if (activePersonStatus is null || activeUserStatus is null)
+if (activePersonStatus is null)
 {
-    Console.Error.WriteLine("Faltan los catálogos ACTIVE de person_status o user_status.");
-    return 1;
+    activePersonStatus = new PersonStatus
+    {
+        Code = "ACTIVE",
+        Name = "Activo",
+        Description = "Persona activa",
+    };
+    db.PersonStatuses.Add(activePersonStatus);
+    await db.SaveChangesAsync();
+    Console.WriteLine("Catálogo de módulos person_status 'ACTIVE' creado.");
+}
+
+var activeUserStatus = await db.UserStatuses.SingleOrDefaultAsync(x => x.Code == "ACTIVE");
+if (activeUserStatus is null)
+{
+    activeUserStatus = new UserStatus
+    {
+        Code = "ACTIVE",
+        Name = "Activo",
+        Description = "Usuario activo",
+    };
+    db.UserStatuses.Add(activeUserStatus);
+    await db.SaveChangesAsync();
+    Console.WriteLine("Catálogo de módulos user_status 'ACTIVE' creado.");
 }
 
 var rolesByCode = await db.Roles.ToDictionaryAsync(
@@ -68,8 +87,19 @@ var missingRoles = manifest
 
 if (missingRoles.Length > 0)
 {
-    Console.Error.WriteLine($"Roles inexistentes en la BD: {string.Join(", ", missingRoles)}");
-    return 1;
+    foreach (var code in missingRoles)
+    {
+        var role = new Role
+        {
+            Code = code,
+            Name = code,
+            IsActive = true,
+        };
+        db.Roles.Add(role);
+        rolesByCode[code] = role;
+    }
+    await db.SaveChangesAsync();
+    Console.WriteLine($"Roles base creados: {string.Join(", ", missingRoles)}");
 }
 
 var createdPeople = 0;
@@ -151,7 +181,7 @@ try
                         )
                     )
                         throw new InvalidOperationException(
-                            $"La persona con CI {idCard} ya tiene la cuenta '{user.Username}'."
+                            $"La persona con Carnet de Identidad {idCard} ya tiene la cuenta '{user.Username}'."
                         );
                 }
 
@@ -166,7 +196,7 @@ try
 
                 if (user is not null && person is not null && user.PersonId != person.Id)
                     throw new InvalidOperationException(
-                        $"El usuario '{username}' y la persona con CI {idCard} no coinciden."
+                        $"El usuario '{username}' y la persona con Carnet de Identidad {idCard} no coinciden."
                     );
 
                 if (person is null)
@@ -181,16 +211,21 @@ try
                         SecondLastName = NormalizeOptional(seed.SecondLastName),
                         PersonStatusId = activePersonStatus.Id,
                         IsProfileComplete = false,
+                        FormationCondition = seed.FormationCondition,
                     };
                     db.Persons.Add(person);
                     await db.SaveChangesAsync();
                     createdPeople++;
-                    Console.WriteLine($"Persona creada: {person.FullName} (CI {idCard})");
+                    Console.WriteLine(
+                        $"Persona creada: {person.FullName} (Carnet de Identidad {idCard})"
+                    );
                 }
                 else
                 {
                     reusedPeople++;
-                    Console.WriteLine($"Persona existente: {person.FullName} (CI {idCard})");
+                    Console.WriteLine(
+                        $"Persona existente: {person.FullName} (Carnet de Identidad {idCard})"
+                    );
                 }
 
                 if (user is null)
@@ -247,6 +282,19 @@ try
         catch
         {
             await transaction.RollbackAsync();
+            throw;
+        }
+
+        await using var catalogTransaction = await db.Database.BeginTransactionAsync();
+        try
+        {
+            await DSC.Seeder.TrainingCatalogSeeder.SeedAsync(db);
+            await DSC.Seeder.CalendarCatalogSeeder.SeedAsync(db);
+            await catalogTransaction.CommitAsync();
+        }
+        catch
+        {
+            await catalogTransaction.RollbackAsync();
             throw;
         }
     });
@@ -342,6 +390,10 @@ static void ValidateManifest(SeedManifest manifest)
 
         if (user.Roles.Count == 0)
             throw new InvalidOperationException($"El usuario '{user.Username}' no tiene roles.");
+        if (user.FormationCondition is not (null or "ROVER" or "LEADER"))
+            throw new InvalidOperationException(
+                "formationCondition debe ser ROVER, LEADER o null."
+            );
     }
 
     var duplicateUsernames = manifest
@@ -373,7 +425,7 @@ static void ValidateManifest(SeedManifest manifest)
         );
     if (duplicateIdCards.Length > 0)
         throw new InvalidOperationException(
-            $"CI duplicados en el manifiesto: {string.Join(", ", duplicateIdCards)}"
+            $"Carnet de Identidad duplicados en el manifiesto: {string.Join(", ", duplicateIdCards)}"
         );
 }
 
@@ -420,5 +472,6 @@ internal sealed class SeedUser
     public string? IdCardExtension { get; set; }
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? FormationCondition { get; set; }
     public List<string> Roles { get; set; } = [];
 }

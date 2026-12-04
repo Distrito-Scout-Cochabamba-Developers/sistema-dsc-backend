@@ -1,0 +1,12 @@
+namespace DSC.Api;
+
+/// <summary>
+/// Tags OpenAPI / Scalar. Asistencia y catálogo de módulos admin van en grupos distintos.
+/// </summary>
+public static class OpenApiTags
+{
+    public const string Attendance = "Attendance";
+    public const string TrainingLevels = "Niveles de formación";
+    public const string Modules = "Módulos";
+    public const string Calendar = "Calendario";
+}

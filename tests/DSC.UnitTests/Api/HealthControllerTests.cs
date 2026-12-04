@@ -118,7 +118,9 @@ public class HealthControllerTests
         Assert.Equal(3, json.EnumerateObject().Count());
         var summary = json.GetProperty("CatalogSummary");
         Assert.Equal(5, summary.EnumerateObject().Count());
-        foreach (var name in new[] { "ModuleTypes", "Branches", "Roles", "ScoutGroups", "Persons" })
+        foreach (
+            var name in new[] { "TrainingLines", "Branches", "Roles", "ScoutGroups", "Persons" }
+        )
             Assert.Equal(0, summary.GetProperty(name).GetInt32());
     }
 

@@ -29,7 +29,10 @@ jobs:
         run: '"$RUNNER_TEMP/gitleaks" git . --redact=100 --no-banner'
   build-test:
     needs: secrets
-    runs-on: ubuntu-latest
+    # The PostgreSQL integration fixture launches the Windows pg_ctl/initdb executables.
+    runs-on: windows-2025
+    env:
+      DSC_TEST_PG_BIN: 'C:\Program Files\PostgreSQL\17\bin'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

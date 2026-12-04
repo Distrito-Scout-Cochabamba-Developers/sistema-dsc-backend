@@ -32,6 +32,10 @@ public class GlobalExceptionHandlingMiddleware(
             );
             await HandleExceptionAsync(context, ex);
         }
+        catch (CapacityPermissionException ex)
+        {
+            await HandleExceptionAsync(context, ex);
+        }
         catch (DomainException ex)
         {
             logger.LogWarning(
@@ -59,6 +63,11 @@ public class GlobalExceptionHandlingMiddleware(
                 "Credenciales Inválidas",
                 "Las credenciales son inválidas."
             ),
+            CapacityPermissionException permissionEx => (
+                HttpStatusCode.Forbidden,
+                "Acceso denegado",
+                permissionEx.Message
+            ),
 
             RequestValidationException validationEx => (
                 HttpStatusCode.BadRequest,
@@ -76,6 +85,13 @@ public class GlobalExceptionHandlingMiddleware(
                 HttpStatusCode.NotFound,
                 "Recurso No Encontrado",
                 notFoundEx.Message
+            ),
+
+            // Conflicto de Carnet de Identidad (alta concurrente): mensaje fijo, sin Carnet de Identidad ni datos de la persona.
+            PersonCiConflictException => (
+                HttpStatusCode.Conflict,
+                "Conflicto de Carnet de Identidad",
+                "Ya existe una persona con el mismo Carnet de Identidad. Vuelve a buscar."
             ),
 
             InvalidOperationException conflictEx => (
@@ -96,6 +112,7 @@ public class GlobalExceptionHandlingMiddleware(
         var problemDetails = new ProblemDetails
         {
             Status = (int)statusCode,
+            Type = exception is PersonCiConflictException ? "urn:dsc:person:ci-conflict" : null,
             Title = title,
             Detail = detail,
             Instance = context.Request.Path,
