@@ -1,0 +1,232 @@
+using System.Security.Cryptography;
+using DSC.Application.Files;
+using DSC.Domain.Entities;
+using DSC.Domain.Exceptions;
+using DSC.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace DSC.Infrastructure.Files;
+
+/// <summary>
+/// <see cref="IFileStorage"/> en disco. El nombre físico es un GUID bajo la raíz configurada: el nombre
+/// original solo vive (saneado) en <see cref="FileAsset.OriginalName"/>. <see cref="FileAsset.StoragePath"/>
+/// guarda la clave relativa a la raíz, de modo que una implementación en blob pueda reutilizarla.
+/// </summary>
+public sealed class DiskFileStorage : IFileStorage
+{
+    private const int MaxNameLength = 255;
+    private const int BufferSize = 81920;
+
+    private readonly ScoutDbContext db;
+    private readonly IFilePurposeRegistry purposes;
+    private readonly long maxFileSizeBytes;
+    private readonly string root;
+
+    public DiskFileStorage(
+        ScoutDbContext db,
+        IFilePurposeRegistry purposes,
+        FileStorageOptions options
+    )
+    {
+        if (string.IsNullOrWhiteSpace(options.RootPath))
+            throw new InvalidOperationException("Falta la configuración FileStorage:RootPath.");
+        if (options.MaxFileSizeBytes <= 0)
+            throw new InvalidOperationException(
+                "FileStorage:MaxFileSizeBytes debe ser mayor que cero."
+            );
+        this.db = db;
+        this.purposes = purposes;
+        maxFileSizeBytes = options.MaxFileSizeBytes;
+        root = Path.GetFullPath(options.RootPath);
+    }
+
+    public async Task<StoredFile> SaveAsync(
+        Stream content,
+        string originalName,
+        string contentType,
+        string purpose,
+        long uploadedByUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var filePurpose = purposes.Get(purpose);
+        var name = SanitizeName(originalName);
+
+        if (content.CanSeek && content.Length > maxFileSizeBytes)
+            throw new FileTooLargeException(maxFileSizeBytes);
+
+        var header = new byte[AllowedFileType.SignatureLength];
+        var headerLength = await content.ReadAtLeastAsync(
+            header,
+            header.Length,
+            throwOnEndOfStream: false,
+            cancellationToken
+        );
+        var normalizedContentType = filePurpose.Validate(
+            Path.GetExtension(name),
+            contentType,
+            header.AsSpan(0, headerLength)
+        );
+
+        var key = Guid.NewGuid().ToString("N");
+        var physicalPath = ResolvePath(key);
+        Directory.CreateDirectory(root);
+
+        long size;
+        string hash;
+        try
+        {
+            (size, hash) = await WriteAsync(
+                content,
+                header.AsMemory(0, headerLength),
+                physicalPath,
+                cancellationToken
+            );
+
+            var asset = new FileAsset
+            {
+                OriginalName = name,
+                StoragePath = key,
+                MimeType = normalizedContentType,
+                Purpose = filePurpose.Code,
+                FileSizeBytes = size,
+                Sha256Hash = hash,
+                UploadedByUserId = uploadedByUserId,
+            };
+            db.Files.Add(asset);
+            await db.SaveChangesAsync(cancellationToken);
+            return ToStoredFile(asset);
+        }
+        catch
+        {
+            TryDelete(physicalPath);
+            throw;
+        }
+    }
+
+    public async Task<StoredFile?> FindAsync(
+        long fileId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var asset = await FindAssetAsync(fileId, cancellationToken);
+        return asset is null ? null : ToStoredFile(asset);
+    }
+
+    public async Task<FileContent> OpenReadAsync(
+        long fileId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var asset =
+            await FindAssetAsync(fileId, cancellationToken)
+            ?? throw new KeyNotFoundException("El archivo no existe.");
+        try
+        {
+            var stream = new FileStream(
+                ResolvePath(asset.StoragePath),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                BufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan
+            );
+            return new FileContent(ToStoredFile(asset), stream);
+        }
+        catch (Exception ex)
+            when (ex
+                    is FileNotFoundException
+                        or DirectoryNotFoundException
+                        or InvalidOperationException
+            )
+        {
+            // Registro sin archivo físico, o ruta que no pertenece a la raíz: no se revela el detalle.
+            throw new KeyNotFoundException("El archivo no existe.");
+        }
+    }
+
+    private Task<FileAsset?> FindAssetAsync(long fileId, CancellationToken cancellationToken) =>
+        db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken);
+
+    private async Task<(long Size, string Hash)> WriteAsync(
+        Stream content,
+        ReadOnlyMemory<byte> alreadyRead,
+        string physicalPath,
+        CancellationToken cancellationToken
+    )
+    {
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await using var output = new FileStream(
+            physicalPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            BufferSize,
+            FileOptions.Asynchronous
+        );
+
+        long size = 0;
+        async Task Append(ReadOnlyMemory<byte> chunk)
+        {
+            size += chunk.Length;
+            if (size > maxFileSizeBytes)
+                throw new FileTooLargeException(maxFileSizeBytes);
+            hasher.AppendData(chunk.Span);
+            await output.WriteAsync(chunk, cancellationToken);
+        }
+
+        await Append(alreadyRead);
+        var buffer = new byte[BufferSize];
+        int read;
+        while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
+            await Append(buffer.AsMemory(0, read));
+
+        await output.FlushAsync(cancellationToken);
+        return (size, Convert.ToHexStringLower(hasher.GetHashAndReset()));
+    }
+
+    private string ResolvePath(string key)
+    {
+        var path = Path.GetFullPath(Path.Combine(root, key));
+        if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new InvalidOperationException("La ruta de almacenamiento sale de la raíz.");
+        return path;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static StoredFile ToStoredFile(FileAsset asset) =>
+        new(
+            asset.Id,
+            asset.OriginalName,
+            asset.MimeType,
+            asset.FileSizeBytes,
+            asset.Sha256Hash ?? string.Empty,
+            asset.Purpose,
+            asset.UploadedByUserId
+        );
+
+    /// <summary>Solo el nombre de archivo (sin directorios), sin caracteres de control ni reservados.</summary>
+    internal static string SanitizeName(string name)
+    {
+        var fileName = name.Replace('\\', '/');
+        fileName = fileName[(fileName.LastIndexOf('/') + 1)..];
+        fileName = string.Concat(fileName.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c)))
+            .Trim();
+
+        if (fileName.Length > MaxNameLength)
+        {
+            var extension = Path.GetExtension(fileName);
+            fileName = fileName[..(MaxNameLength - extension.Length)] + extension;
+        }
+        return fileName;
+    }
+}

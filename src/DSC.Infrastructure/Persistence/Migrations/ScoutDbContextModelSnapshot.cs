@@ -426,6 +426,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("original_name");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("purpose");
+
                     b.Property<string>("Sha256Hash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
