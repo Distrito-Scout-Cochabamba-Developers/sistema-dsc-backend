@@ -61,6 +61,16 @@ public class ResourceAccessGuardTests
     }
 
     [Fact]
+    public void PrivilegedRole_IsDecidedByTheCurrentUserIsInRole()
+    {
+        var guard = new ResourceAccessGuard(
+            new FakeUser(personId: 1, roles: [], isInRole: role => role == Director)
+        );
+
+        Assert.True(guard.CanAccess(8, Director));
+    }
+
+    [Fact]
     public void UserWithoutPersonId_IsNeverTreatedAsOwner()
     {
         var guard = new ResourceAccessGuard(new FakeUser(personId: null, roles: ["SCOUT_LEADER"]));
@@ -101,8 +111,12 @@ public class ResourceAccessGuardTests
         Assert.DoesNotContain("7", ex.Message);
     }
 
-    private sealed class FakeUser(long? personId, string[] roles, bool isAuthenticated = true)
-        : ICurrentUser
+    private sealed class FakeUser(
+        long? personId,
+        string[] roles,
+        bool isAuthenticated = true,
+        Func<string, bool>? isInRole = null
+    ) : ICurrentUser
     {
         public long? Id => 1;
         public long? PersonId => personId;
@@ -111,6 +125,6 @@ public class ResourceAccessGuardTests
         public IEnumerable<string> Roles => roles;
         public bool IsAuthenticated => isAuthenticated;
 
-        public bool IsInRole(string role) => roles.Contains(role);
+        public bool IsInRole(string role) => isInRole?.Invoke(role) ?? roles.Contains(role);
     }
 }

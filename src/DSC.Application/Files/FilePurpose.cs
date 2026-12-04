@@ -3,10 +3,6 @@ using DSC.Domain.Exceptions;
 
 namespace DSC.Application.Files;
 
-/// <summary>
-/// Propósito de un archivo: su código estable, los tipos admitidos (lista blanca) y su regla de acceso a
-/// la descarga. Cada historia registra el suyo con <c>services.AddFilePurpose(...)</c>.
-/// </summary>
 public sealed partial class FilePurpose
 {
     public const int MaxCodeLength = 50;
@@ -35,14 +31,10 @@ public sealed partial class FilePurpose
     public string Code { get; }
     public IReadOnlyCollection<AllowedFileType> AllowedTypes { get; }
 
-    /// <summary>Regla de descarga; por defecto, quien subió el archivo o un rol privilegiado.</summary>
     public IFileAccessRule AccessRule { get; }
 
-    /// <summary>
-    /// Comprueba que extensión, Content-Type declarado y firma binaria coinciden entre sí y pertenecen a la
-    /// lista blanca del propósito. Devuelve el Content-Type normalizado (minúsculas, sin parámetros).
-    /// </summary>
-    /// <exception cref="InvalidFileException">No coinciden o no están permitidos.</exception>
+    /// <returns>El Content-Type normalizado.</returns>
+    /// <exception cref="InvalidFileException">Extensión, Content-Type y firma no coinciden o no están permitidos.</exception>
     public string Validate(string extension, string contentType, ReadOnlySpan<byte> header)
     {
         var normalizedContentType = NormalizeContentType(contentType);

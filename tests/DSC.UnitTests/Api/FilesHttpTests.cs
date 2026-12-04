@@ -52,14 +52,16 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
-    private long uploaderId;
-    private long otherUserId;
+    private Account uploader = null!;
+    private Account other = null!;
+
+    private sealed record Account(long UserId, long PersonId);
 
     public async Task InitializeAsync()
     {
         db = await postgres.CreateDatabase(seed: false);
-        uploaderId = await CreateUserAsync("subida-196-a", "99000196");
-        otherUserId = await CreateUserAsync("subida-196-b", "99000197");
+        uploader = await CreateUserAsync("subida-196-a", "99000196");
+        other = await CreateUserAsync("subida-196-b", "99000197");
 
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Testing" }
@@ -125,7 +127,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
             Directory.Delete(root, recursive: true);
     }
 
-    private async Task<long> CreateUserAsync(string username, string idCard)
+    private async Task<Account> CreateUserAsync(string username, string idCard)
     {
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
@@ -144,17 +146,23 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         };
         db.Add(user);
         await db.SaveChangesAsync();
-        return user.Id;
+        return new Account(user.Id, user.PersonId);
     }
 
-    private void Authenticate(long userId, params string[] roles)
+    private void Authenticate(Account account, params string[] roles) =>
+        Authenticate(account.UserId, account.PersonId, roles);
+
+    private void Authenticate(long userId, long? personId, params string[] roles)
     {
+        var claims = roles
+            .Select(role => new Claim("roles", role))
+            .Append(new Claim("sub", userId.ToString()));
+        if (personId is not null)
+            claims = claims.Append(new Claim("personId", personId.Value.ToString()));
         var token = new JwtSecurityToken(
             "test",
             "test",
-            roles
-                .Select(role => new Claim("roles", role))
-                .Append(new Claim("sub", userId.ToString())),
+            claims,
             expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(Key, SecurityAlgorithms.HmacSha256)
         );
@@ -196,7 +204,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Upload_ReturnsTheFileAssetIdAndRecordsPurposeAndUploader()
     {
-        Authenticate(uploaderId, "SCOUT_LEADER");
+        Authenticate(uploader, "SCOUT_LEADER");
 
         using var response = await client.PostAsync(Upload, Form(PdfBytes));
 
@@ -206,7 +214,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         await using var fresh = postgres.Open(db.Database.GetConnectionString()!);
         var asset = await fresh.Files.SingleAsync(f => f.Id == id);
         Assert.Equal(Purpose, asset.Purpose);
-        Assert.Equal(uploaderId, asset.UploadedByUserId);
+        Assert.Equal(uploader.UserId, asset.UploadedByUserId);
         Assert.Equal("acta.pdf", asset.OriginalName);
         Assert.Equal(PdfBytes.Length, asset.FileSizeBytes);
     }
@@ -229,7 +237,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         string content
     )
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
 
         using var response = await client.PostAsync(
             Upload,
@@ -246,7 +254,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [InlineData("")]
     public async Task Upload_OfUnknownPurpose_Returns400ProblemDetails(string purpose)
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
 
         using var response = await client.PostAsync(Upload, Form(PdfBytes, purpose: purpose));
 
@@ -260,7 +268,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         // nuestra validación si los límites de la petición se elevaron para este endpoint.
         var content = new byte[50 * 1024 * 1024 + 1];
         PdfBytes.CopyTo(content, 0);
-        Authenticate(uploaderId);
+        Authenticate(uploader);
 
         using var response = await client.PostAsync(Upload, Form(content));
 
@@ -273,7 +281,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_ByTheUploader_ReturnsTheBytesWithContentDisposition()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync();
 
         using var response = await client.GetAsync($"{Upload}/{id}");
@@ -287,9 +295,24 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Download_IdentifiesTheOwnerByPersonNotByUserAccount()
+    {
+        Authenticate(uploader);
+        var id = await UploadAsync();
+
+        Authenticate(uploader.UserId, personId: null);
+        using var withoutPerson = await client.GetAsync($"{Upload}/{id}");
+        Authenticate(other.UserId, uploader.PersonId);
+        using var samePerson = await client.GetAsync($"{Upload}/{id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, withoutPerson.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, samePerson.StatusCode);
+    }
+
+    [Fact]
     public async Task Download_KeepsTheOriginalNameEncodedCorrectlyAndNeverALocalPath()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync(fileName: @"..\..\Acta de reunión ñandú.pdf");
 
         using var response = await client.GetAsync($"{Upload}/{id}");
@@ -308,10 +331,10 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_ByAPrivilegedRole_IsAllowedByThePurposeRule()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync();
 
-        Authenticate(otherUserId, Director);
+        Authenticate(other, Director);
         using var response = await client.GetAsync($"{Upload}/{id}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -321,10 +344,10 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_ByAnotherUserWithoutPermission_Returns403WithTheStableType()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync();
 
-        Authenticate(otherUserId, "SCOUT_LEADER");
+        Authenticate(other, "SCOUT_LEADER");
         using var response = await client.GetAsync($"{Upload}/{id}");
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
@@ -339,7 +362,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         string storedPurpose
     )
     {
-        Authenticate(uploaderId, Director);
+        Authenticate(uploader, Director);
         var id = await UploadAsync();
         await using (var fresh = postgres.Open(db.Database.GetConnectionString()!))
             await fresh
@@ -357,7 +380,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_WithoutToken_Returns401()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync();
 
         client.DefaultRequestHeaders.Authorization = null;
@@ -369,7 +392,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_OfAMissingFile_Returns404()
     {
-        Authenticate(uploaderId, Director);
+        Authenticate(uploader, Director);
 
         using var response = await client.GetAsync($"{Upload}/987654");
 
@@ -379,7 +402,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Download_WhenThePhysicalFileIsGone_Returns404()
     {
-        Authenticate(uploaderId);
+        Authenticate(uploader);
         var id = await UploadAsync();
         foreach (var path in Directory.GetFiles(root))
             File.Delete(path);

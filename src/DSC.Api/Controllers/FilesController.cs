@@ -1,6 +1,8 @@
 using DSC.Api.Conventions;
+using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Files;
+using DSC.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,4 +1,5 @@
 using DSC.Application;
+using DSC.Application.Authorization;
 using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Infrastructure;
@@ -10,34 +11,46 @@ namespace DSC.UnitTests.Application;
 /// <summary>Registro de propósitos y contrato de la regla de acceso a la descarga.</summary>
 public class FilePurposeTests
 {
-    private static StoredFile File(long? uploadedBy, string purpose = "ACTAS") =>
-        new(1, "a.pdf", "application/pdf", 10, new string('a', 64), purpose, uploadedBy);
+    private static StoredFile File(long? uploaderPersonId, string purpose = "ACTAS") =>
+        new(
+            1,
+            "a.pdf",
+            "application/pdf",
+            10,
+            new string('a', 64),
+            purpose,
+            UploadedByUserId: 100,
+            UploadedByPersonId: uploaderPersonId
+        );
 
-    private sealed class FakeUser(long? id, params string[] roles) : ICurrentUser
+    private static ResourceAccessGuard Access(long? personId, params string[] roles) =>
+        new(new FakeUser(personId, roles));
+
+    private sealed class FakeUser(long? personId, string[] roles) : ICurrentUser
     {
-        public long? Id => id;
-        public long? PersonId => null;
+        public long? Id => personId is null ? null : personId + 100;
+        public long? PersonId => personId;
         public string? Username => null;
         public string? Email => null;
         public IEnumerable<string> Roles => roles;
-        public bool IsAuthenticated => id is not null;
+        public bool IsAuthenticated => personId is not null;
 
         public bool IsInRole(string role) => roles.Contains(role);
     }
 
     [Fact]
-    public async Task DefaultRule_AllowsTheUploaderAndPrivilegedRolesOnly()
+    public async Task DefaultRule_AllowsTheUploaderPersonAndPrivilegedRolesOnly()
     {
         var rule = new FilePurpose("ACTAS", [FileTypes.Pdf]).AccessRule;
 
-        Assert.True(await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(5)));
-        Assert.True(await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(8, "ADMIN")));
+        Assert.True(await rule.CanReadAsync(File(uploaderPersonId: 5), Access(5)));
+        Assert.True(await rule.CanReadAsync(File(uploaderPersonId: 5), Access(8, "ADMIN")));
         Assert.True(
-            await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(8, "DISTRICT_SECRETARY"))
+            await rule.CanReadAsync(File(uploaderPersonId: 5), Access(8, "DISTRICT_SECRETARY"))
         );
-        Assert.False(await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(8)));
-        Assert.False(await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(8, "ROVER")));
-        Assert.False(await rule.CanReadAsync(File(uploadedBy: 5), new FakeUser(null)));
+        Assert.False(await rule.CanReadAsync(File(uploaderPersonId: 5), Access(8)));
+        Assert.False(await rule.CanReadAsync(File(uploaderPersonId: 5), Access(8, "ROVER")));
+        Assert.False(await rule.CanReadAsync(File(uploaderPersonId: 5), Access(null)));
     }
 
     [Fact]
@@ -45,27 +58,27 @@ public class FilePurposeTests
     {
         var rule = new FilePurpose("ACTAS", [FileTypes.Pdf]).AccessRule;
 
-        Assert.False(await rule.CanReadAsync(File(uploadedBy: null), new FakeUser(5)));
-        Assert.True(await rule.CanReadAsync(File(uploadedBy: null), new FakeUser(5, "ADMIN")));
+        Assert.False(await rule.CanReadAsync(File(uploaderPersonId: null), Access(5)));
+        Assert.True(await rule.CanReadAsync(File(uploaderPersonId: null), Access(5, "ADMIN")));
     }
 
     [Fact]
     public async Task APurposeCanBringItsOwnAccessRule()
     {
-        var onlyTrainers = new RuleStub(user => user.IsInRole("TRAINER"));
+        var onlyTrainers = new RuleStub(access => access.CanAccess(null, "TRAINER"));
         var purpose = new FilePurpose("ACTAS", [FileTypes.Pdf], onlyTrainers);
 
-        Assert.True(await purpose.AccessRule.CanReadAsync(File(1), new FakeUser(9, "TRAINER")));
-        Assert.False(await purpose.AccessRule.CanReadAsync(File(9), new FakeUser(9)));
+        Assert.True(await purpose.AccessRule.CanReadAsync(File(1), Access(9, "TRAINER")));
+        Assert.False(await purpose.AccessRule.CanReadAsync(File(9), Access(9)));
     }
 
-    private sealed class RuleStub(Func<ICurrentUser, bool> allow) : IFileAccessRule
+    private sealed class RuleStub(Func<IResourceAccessGuard, bool> allow) : IFileAccessRule
     {
         public Task<bool> CanReadAsync(
             StoredFile file,
-            ICurrentUser user,
+            IResourceAccessGuard access,
             CancellationToken cancellationToken = default
-        ) => Task.FromResult(allow(user));
+        ) => Task.FromResult(allow(access));
     }
 
     [Theory]

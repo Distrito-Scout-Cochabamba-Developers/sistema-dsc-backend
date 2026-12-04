@@ -95,6 +95,27 @@ public sealed class DiskFileStorageTests : IDisposable
         Assert.Equal(bytes, await File.ReadAllBytesAsync(physical));
     }
 
+    [Fact]
+    public async Task StoredFile_CarriesThePersonOfTheUploader()
+    {
+        db.Users.Add(new DSC.Domain.Entities.User { Id = 7, PersonId = 70 });
+        await db.SaveChangesAsync();
+        var storage = Storage();
+
+        var stored = await storage.SaveAsync(
+            Content(PdfHeader),
+            "a.pdf",
+            "application/pdf",
+            Documents,
+            7
+        );
+
+        Assert.Equal(70, stored.UploadedByPersonId);
+        Assert.Equal(70, (await storage.FindAsync(stored.Id))!.UploadedByPersonId);
+        await using var opened = await storage.OpenReadAsync(stored.Id);
+        Assert.Equal(70, opened.File.UploadedByPersonId);
+    }
+
     [Theory]
     [InlineData("../../etc/passwd.pdf", "passwd.pdf")]
     [InlineData(@"C:\Windows\System32\evil.pdf", "evil.pdf")]
