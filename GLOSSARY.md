@@ -65,6 +65,14 @@ _Avoid_: tratar al Rover sin cuenta como dirigente o como usuario.
 Rol `DISTRICT_SECRETARY` que busca personas por Carnet de Identidad e inscribe de forma asistida (dirigente existente, dirigente nuevo o Rover sin cuenta) en una programación. Es el único rol autorizado para los endpoints de Secretaría; ADMIN no los usa.
 _Avoid_: Administración, ADMIN.
 
+**Administrador del sistema**:
+Rol `ADMIN` que administra el catálogo de módulos y las programaciones de módulos, y puede descargar cualquier archivo. No usa los endpoints de Secretaría ni administra los requisitos de nivel.
+_Avoid_: Superusuario, Secretaría.
+
+**Director Distrital**:
+Rol `DISTRICT_DIRECTOR` que dirige el distrito; administra los requisitos de nivel junto con la Secretaría y el Coordinador de Adultos en el Escultismo.
+_Avoid_: Director (sin calificar), Director de grupo.
+
 **Invitación**:
 Correo con un enlace de un solo uso (vence en 24 horas) para que una persona creada por la inscripción asistida elija su contraseña y active su cuenta. Queda PENDING si el envío falla y solo se reintenta manualmente; nunca duplica la inscripción.
 _Avoid_: Recuperación de contraseña, invitación a la programación.
