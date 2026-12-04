@@ -88,6 +88,15 @@
       "username": "mariel",
       "email": "mariel@example.test",
       "roles": ["BRANCH_COMMISSIONER"]
+    },
+    {
+      "firstName": "Responsable",
+      "firstLastName": "Prueba",
+      "idCard": "9000012",
+      "username": "responsable.formacion",
+      "formationCondition": "LEADER",
+      "email": "responsable.formacion@example.test",
+      "roles": ["DISTRICT_TRAINING_MANAGER"]
     }
   ]
 }
