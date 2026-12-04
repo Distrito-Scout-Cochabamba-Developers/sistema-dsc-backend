@@ -9,9 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DSC.Infrastructure.Files;
 
 /// <summary>
-/// <see cref="IFileStorage"/> en disco. El nombre físico es un GUID bajo la raíz configurada: el nombre
-/// original solo vive (saneado) en <see cref="FileAsset.OriginalName"/>. <see cref="FileAsset.StoragePath"/>
-/// guarda la clave relativa a la raíz, de modo que una implementación en blob pueda reutilizarla.
+/// El nombre físico es un GUID, nunca el nombre original, para que este no pueda elegir la ruta.
 /// </summary>
 public sealed class DiskFileStorage : IFileStorage
 {
@@ -96,7 +94,7 @@ public sealed class DiskFileStorage : IFileStorage
             };
             db.Files.Add(asset);
             await db.SaveChangesAsync(cancellationToken);
-            return ToStoredFile(asset);
+            return await ToStoredFileAsync(asset, cancellationToken);
         }
         catch
         {
@@ -111,7 +109,7 @@ public sealed class DiskFileStorage : IFileStorage
     )
     {
         var asset = await FindAssetAsync(fileId, cancellationToken);
-        return asset is null ? null : ToStoredFile(asset);
+        return asset is null ? null : await ToStoredFileAsync(asset, cancellationToken);
     }
 
     public async Task<FileContent> OpenReadAsync(
@@ -122,6 +120,7 @@ public sealed class DiskFileStorage : IFileStorage
         var asset =
             await FindAssetAsync(fileId, cancellationToken)
             ?? throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
+        var file = await ToStoredFileAsync(asset, cancellationToken);
         try
         {
             var stream = new FileStream(
@@ -132,7 +131,7 @@ public sealed class DiskFileStorage : IFileStorage
                 BufferSize,
                 FileOptions.Asynchronous | FileOptions.SequentialScan
             );
-            return new FileContent(ToStoredFile(asset), stream);
+            return new FileContent(file, stream);
         }
         catch (Exception ex)
             when (ex
@@ -141,7 +140,6 @@ public sealed class DiskFileStorage : IFileStorage
                         or InvalidOperationException
             )
         {
-            // Registro sin archivo físico, o ruta que no pertenece a la raíz: no se revela el detalle.
             throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
         }
     }
@@ -215,7 +213,10 @@ public sealed class DiskFileStorage : IFileStorage
         catch (UnauthorizedAccessException) { }
     }
 
-    private static StoredFile ToStoredFile(FileAsset asset) =>
+    private async Task<StoredFile> ToStoredFileAsync(
+        FileAsset asset,
+        CancellationToken cancellationToken
+    ) =>
         new(
             asset.Id,
             asset.OriginalName,
@@ -223,13 +224,17 @@ public sealed class DiskFileStorage : IFileStorage
             asset.FileSizeBytes,
             asset.Sha256Hash ?? string.Empty,
             asset.Purpose,
-            asset.UploadedByUserId
+            asset.UploadedByUserId,
+            asset.UploadedByUserId is { } userId
+                ? await db
+                    .Users.Where(u => u.Id == userId)
+                    .Select(u => (long?)u.PersonId)
+                    .FirstOrDefaultAsync(cancellationToken)
+                : null
         );
 
-    /// <summary>
-    /// Solo el nombre de archivo (sin directorios), sin caracteres de control, de formato Unicode (p. ej.
-    /// U+202E, que invierte el texto mostrado, o U+200B, de ancho cero) ni reservados.
-    /// </summary>
+    // Los caracteres de formato Unicode (U+202E invierte el texto, U+200B es invisible) permiten
+    // disfrazar la extensión mostrada.
     internal static string SanitizeName(string name)
     {
         var fileName = name.Replace('\\', '/');

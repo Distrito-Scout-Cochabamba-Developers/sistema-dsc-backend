@@ -2,10 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DSC.Application.Files;
 
-/// <summary>Propósitos registrados. Punto de consulta de la lista blanca y la regla de acceso.</summary>
 public interface IFilePurposeRegistry
 {
-    /// <exception cref="ArgumentException">El propósito no está registrado.</exception>
     FilePurpose Get(string code);
 
     bool TryGet(string code, out FilePurpose purpose);
@@ -44,7 +42,6 @@ public sealed class FilePurposeRegistry : IFilePurposeRegistry
 
 public static class FilePurposeServiceCollectionExtensions
 {
-    /// <summary>Registra un propósito de archivo (lista blanca + regla de acceso) de una historia.</summary>
     public static IServiceCollection AddFilePurpose(
         this IServiceCollection services,
         FilePurpose purpose

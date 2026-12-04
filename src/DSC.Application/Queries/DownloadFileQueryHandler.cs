@@ -1,21 +1,15 @@
-using DSC.Application.Interfaces;
+using DSC.Application.Authorization;
+using DSC.Application.Files;
 using DSC.Domain.Exceptions;
 
-namespace DSC.Application.Files;
+namespace DSC.Application.Queries;
 
-/// <summary>
-/// Abre un archivo para descarga si la regla de acceso de su propósito lo permite al usuario actual.
-/// Orden: existe (404) → regla del propósito (403) → abrir contenido (404 si falta el archivo físico).
-/// </summary>
 public sealed class DownloadFileQueryHandler(
     IFileStorage storage,
     IFilePurposeRegistry purposes,
-    ICurrentUser currentUser
+    IResourceAccessGuard access
 )
 {
-    /// <returns>El archivo abierto; el llamador debe liberarlo.</returns>
-    /// <exception cref="KeyNotFoundException">No existe el archivo (404).</exception>
-    /// <exception cref="ResourceAccessDeniedException">La regla del propósito niega el acceso (403).</exception>
     public async Task<FileContent> HandleAsync(
         long fileId,
         CancellationToken cancellationToken = default
@@ -25,10 +19,10 @@ public sealed class DownloadFileQueryHandler(
             await storage.FindAsync(fileId, cancellationToken)
             ?? throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
 
-        // Propósito no registrado (retirado o vacío): sin regla que lo permita, se niega (falla cerrado).
+        // Un propósito retirado no tiene regla que lo permita: se niega.
         if (
             !purposes.TryGet(file.Purpose, out var purpose)
-            || !await purpose.AccessRule.CanReadAsync(file, currentUser, cancellationToken)
+            || !await purpose.AccessRule.CanReadAsync(file, access, cancellationToken)
         )
             throw new ResourceAccessDeniedException();
 
