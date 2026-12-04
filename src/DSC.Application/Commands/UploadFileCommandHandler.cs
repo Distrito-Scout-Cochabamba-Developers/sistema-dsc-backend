@@ -4,11 +4,7 @@ using DSC.Domain.Exceptions;
 
 namespace DSC.Application.Commands;
 
-public sealed class UploadFileCommandHandler(
-    IFileStorage storage,
-    IFilePurposeRegistry purposes,
-    ICurrentUser currentUser
-)
+public sealed class UploadFileCommandHandler(IFileStorage storage, ICurrentUser currentUser)
 {
     public Task<StoredFile> HandleAsync(
         Stream content,
@@ -21,14 +17,11 @@ public sealed class UploadFileCommandHandler(
         if (currentUser.Id is not { } userId)
             throw new ResourceAccessDeniedException();
 
-        if (!purposes.TryGet(purpose, out var filePurpose))
-            throw new InvalidFileException("El propósito del archivo no es válido.");
-
         return storage.SaveAsync(
             content,
             originalName,
             contentType,
-            filePurpose.Code,
+            purpose,
             userId,
             cancellationToken
         );

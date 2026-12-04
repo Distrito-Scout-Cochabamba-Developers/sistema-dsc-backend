@@ -68,7 +68,11 @@ public static class DependencyInjection
         services.TryAddSingleton(sp =>
             FileStorageOptions.From(sp.GetRequiredService<IConfiguration>())
         );
-        services.AddScoped<IFileStorage, DiskFileStorage>();
+        services.TryAddSingleton(sp => new FileIntakeOptions(
+            sp.GetRequiredService<FileStorageOptions>().MaxFileSizeBytes
+        ));
+        services.AddScoped<IFileAssetRepository, FileAssetRepository>();
+        services.AddSingleton<IFileContentStore, DiskFileContentStore>();
 
         return services;
     }
