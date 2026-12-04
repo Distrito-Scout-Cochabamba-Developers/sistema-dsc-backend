@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<ExpandTrainingModuleSessionCapacityCommandHandler>();
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<IFileStorage, FileIntake>();
         services.AddScoped<UploadFileCommandHandler>();
         services.AddScoped<DownloadFileQueryHandler>();
         services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
