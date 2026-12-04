@@ -2,6 +2,7 @@ using DSC.Application.Files;
 using DSC.Domain.Entities;
 using DSC.Infrastructure.Files;
 using DSC.Infrastructure.Persistence;
+using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -23,11 +24,13 @@ public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDis
             Directory.Delete(root, recursive: true);
     }
 
-    private DiskFileStorage Storage(ScoutDbContext db) =>
+    private FileIntake Storage(ScoutDbContext db) =>
         new(
-            db,
+            new DiskFileContentStore(new FileStorageOptions { RootPath = root }),
+            new FileAssetRepository(db),
+            new UserRepository(db),
             new FilePurposeRegistry([new FilePurpose("ACTAS", [FileTypes.Pdf])]),
-            new FileStorageOptions { RootPath = root }
+            new FileIntakeOptions(FileStorageOptions.DefaultMaxFileSizeBytes)
         );
 
     private static async Task<long> CreateUserAsync(ScoutDbContext db)
