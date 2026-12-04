@@ -24,36 +24,33 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 name: "activation_expires_at",
                 table: "user",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "activation_token_hash",
                 table: "user",
                 type: "character varying(64)",
                 maxLength: 64,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_activation_token_hash",
                 table: "user",
                 column: "activation_token_hash",
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_user_activation_token_hash",
-                table: "user");
+            migrationBuilder.DropIndex(name: "IX_user_activation_token_hash", table: "user");
 
-            migrationBuilder.DropColumn(
-                name: "activation_expires_at",
-                table: "user");
+            migrationBuilder.DropColumn(name: "activation_expires_at", table: "user");
 
-            migrationBuilder.DropColumn(
-                name: "activation_token_hash",
-                table: "user");
+            migrationBuilder.DropColumn(name: "activation_token_hash", table: "user");
         }
     }
 }

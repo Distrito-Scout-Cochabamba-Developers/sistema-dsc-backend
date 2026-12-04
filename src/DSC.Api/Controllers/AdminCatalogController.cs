@@ -171,7 +171,9 @@ public class AdminCatalogController(
     )]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<InternalInstructorCandidateDto>>> SearchInstructorCandidates(
+    public async Task<
+        ActionResult<IReadOnlyList<InternalInstructorCandidateDto>>
+    > SearchInstructorCandidates(
         [FromQuery] string? search,
         [FromQuery] int limit = 20,
         CancellationToken cancellationToken = default

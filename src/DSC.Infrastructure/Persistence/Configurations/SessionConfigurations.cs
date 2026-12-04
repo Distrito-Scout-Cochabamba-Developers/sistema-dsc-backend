@@ -214,10 +214,12 @@ public class TrainingModuleInstructorConfiguration
             .Property(x => x.InstructorType)
             .HasColumnName("instructor_type")
             .HasConversion(
-                value => value == DSC.Domain.Enums.InstructorType.External ? "EXTERNAL" : "INTERNAL",
-                value => string.Equals(value, "EXTERNAL", StringComparison.OrdinalIgnoreCase)
-                    ? DSC.Domain.Enums.InstructorType.External
-                    : DSC.Domain.Enums.InstructorType.Internal
+                value =>
+                    value == DSC.Domain.Enums.InstructorType.External ? "EXTERNAL" : "INTERNAL",
+                value =>
+                    string.Equals(value, "EXTERNAL", StringComparison.OrdinalIgnoreCase)
+                        ? DSC.Domain.Enums.InstructorType.External
+                        : DSC.Domain.Enums.InstructorType.Internal
             )
             .HasMaxLength(20)
             .HasDefaultValue(DSC.Domain.Enums.InstructorType.Internal)

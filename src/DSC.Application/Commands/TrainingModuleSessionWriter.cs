@@ -20,7 +20,8 @@ internal static class TrainingModuleSessionWriter
             .ThenBy(block => block.StartTime)
             .FirstOrDefault();
 
-        return firstFacility is not null
+        return
+            firstFacility is not null
             && facilities[firstFacility.FacilityId!.Value].Capacity is short facilityCapacity
             ? Math.Max(0, (int)facilityCapacity)
             : null;
@@ -160,7 +161,9 @@ internal static class TrainingModuleSessionWriter
             : dto.ExternalInstitution.Trim();
 
         if (string.IsNullOrWhiteSpace(externalName))
-            throw new RequestValidationException("El nombre del disertante externo es obligatorio.");
+            throw new RequestValidationException(
+                "El nombre del disertante externo es obligatorio."
+            );
 
         if (externalName.Length > 150)
             throw new RequestValidationException(
@@ -216,8 +219,6 @@ internal static class TrainingModuleSessionWriter
         if (string.Equals(rawType?.Trim(), "EXTERNAL", StringComparison.OrdinalIgnoreCase))
             return InstructorType.External;
 
-        throw new RequestValidationException(
-            "El tipo de disertante debe ser INTERNAL o EXTERNAL."
-        );
+        throw new RequestValidationException("El tipo de disertante debe ser INTERNAL o EXTERNAL.");
     }
 }

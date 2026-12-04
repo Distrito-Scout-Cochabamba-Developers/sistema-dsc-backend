@@ -13,9 +13,11 @@ public class AccountInvitation
     public long Id { get; set; }
     public long UserId { get; set; }
     public long EnrollmentId { get; set; }
+
     /// <summary>PENDING (por enviar o enviar de nuevo), SENT o CLOSED (la cuenta ya no admite invitación).</summary>
     public string Status { get; set; } = Pending;
     public int Attempts { get; set; }
+
     /// <summary>Tipo del último fallo (sin mensaje, que podría contener datos personales).</summary>
     public string? LastFailureCode { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

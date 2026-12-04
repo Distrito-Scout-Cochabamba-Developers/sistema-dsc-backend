@@ -8,7 +8,8 @@ public static class SessionAdminRoles
 {
     public const string Admin = CatalogAdminRoles.Admin;
     public const string DistrictSecretary = CatalogAdminRoles.DistrictSecretary;
-    public const string AdultResourcesCoordinator = TrainingLevelAdminRoles.AdultResourcesCoordinator;
+    public const string AdultResourcesCoordinator =
+        TrainingLevelAdminRoles.AdultResourcesCoordinator;
 
     /// <summary>
     /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los tres roles basta.

@@ -90,7 +90,8 @@ public class AttendanceController(
                 {
                     Status = StatusCodes.Status404NotFound,
                     Title = "Dirigente No Encontrado",
-                    Detail = $"No se encontró ningún dirigente registrado con el Carnet de Identidad '{ci}'.",
+                    Detail =
+                        $"No se encontró ningún dirigente registrado con el Carnet de Identidad '{ci}'.",
                 }
             );
 

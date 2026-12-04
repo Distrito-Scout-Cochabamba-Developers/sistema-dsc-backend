@@ -145,7 +145,10 @@ public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) :
     )
     {
         if (role is not null)
-            Authenticate(role == "EXPIRED" ? "ADULT_RESOURCES_COORDINATOR" : role, expired: role == "EXPIRED");
+            Authenticate(
+                role == "EXPIRED" ? "ADULT_RESOURCES_COORDINATOR" : role,
+                expired: role == "EXPIRED"
+            );
         using var response = await client.PutAsJsonAsync(Write, Valid);
         Assert.Equal(expected, response.StatusCode);
         if (expected == HttpStatusCode.Unauthorized)

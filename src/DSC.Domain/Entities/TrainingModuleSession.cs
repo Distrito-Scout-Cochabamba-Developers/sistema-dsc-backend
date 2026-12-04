@@ -94,9 +94,7 @@ public class TrainingModuleSession
             throw new InvalidOperationException(cancelledMessage);
 
         if (status is "CLOSED")
-            throw new InvalidOperationException(
-                $"No se puede {action} una programación cerrada."
-            );
+            throw new InvalidOperationException($"No se puede {action} una programación cerrada.");
 
         var endsAt = GetLastScheduleEndsAt();
         if (endsAt.HasValue && utcNow >= endsAt.Value)

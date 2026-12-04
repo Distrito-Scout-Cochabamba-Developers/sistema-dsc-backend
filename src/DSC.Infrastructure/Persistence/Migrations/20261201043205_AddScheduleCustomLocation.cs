@@ -15,15 +15,14 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 table: "training_module_schedule",
                 type: "character varying(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "custom_location",
-                table: "training_module_schedule");
+            migrationBuilder.DropColumn(name: "custom_location", table: "training_module_schedule");
         }
     }
 }

@@ -11,7 +11,10 @@ namespace DSC.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "DISTRICT_SECRETARY")]
 [Route("v1/secretariat/invitations")]
-public class SecretariatInvitationsController(IAccountInvitationDelivery delivery, ILogger<SecretariatInvitationsController> logger) : ControllerBase
+public class SecretariatInvitationsController(
+    IAccountInvitationDelivery delivery,
+    ILogger<SecretariatInvitationsController> logger
+) : ControllerBase
 {
     /// <summary>Invitaciones aún no entregadas (sin datos personales).</summary>
     [HttpGet("pending")]
@@ -31,13 +34,28 @@ public class SecretariatInvitationsController(IAccountInvitationDelivery deliver
             return await delivery.DeliverAsync(enrollmentId, cancellationToken) switch
             {
                 InvitationDeliveryOutcome.Sent => Ok(new { invitation = "SENT" }),
-                InvitationDeliveryOutcome.Pending => Problem(statusCode: 502, type: "urn:dsc:invitation:delivery-failed", detail: "No se pudo entregar el correo. Sigue pendiente; puedes reintentar."),
-                InvitationDeliveryOutcome.AlreadySent => Problem(statusCode: 409, type: "urn:dsc:invitation:already-sent", detail: "La invitación ya fue entregada."),
-                InvitationDeliveryOutcome.NotEligible => Problem(statusCode: 409, type: "urn:dsc:invitation:not-eligible", detail: "La cuenta ya no admite una invitación."),
+                InvitationDeliveryOutcome.Pending => Problem(
+                    statusCode: 502,
+                    type: "urn:dsc:invitation:delivery-failed",
+                    detail: "No se pudo entregar el correo. Sigue pendiente; puedes reintentar."
+                ),
+                InvitationDeliveryOutcome.AlreadySent => Problem(
+                    statusCode: 409,
+                    type: "urn:dsc:invitation:already-sent",
+                    detail: "La invitación ya fue entregada."
+                ),
+                InvitationDeliveryOutcome.NotEligible => Problem(
+                    statusCode: 409,
+                    type: "urn:dsc:invitation:not-eligible",
+                    detail: "La cuenta ya no admite una invitación."
+                ),
                 _ => NotFound(),
             };
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return new EmptyResult(); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
         catch (Exception ex)
         {
             logger.LogError("Falló el reintento de invitación: {ExceptionType}", ex.GetType().Name);

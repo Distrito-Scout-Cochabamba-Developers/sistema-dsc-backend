@@ -46,27 +46,52 @@ public partial class EnrollNewRoverFromSecretariatCommandHandler(
         if (phone is not null && !PhonePattern().IsMatch(phone))
             throw new RequestValidationException("El celular no es válido.");
         CiNumber ci;
-        try { ci = new CiNumber(command.Ci ?? "", command.Extension ?? ""); }
-        catch (DomainException) { throw new RequestValidationException("Carnet de Identidad o complemento inválido."); }
+        try
+        {
+            ci = new CiNumber(command.Ci ?? "", command.Extension ?? "");
+        }
+        catch (DomainException)
+        {
+            throw new RequestValidationException("Carnet de Identidad o complemento inválido.");
+        }
 
         return unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
                 await rovers.LockCiAsync(ci.Number, token);
-                switch (CiExtensionRule.Classify(
-                    await rovers.ExtensionsOfCiAsync(ci.Number, token), string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension))
+                switch (
+                    CiExtensionRule.Classify(
+                        await rovers.ExtensionsOfCiAsync(ci.Number, token),
+                        string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension
+                    )
+                )
                 {
-                    case CiPresence.ExactMatch: throw new RoverPersonExistsException();
-                    case CiPresence.OtherComplement: throw new CiExtensionRequiredException();
+                    case CiPresence.ExactMatch:
+                        throw new RoverPersonExistsException();
+                    case CiPresence.OtherComplement:
+                        throw new CiExtensionRequiredException();
                 }
                 var person = await rovers.CreateAsync(
                     ci.Number,
                     string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension,
-                    firstName, lastName, phone, token);
+                    firstName,
+                    lastName,
+                    phone,
+                    token
+                );
                 return await enrollment.HandleAsync(
-                    new(command.SessionId, person.Id, "SECRETARIAT", "Inscripción asistida por Secretaría", command.OperatorUserId, true),
-                    token);
+                    new(
+                        command.SessionId,
+                        person.Id,
+                        "SECRETARIAT",
+                        "Inscripción asistida por Secretaría",
+                        command.OperatorUserId,
+                        true
+                    ),
+                    token
+                );
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 }
