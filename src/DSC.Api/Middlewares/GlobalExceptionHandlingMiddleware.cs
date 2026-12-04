@@ -164,6 +164,9 @@ public class GlobalExceptionHandlingMiddleware(
             {
                 PersonCiConflictException => "urn:dsc:person:ci-conflict",
                 ResourceAccessDeniedException => "urn:dsc:authorization:forbidden",
+                InvalidBranchRecordDatesException => "urn:dsc:branch-history:invalid-dates",
+                CurrentPrimaryBranchExistsException =>
+                    "urn:dsc:branch-history:current-primary-exists",
                 _ => null,
             },
             Title = title,
