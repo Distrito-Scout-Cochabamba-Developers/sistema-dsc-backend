@@ -1,3 +1,4 @@
+using DSC.Api.Conventions;
 using DSC.Application.Interfaces;
 
 namespace DSC.Api;
@@ -8,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<FileUploadLimitsFilter>();
 
         return services;
     }

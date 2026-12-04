@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<ExpandTrainingModuleSessionCapacityCommandHandler>();
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<UploadFileCommandHandler>();
+        services.AddScoped<DownloadFileQueryHandler>();
         services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).

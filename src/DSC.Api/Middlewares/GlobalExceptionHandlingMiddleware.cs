@@ -45,6 +45,25 @@ public class GlobalExceptionHandlingMiddleware(
             );
             await HandleExceptionAsync(context, ex);
         }
+        catch (BadHttpRequestException ex)
+            when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            // Límite de cuerpo del servidor (Kestrel): sin esto saldría 500 en lugar de 413.
+            logger.LogWarning(
+                "Cuerpo de petición demasiado grande en {Path}.",
+                context.Request.Path
+            );
+            await HandleExceptionAsync(context, ex);
+        }
+        catch (FileTooLargeException ex)
+        {
+            logger.LogWarning(
+                "Archivo demasiado grande en {Path}: límite {MaxFileSizeBytes} bytes.",
+                context.Request.Path,
+                ex.MaxFileSizeBytes
+            );
+            await HandleExceptionAsync(context, ex);
+        }
         catch (DomainException ex)
         {
             logger.LogWarning(
@@ -89,6 +108,19 @@ public class GlobalExceptionHandlingMiddleware(
                 HttpStatusCode.BadRequest,
                 "Solicitud Inválida",
                 validationEx.Message
+            ),
+
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (
+                HttpStatusCode.RequestEntityTooLarge,
+                "Archivo Demasiado Grande",
+                "La petición supera el tamaño máximo permitido."
+            ),
+
+            // 413 con Problem Details; hereda de DomainException, por eso va antes.
+            FileTooLargeException tooLargeEx => (
+                HttpStatusCode.RequestEntityTooLarge,
+                "Archivo Demasiado Grande",
+                tooLargeEx.Message
             ),
 
             DomainException domainEx => (
