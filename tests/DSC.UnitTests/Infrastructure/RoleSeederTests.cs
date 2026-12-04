@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DSC.Application.Authorization;
 using DSC.Domain.Entities;
 using DSC.Seeder;
 using DSC.UnitTests.Application;
@@ -22,7 +23,54 @@ public class RoleSeederTests(RequirementsPostgres postgres)
         var role = await db.Roles.SingleAsync(r => r.Code == Code);
         Assert.Equal("Responsable de Formación Distrital", role.Name);
         Assert.True(role.IsActive);
-        Assert.Equal([Code], created.Keys);
+        Assert.Contains(Code, created.Keys);
+    }
+
+    [Fact]
+    public async Task EnsureRoles_AlwaysCreatesTheSystemBaseRolesEvenIfNoManifestUserHasThem()
+    {
+        await using var db = await postgres.CreateDatabase();
+
+        var created = await RoleSeeder.EnsureRolesAsync(db, []);
+
+        var role = await db.Roles.SingleAsync(r => r.Code == Code);
+        Assert.Equal("Responsable de Formación Distrital", role.Name);
+        Assert.True(role.IsActive);
+        Assert.Contains(Code, created.Keys);
+        string[] baseRoles =
+        [
+            CatalogAdminRoles.Admin,
+            CatalogAdminRoles.DistrictSecretary,
+            TrainingLevelAdminRoles.AdultResourcesCoordinator,
+            TrainingLevelAdminRoles.DistrictDirector,
+            TrainingLevelConfirmationRoles.DistrictTrainingManager,
+        ];
+        foreach (var baseRole in baseRoles)
+            Assert.True(await db.Roles.AnyAsync(r => r.Code == baseRole), baseRole);
+    }
+
+    [Fact]
+    public async Task EnsureRoles_SystemBaseRolesAreIdempotentAndDoNotRenameExistingOnes()
+    {
+        await using var db = await postgres.CreateDatabase();
+        db.Roles.Add(
+            new Role
+            {
+                Code = Code,
+                Name = "Nombre previo",
+                IsActive = false,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        await RoleSeeder.EnsureRolesAsync(db, []);
+        var second = await RoleSeeder.EnsureRolesAsync(db, []);
+
+        Assert.Empty(second);
+        var existing = await db.Roles.SingleAsync(r => r.Code == Code);
+        Assert.Equal("Nombre previo", existing.Name);
+        Assert.False(existing.IsActive);
+        Assert.Equal(1, await db.Roles.CountAsync(r => r.Code == Code));
     }
 
     [Fact]

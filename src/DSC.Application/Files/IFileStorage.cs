@@ -24,6 +24,9 @@ public sealed record FileContent(StoredFile File, Stream Content) : IAsyncDispos
 /// </summary>
 public interface IFileStorage
 {
+    /// <summary>Mensaje del <see cref="KeyNotFoundException"/> cuando el archivo no existe (404).</summary>
+    const string FileNotFoundMessage = "El archivo no existe.";
+
     /// <summary>
     /// Valida el archivo contra la lista blanca del propósito (extensión + Content-Type + firma binaria),
     /// lo guarda con nombre GUID, calcula su SHA-256 en streaming y registra el <c>FileAsset</c>.

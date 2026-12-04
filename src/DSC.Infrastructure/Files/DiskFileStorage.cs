@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using DSC.Application.Files;
 using DSC.Domain.Entities;
@@ -120,7 +121,7 @@ public sealed class DiskFileStorage : IFileStorage
     {
         var asset =
             await FindAssetAsync(fileId, cancellationToken)
-            ?? throw new KeyNotFoundException("El archivo no existe.");
+            ?? throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
         try
         {
             var stream = new FileStream(
@@ -141,7 +142,7 @@ public sealed class DiskFileStorage : IFileStorage
             )
         {
             // Registro sin archivo físico, o ruta que no pertenece a la raíz: no se revela el detalle.
-            throw new KeyNotFoundException("El archivo no existe.");
+            throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
         }
     }
 
@@ -185,10 +186,21 @@ public sealed class DiskFileStorage : IFileStorage
         return (size, Convert.ToHexStringLower(hasher.GetHashAndReset()));
     }
 
-    private string ResolvePath(string key)
+    private string ResolvePath(string key) => ResolvePath(root, key);
+
+    internal static string ResolvePath(string root, string key)
     {
         var path = Path.GetFullPath(Path.Combine(root, key));
-        if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+
+        // Comparar con la ruta relativa (y no con "raíz + separador") sigue siendo válido si la raíz es una
+        // raíz de unidad ("C:\" o "/") o termina en separador, y no confunde "/datos" con "/datos-otro".
+        var relative = Path.GetRelativePath(root, path);
+        if (
+            relative == "."
+            || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || Path.IsPathRooted(relative)
+        )
             throw new InvalidOperationException("La ruta de almacenamiento sale de la raíz.");
         return path;
     }
@@ -214,12 +226,21 @@ public sealed class DiskFileStorage : IFileStorage
             asset.UploadedByUserId
         );
 
-    /// <summary>Solo el nombre de archivo (sin directorios), sin caracteres de control ni reservados.</summary>
+    /// <summary>
+    /// Solo el nombre de archivo (sin directorios), sin caracteres de control, de formato Unicode (p. ej.
+    /// U+202E, que invierte el texto mostrado, o U+200B, de ancho cero) ni reservados.
+    /// </summary>
     internal static string SanitizeName(string name)
     {
         var fileName = name.Replace('\\', '/');
         fileName = fileName[(fileName.LastIndexOf('/') + 1)..];
-        fileName = string.Concat(fileName.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c)))
+        fileName = string.Concat(
+                fileName.Where(c =>
+                    !char.IsControl(c)
+                    && char.GetUnicodeCategory(c) != UnicodeCategory.Format
+                    && !"<>:\"|?*".Contains(c)
+                )
+            )
             .Trim();
 
         if (fileName.Length > MaxNameLength)
