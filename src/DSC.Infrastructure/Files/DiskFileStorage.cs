@@ -120,7 +120,7 @@ public sealed class DiskFileStorage : IFileStorage
     {
         var asset =
             await FindAssetAsync(fileId, cancellationToken)
-            ?? throw new KeyNotFoundException("El archivo no existe.");
+            ?? throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
         try
         {
             var stream = new FileStream(
@@ -141,7 +141,7 @@ public sealed class DiskFileStorage : IFileStorage
             )
         {
             // Registro sin archivo físico, o ruta que no pertenece a la raíz: no se revela el detalle.
-            throw new KeyNotFoundException("El archivo no existe.");
+            throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
         }
     }
 

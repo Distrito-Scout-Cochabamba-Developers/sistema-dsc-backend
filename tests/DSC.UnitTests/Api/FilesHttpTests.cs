@@ -332,6 +332,28 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         Assert.DoesNotContain("acta", problem.GetProperty("detail").GetString());
     }
 
+    [Theory]
+    [InlineData("PROPOSITO_RETIRADO")]
+    [InlineData("")]
+    public async Task Download_OfAFileWhosePurposeIsNotRegistered_Returns403InsteadOf500(
+        string storedPurpose
+    )
+    {
+        Authenticate(uploaderId, Director);
+        var id = await UploadAsync();
+        await using (var fresh = postgres.Open(db.Database.GetConnectionString()!))
+            await fresh
+                .Files.Where(f => f.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(f => f.Purpose, storedPurpose));
+
+        using var response = await client.GetAsync($"{Upload}/{id}");
+
+        var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
+        Assert.Equal("urn:dsc:authorization:forbidden", problem.GetProperty("type").GetString());
+        Assert.DoesNotContain("acta", problem.GetProperty("detail").GetString());
+        Assert.DoesNotContain("PROPOSITO_RETIRADO", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Download_WithoutToken_Returns401()
     {

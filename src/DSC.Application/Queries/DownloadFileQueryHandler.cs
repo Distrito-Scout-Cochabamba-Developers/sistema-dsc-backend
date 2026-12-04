@@ -23,10 +23,13 @@ public sealed class DownloadFileQueryHandler(
     {
         var file =
             await storage.FindAsync(fileId, cancellationToken)
-            ?? throw new KeyNotFoundException("El archivo no existe.");
+            ?? throw new KeyNotFoundException(IFileStorage.FileNotFoundMessage);
 
-        var rule = purposes.Get(file.Purpose).AccessRule;
-        if (!await rule.CanReadAsync(file, currentUser, cancellationToken))
+        // Propósito no registrado (retirado o vacío): sin regla que lo permita, se niega (falla cerrado).
+        if (
+            !purposes.TryGet(file.Purpose, out var purpose)
+            || !await purpose.AccessRule.CanReadAsync(file, currentUser, cancellationToken)
+        )
             throw new ResourceAccessDeniedException();
 
         return await storage.OpenReadAsync(fileId, cancellationToken);
