@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<ITrainingLevelRepository, TrainingLevelRepository>();
         services.AddScoped<IModuleAttendanceRepository, ModuleAttendanceRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IOrganizationCatalogRepository, OrganizationCatalogRepository>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AccountActivation>();
