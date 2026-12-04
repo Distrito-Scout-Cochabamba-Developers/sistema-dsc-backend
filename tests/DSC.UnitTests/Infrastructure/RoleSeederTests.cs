@@ -27,26 +27,32 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task EnsureRoles_AlwaysCreatesTheSystemBaseRolesEvenIfNoManifestUserHasThem()
+    public async Task EnsureRoles_CreatesEveryCatalogRoleWithItsDisplayNameEvenIfNoManifestUserHasIt()
     {
         await using var db = await postgres.CreateDatabase();
 
         var created = await RoleSeeder.EnsureRolesAsync(db, []);
 
-        var role = await db.Roles.SingleAsync(r => r.Code == Code);
-        Assert.Equal("Responsable de Formación Distrital", role.Name);
-        Assert.True(role.IsActive);
-        Assert.Contains(Code, created.Keys);
-        string[] baseRoles =
-        [
-            CatalogAdminRoles.Admin,
-            CatalogAdminRoles.DistrictSecretary,
-            TrainingLevelAdminRoles.AdultResourcesCoordinator,
-            TrainingLevelAdminRoles.DistrictDirector,
-            TrainingLevelConfirmationRoles.DistrictTrainingManager,
-        ];
-        foreach (var baseRole in baseRoles)
-            Assert.True(await db.Roles.AnyAsync(r => r.Code == baseRole), baseRole);
+        foreach (var expected in SystemRoles.All)
+        {
+            var role = await db.Roles.SingleAsync(r => r.Code == expected.Code);
+            Assert.Equal(expected.DisplayName, role.Name);
+            Assert.True(role.IsActive, expected.Code);
+            Assert.Contains(expected.Code, created.Keys);
+        }
+    }
+
+    [Fact]
+    public async Task EnsureRoles_GivesTheSecretariatItsGlossaryName()
+    {
+        await using var db = await postgres.CreateDatabase();
+
+        await RoleSeeder.EnsureRolesAsync(db, []);
+
+        Assert.Equal(
+            "Secretaría Distrital",
+            (await db.Roles.SingleAsync(r => r.Code == "DISTRICT_SECRETARY")).Name
+        );
     }
 
     [Fact]

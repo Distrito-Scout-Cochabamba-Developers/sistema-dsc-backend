@@ -5,8 +5,8 @@ namespace DSC.Application.Authorization;
 /// </summary>
 public static class CatalogAdminRoles
 {
-    public const string Admin = "ADMIN";
-    public const string DistrictSecretary = "DISTRICT_SECRETARY";
+    public const string Admin = SystemRoles.Admin;
+    public const string DistrictSecretary = SystemRoles.DistrictSecretary;
 
     /// <summary>
     /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los dos roles basta.

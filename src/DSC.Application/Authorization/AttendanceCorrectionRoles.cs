@@ -5,7 +5,7 @@ namespace DSC.Application.Authorization;
 /// </summary>
 public static class AttendanceCorrectionRoles
 {
-    public const string DistrictSecretary = CatalogAdminRoles.DistrictSecretary;
+    public const string DistrictSecretary = SystemRoles.DistrictSecretary;
 
     /// <summary>
     /// Valor de <c>[Authorize(Roles = ...)]</c>: solo la Secretaría Distrital.
