@@ -36,6 +36,15 @@ public class GlobalExceptionHandlingMiddleware(
         {
             await HandleExceptionAsync(context, ex);
         }
+        catch (ResourceAccessDeniedException ex)
+        {
+            logger.LogWarning(
+                "Acceso a recurso denegado en {Path} (usuario {UserId}).",
+                context.Request.Path,
+                context.User.FindFirst("sub")?.Value
+            );
+            await HandleExceptionAsync(context, ex);
+        }
         catch (DomainException ex)
         {
             logger.LogWarning(
@@ -67,6 +76,13 @@ public class GlobalExceptionHandlingMiddleware(
                 HttpStatusCode.Forbidden,
                 "Acceso denegado",
                 permissionEx.Message
+            ),
+
+            // Autorización por recurso: mensaje fijo, sin datos del recurso ni de su dueño.
+            ResourceAccessDeniedException => (
+                HttpStatusCode.Forbidden,
+                "Acceso denegado",
+                "No tienes permiso para acceder a este recurso."
             ),
 
             RequestValidationException validationEx => (
@@ -112,7 +128,12 @@ public class GlobalExceptionHandlingMiddleware(
         var problemDetails = new ProblemDetails
         {
             Status = (int)statusCode,
-            Type = exception is PersonCiConflictException ? "urn:dsc:person:ci-conflict" : null,
+            Type = exception switch
+            {
+                PersonCiConflictException => "urn:dsc:person:ci-conflict",
+                ResourceAccessDeniedException => "urn:dsc:authorization:forbidden",
+                _ => null,
+            },
             Title = title,
             Detail = detail,
             Instance = context.Request.Path,
