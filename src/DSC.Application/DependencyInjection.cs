@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.Interfaces;
 using DSC.Application.Queries;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ExpandTrainingModuleSessionCapacityCommandHandler>();
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
 
         return services;
     }
