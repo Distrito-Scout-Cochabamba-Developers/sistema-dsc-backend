@@ -100,6 +100,9 @@ public sealed class DiskFileStorageTests : IDisposable
     [InlineData(@"C:\Windows\System32\evil.pdf", "evil.pdf")]
     [InlineData("a\0b\r\nc.pdf", "abc.pdf")]
     [InlineData("  nombre con  espacios .pdf  ", "nombre con  espacios .pdf")]
+    [InlineData("acta‮fdp.pdf", "actafdp.pdf")] // U+202E (RLO) invierte el texto mostrado
+    [InlineData("in​forme‍.pdf", "informe.pdf")] // U+200B/U+200D: ancho cero
+    [InlineData("﻿informe.pdf", "informe.pdf")] // U+FEFF (BOM / espacio de ancho cero)
     public async Task SaveAsync_SanitizesOriginalNameAndNeverUsesItOnDisk(
         string name,
         string expected
@@ -475,6 +478,63 @@ public sealed class DiskFileStorageTests : IDisposable
 
         public override void Write(byte[] buffer, int offset, int count) =>
             throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData(true)] // raíz de unidad (C:\ o /)
+    [InlineData(false)] // raíz normal con separador final
+    public void ResolvePath_StaysUsableWhenTheRootEndsWithASeparator(bool driveRoot)
+    {
+        var rootPath = Path.GetFullPath(
+            driveRoot ? Path.GetPathRoot(Path.GetTempPath())! : root + Path.DirectorySeparatorChar
+        );
+
+        var path = DiskFileStorage.ResolvePath(rootPath, "0123456789abcdef");
+
+        Assert.Equal(Path.Combine(rootPath, "0123456789abcdef"), path);
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("../fuera")]
+    [InlineData(@"..\fuera")]
+    [InlineData("a/../../fuera")]
+    [InlineData("../raiz-hermana/x")] // comparte prefijo con la raíz: no es hijo suyo
+    [InlineData("")]
+    [InlineData(".")]
+    public void ResolvePath_RejectsKeysThatEscapeTheRoot(string key)
+    {
+        var rootPath = Path.GetFullPath(root);
+        var escaping = key.Replace("raiz-hermana", Path.GetFileName(rootPath) + "-hermana");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            DiskFileStorage.ResolvePath(rootPath, escaping)
+        );
+    }
+
+    [Fact]
+    public void ResolvePath_RejectsAnAbsoluteKeyOutsideTheRoot()
+    {
+        var outside = Path.Combine(Path.GetTempPath(), "fuera.txt");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            DiskFileStorage.ResolvePath(Path.GetFullPath(root), outside)
+        );
+    }
+
+    [Fact]
+    public void ResolvePath_WithADriveRoot_NeverResolvesOutsideItNorToTheRootItself()
+    {
+        var driveRoot = Path.GetPathRoot(Path.GetTempPath())!;
+
+        // ".." no puede subir por encima de una raíz de unidad: el resultado sigue dentro de ella.
+        Assert.Equal(
+            Path.Combine(driveRoot, "fuera"),
+            DiskFileStorage.ResolvePath(driveRoot, "../fuera")
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            DiskFileStorage.ResolvePath(driveRoot, "a/..")
+        );
     }
 
     [Fact]
