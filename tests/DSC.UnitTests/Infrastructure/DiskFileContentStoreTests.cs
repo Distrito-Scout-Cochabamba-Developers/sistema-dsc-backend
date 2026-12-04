@@ -113,6 +113,27 @@ public sealed class DiskFileContentStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("abc")]
+    public void Options_RefuseAMaxFileSizeThatIsNotAPositiveNumberNamingTheKey(string max)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["FileStorage:RootPath"] = "x",
+                    ["FileStorage:MaxFileSizeBytes"] = max,
+                }
+            )
+            .Build();
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FileStorageOptions.From(config));
+
+        Assert.Contains("FileStorage:MaxFileSizeBytes", ex.Message);
+    }
+
+    [Theory]
     [InlineData(true)] // raíz de unidad (C:\ o /)
     [InlineData(false)] // raíz normal con separador final
     public void ResolvePath_StaysUsableWhenTheRootEndsWithASeparator(bool driveRoot)

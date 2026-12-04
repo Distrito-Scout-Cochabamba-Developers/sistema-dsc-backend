@@ -3,6 +3,7 @@ using System.Text;
 using DSC.Application.Files;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
+using DSC.Domain.Repositories;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -37,11 +38,15 @@ public sealed class FileIntakeTests : IDisposable
 
     public void Dispose() => db.Dispose();
 
-    private FileIntake Intake(long maxBytes = 50L * 1024 * 1024) =>
+    private FileIntake Intake(
+        long maxBytes = 50L * 1024 * 1024,
+        IFileAssetRepository? files = null,
+        IUserRepository? users = null
+    ) =>
         new(
             contents,
-            new FileAssetRepository(db),
-            new UserRepository(db),
+            files ?? new FileAssetRepository(db),
+            users ?? new UserRepository(db),
             new FilePurposeRegistry([
                 new FilePurpose(Documents, [FileTypes.Pdf, FileTypes.Word, FileTypes.Excel]),
                 new FilePurpose(Images, FileTypes.Images),
@@ -201,8 +206,6 @@ public sealed class FileIntakeTests : IDisposable
             // Archivo vacío o más corto que la firma.
             { "informe.pdf", "application/pdf", [], Documents },
             { "informe.pdf", "application/pdf", "%P"u8.ToArray(), Documents },
-            // Propósito no registrado.
-            { "informe.pdf", "application/pdf", PdfHeader, "NO_REGISTRADO" },
         };
 
     [Theory]
@@ -310,6 +313,41 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAsync_RejectsAnUnknownPurposeWithoutStoringAnything()
+    {
+        await Assert.ThrowsAsync<InvalidFileException>(() =>
+            Intake().SaveAsync(Content(PdfHeader), "a.pdf", "application/pdf", "NO_REGISTRADO", 1)
+        );
+
+        AssertNothingStored();
+    }
+
+    [Fact]
+    public async Task SaveAsync_DeletesTheStoredBytesWhenTheRecordCannotBeSaved()
+    {
+        var intake = Intake(files: new FailingFileAssetRepository());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            intake.SaveAsync(Content(PdfHeader), "a.pdf", "application/pdf", Documents, 1)
+        );
+
+        Assert.Equal(0, contents.Count);
+    }
+
+    [Fact]
+    public async Task SaveAsync_KeepsTheBytesOfARegisteredFileWhenReadingItBackFails()
+    {
+        var intake = Intake(users: new FailingUserRepository());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            intake.SaveAsync(Content(PdfHeader), "a.pdf", "application/pdf", Documents, 7)
+        );
+
+        var asset = await db.Files.SingleAsync();
+        Assert.Equal(PdfHeader.Length + 100, contents.Get(asset.StoragePath).Length);
+    }
+
+    [Fact]
     public async Task OpenReadAsync_ReturnsTheSavedBytesAndMetadata()
     {
         var bytes = PdfHeader.Concat(Encoding.ASCII.GetBytes("hola")).ToArray();
@@ -367,8 +405,12 @@ public sealed class FileIntakeTests : IDisposable
     [Theory]
     [InlineData(0)]
     [InlineData(-5)]
-    public void Options_RefuseANonPositiveLimit(long max) =>
-        Assert.Throws<InvalidOperationException>(() => new FileIntakeOptions(max));
+    public void Options_RefuseANonPositiveLimitWithoutMentioningConfiguration(long max)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new FileIntakeOptions(max));
+
+        Assert.DoesNotContain("FileStorage", ex.Message);
+    }
 
     private static MemoryStream Content(byte[] header, int extra = 100) =>
         new([.. header, .. new byte[extra]]);
@@ -437,6 +479,26 @@ public sealed class FileIntakeTests : IDisposable
 
         public override void Write(byte[] buffer, int offset, int count) =>
             throw new NotSupportedException();
+    }
+
+    private sealed class FailingFileAssetRepository : IFileAssetRepository
+    {
+        public Task AddAsync(FileAsset file, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Fallo al guardar el registro.");
+
+        public Task<FileAsset?> FindAsync(long id, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FailingUserRepository : IUserRepository
+    {
+        public Task<User?> GetByIdentifierWithRolesAsync(
+            string identifier,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<long?> FindPersonIdAsync(long userId, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Fallo al leer el usuario.");
     }
 
     private sealed class InMemoryFileContentStore : IFileContentStore

@@ -22,11 +22,12 @@ public sealed class FileStorageOptions
         var max = configuration["FileStorage:MaxFileSizeBytes"];
         if (!string.IsNullOrWhiteSpace(max))
         {
-            options.MaxFileSizeBytes = long.TryParse(max, out var parsed)
-                ? parsed
-                : throw new InvalidOperationException(
-                    "FileStorage:MaxFileSizeBytes debe ser un número entero de bytes."
-                );
+            options.MaxFileSizeBytes =
+                long.TryParse(max, out var parsed) && parsed > 0
+                    ? parsed
+                    : throw new InvalidOperationException(
+                        "FileStorage:MaxFileSizeBytes debe ser un número entero de bytes mayor que cero."
+                    );
         }
         return options;
     }

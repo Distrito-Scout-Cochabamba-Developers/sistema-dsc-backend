@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DSC.Application.Authorization;
 using DSC.Domain.Entities;
+using DSC.Infrastructure.Persistence;
 using DSC.Seeder;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,7 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task EnsureRoles_SystemBaseRolesAreIdempotentAndDoNotRenameExistingOnes()
+    public async Task EnsureRoles_RenamesAnExistingCatalogRoleToItsDisplayNameWithoutReturningIt()
     {
         await using var db = await postgres.CreateDatabase();
         db.Roles.Add(
@@ -69,30 +70,51 @@ public class RoleSeederTests(RequirementsPostgres postgres)
         );
         await db.SaveChangesAsync();
 
-        await RoleSeeder.EnsureRolesAsync(db, []);
-        var second = await RoleSeeder.EnsureRolesAsync(db, []);
+        var created = await RoleSeeder.EnsureRolesAsync(db, []);
 
-        Assert.Empty(second);
+        // Devuelve solo los roles creados en esta llamada; el renombrado no cuenta como creado.
+        Assert.DoesNotContain(Code, created.Keys);
+        db.ChangeTracker.Clear();
         var existing = await db.Roles.SingleAsync(r => r.Code == Code);
-        Assert.Equal("Nombre previo", existing.Name);
+        Assert.Equal("Responsable de Formación Distrital", existing.Name);
         Assert.False(existing.IsActive);
         Assert.Equal(1, await db.Roles.CountAsync(r => r.Code == Code));
     }
 
     [Fact]
-    public async Task EnsureRoles_IsIdempotentAndKeepsExistingRoles()
+    public async Task EnsureRoles_SecondRunCreatesAndChangesNothing()
     {
         await using var db = await postgres.CreateDatabase();
-        db.Roles.Add(new Role { Code = "ADULT_RESOURCES_COORDINATOR", Name = "Nombre previo" });
+        db.Roles.Add(new Role { Code = Code, Name = "Nombre previo" });
         await db.SaveChangesAsync();
 
-        await RoleSeeder.EnsureRolesAsync(db, [Code, "ADULT_RESOURCES_COORDINATOR"]);
-        var second = await RoleSeeder.EnsureRolesAsync(db, [Code, "ADULT_RESOURCES_COORDINATOR"]);
+        await RoleSeeder.EnsureRolesAsync(db, [Code, "QUARTERMASTER"]);
+        db.ChangeTracker.Clear();
+        var afterFirst = await RolesSnapshot(db);
+
+        var second = await RoleSeeder.EnsureRolesAsync(db, [Code, "QUARTERMASTER"]);
 
         Assert.Empty(second);
-        Assert.Equal(1, await db.Roles.CountAsync(r => r.Code == Code));
-        var existing = await db.Roles.SingleAsync(r => r.Code == "ADULT_RESOURCES_COORDINATOR");
-        Assert.Equal("Nombre previo", existing.Name);
+        Assert.False(db.ChangeTracker.HasChanges());
+        db.ChangeTracker.Clear();
+        Assert.Equal(afterFirst, await RolesSnapshot(db));
+    }
+
+    [Fact]
+    public async Task EnsureRoles_KeepsTheNameOfAnExistingRoleOutsideTheCatalog()
+    {
+        await using var db = await postgres.CreateDatabase();
+        db.Roles.Add(new Role { Code = "QUARTERMASTER", Name = "Intendente" });
+        await db.SaveChangesAsync();
+
+        var created = await RoleSeeder.EnsureRolesAsync(db, ["QUARTERMASTER"]);
+
+        Assert.DoesNotContain("QUARTERMASTER", created.Keys);
+        db.ChangeTracker.Clear();
+        Assert.Equal(
+            "Intendente",
+            (await db.Roles.SingleAsync(r => r.Code == "QUARTERMASTER")).Name
+        );
     }
 
     [Fact]
@@ -143,6 +165,11 @@ public class RoleSeederTests(RequirementsPostgres postgres)
 
         Assert.Equal([Code], user.GetActiveRoleCodes(today));
     }
+
+    private static async Task<string[]> RolesSnapshot(ScoutDbContext db) =>
+        (await db.Roles.OrderBy(r => r.Code).ToListAsync())
+            .Select(r => $"{r.Code}|{r.Name}|{r.IsActive}")
+            .ToArray();
 
     [Fact]
     public void DevUsersManifest_HasADistrictTrainingManagerUser()

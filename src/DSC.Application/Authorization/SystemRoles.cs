@@ -2,10 +2,6 @@ namespace DSC.Application.Authorization;
 
 public sealed record SystemRole(string Code, string DisplayName);
 
-/// <summary>
-/// Catálogo único de los roles del sistema (`role.code` / claim JWT <c>roles</c>). Las clases por caso de
-/// uso solo referencian estas constantes y el seeder crea cada rol con su nombre visible.
-/// </summary>
 public static class SystemRoles
 {
     public const string Admin = "ADMIN";
