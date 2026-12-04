@@ -89,6 +89,11 @@ public partial class Program
                         OpenApiTags.Calendar,
                         "Calendario de programaciones (`training_module_session` + `training_module_schedule`) e inscripción digital."
                     );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.Files,
+                        "Subida multipart y descarga autorizada de archivos. Cada archivo pertenece a un propósito que define sus tipos admitidos y quién puede descargarlo. Requiere JWT."
+                    );
 
                     foreach (
                         var leftover in document
