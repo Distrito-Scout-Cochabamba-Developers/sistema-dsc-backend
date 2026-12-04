@@ -111,7 +111,11 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
             // PostgreSQL 17 y 18 pueden informar primero la FK o la restricción RESTRICT.
             Assert.Contains(
                 error.SqlState,
-                new[] { PostgresErrorCodes.ForeignKeyViolation, PostgresErrorCodes.RestrictViolation }
+                new[]
+                {
+                    PostgresErrorCodes.ForeignKeyViolation,
+                    PostgresErrorCodes.RestrictViolation,
+                }
             );
         }
         else
