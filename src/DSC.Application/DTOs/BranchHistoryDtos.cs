@@ -9,19 +9,19 @@ public record class BranchHistoryDto(
 )
 {
     /// <summary>Vigentes primero, luego por fecha de inicio descendente.</summary>
-    public static BranchHistoryDto From(IEnumerable<ScoutAffiliation> records)
-    {
-        var ordered = records
-            .OrderByDescending(record => record.IsCurrent)
-            .ThenByDescending(record => record.ValidFrom)
-            .ThenByDescending(record => record.Id)
-            .ToArray();
-        var primary = ordered.FirstOrDefault(record => record.IsPrimary && record.IsCurrent);
-        return new BranchHistoryDto(
-            primary is null ? null : new BranchDto(primary.Branch.Code, primary.Branch.Name),
-            ordered.Select(BranchRecordDto.From).ToArray()
+    public static BranchHistoryDto From(
+        BranchDto? currentBranch,
+        IEnumerable<ScoutAffiliation> records
+    ) =>
+        new(
+            currentBranch,
+            records
+                .OrderByDescending(record => record.IsCurrent)
+                .ThenByDescending(record => record.ValidFrom)
+                .ThenByDescending(record => record.Id)
+                .Select(BranchRecordDto.From)
+                .ToArray()
         );
-    }
 }
 
 /// <summary>Registro del historial de rama.</summary>

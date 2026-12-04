@@ -7,6 +7,7 @@ namespace DSC.Application.Queries;
 
 public class GetMyBranchHistoryQueryHandler(
     IBranchHistoryRepository repository,
+    ILeaderBranchQuery branches,
     ICurrentUser currentUser
 )
 {
@@ -14,6 +15,7 @@ public class GetMyBranchHistoryQueryHandler(
     {
         var personId = currentUser.PersonId ?? throw new ResourceAccessDeniedException();
         return BranchHistoryDto.From(
+            await branches.GetCurrentBranchAsync(personId, cancellationToken),
             await repository.ListByPersonAsync(personId, cancellationToken)
         );
     }
