@@ -106,7 +106,18 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlRawAsync(sql)
         );
-        Assert.Equal(sqlState, error.SqlState);
+        if (scenario == "referenced-module")
+        {
+            // PostgreSQL 17 y 18 pueden informar primero la FK o la restricción RESTRICT.
+            Assert.Contains(
+                error.SqlState,
+                new[] { PostgresErrorCodes.ForeignKeyViolation, PostgresErrorCodes.RestrictViolation }
+            );
+        }
+        else
+        {
+            Assert.Equal(sqlState, error.SqlState);
+        }
         var result = await new GetTrainingLevelRequirementsQueryHandler(
             new TrainingLevelRepository(db)
         ).HandleAsync(ScoutTrainingCatalog.LevelCode);
