@@ -68,12 +68,26 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
         Assert.Equal("ck_scout_affiliation_valid_range", ex.ConstraintName);
     }
 
+    [Fact]
+    public async Task APositionRequiresADescription()
+    {
+        await using var db = await postgres.CreateDatabase(seed: false);
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO scout_position (code, name) VALUES ('UNIT_LEADER', 'Responsable de unidad')"
+            )
+        );
+
+        Assert.Equal(PostgresErrorCodes.NotNullViolation, ex.SqlState);
+    }
+
     private static async Task<long> SeedHistoryCatalogsAsync(DbContext db)
     {
         await db.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO scout_group (name) VALUES ('Grupo de prueba');
-            INSERT INTO scout_position (code, name) VALUES ('TEST', 'Cargo de prueba');
+            INSERT INTO scout_position (code, name, description) VALUES ('TEST', 'Cargo de prueba', 'Aclaración');
             INSERT INTO person (id_card, first_name, first_last_name, person_status_id)
                 SELECT '9100207', 'Ana', 'Ficticia', id FROM person_status WHERE code = 'ACTIVE';
             """

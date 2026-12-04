@@ -16,5 +16,6 @@
 
     <ItemGroup>
         <None Update="dev-users.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="scout-catalogs.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

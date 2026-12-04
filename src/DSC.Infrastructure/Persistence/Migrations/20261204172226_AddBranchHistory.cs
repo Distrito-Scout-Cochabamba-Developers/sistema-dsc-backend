@@ -71,6 +71,18 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 oldNullable: true
             );
 
+            migrationBuilder.AlterColumn<string>(
+                name: "description",
+                table: "scout_position",
+                type: "character varying(255)",
+                maxLength: 255,
+                nullable: false,
+                oldClrType: typeof(string),
+                oldType: "character varying(255)",
+                oldMaxLength: 255,
+                oldNullable: true
+            );
+
             migrationBuilder.AddCheckConstraint(
                 name: "ck_scout_affiliation_valid_range",
                 table: "scout_affiliation",
@@ -115,6 +127,17 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 nullable: true,
                 oldClrType: typeof(short),
                 oldType: "smallint"
+            );
+
+            migrationBuilder.AlterColumn<string>(
+                name: "description",
+                table: "scout_position",
+                type: "character varying(255)",
+                maxLength: 255,
+                nullable: true,
+                oldClrType: typeof(string),
+                oldType: "character varying(255)",
+                oldMaxLength: 255
             );
 
             migrationBuilder.DropIndex(name: "IX_branch_code", table: "branch");

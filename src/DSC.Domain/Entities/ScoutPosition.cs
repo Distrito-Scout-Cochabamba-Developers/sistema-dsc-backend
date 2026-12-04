@@ -8,7 +8,7 @@ public class ScoutPosition
     public short Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public string? Description { get; set; }
+    public string Description { get; set; } = string.Empty;
 
     // Colecciones de navegación
     public ICollection<ScoutAffiliation> Affiliations { get; set; } = [];
