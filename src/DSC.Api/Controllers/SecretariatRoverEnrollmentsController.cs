@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.Interfaces;
 using DSC.Application.Queries;
@@ -17,7 +18,7 @@ public record SecretariatNewRoverRequest(
 
 /// <summary>Alta mínima de un Rover sin cuenta junto con su inscripción asistida (#160).</summary>
 [ApiController]
-[Authorize(Roles = "DISTRICT_SECRETARY")]
+[Authorize(Roles = SystemRoles.DistrictSecretary)]
 [Route("v1/secretariat/sessions/{sessionId:long}/rover-enrollments")]
 public class SecretariatRoverEnrollmentsController(
     EnrollNewRoverFromSecretariatCommandHandler handler,

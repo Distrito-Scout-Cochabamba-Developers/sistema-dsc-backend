@@ -6,9 +6,8 @@ namespace DSC.Application.Authorization;
 /// </summary>
 public static class TrainingLevelConfirmationRoles
 {
-    public const string DistrictTrainingManager = "DISTRICT_TRAINING_MANAGER";
-    public const string AdultResourcesCoordinator =
-        TrainingLevelAdminRoles.AdultResourcesCoordinator;
+    public const string DistrictTrainingManager = SystemRoles.DistrictTrainingManager;
+    public const string AdultResourcesCoordinator = SystemRoles.AdultResourcesCoordinator;
 
     /// <summary>
     /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los dos roles basta.

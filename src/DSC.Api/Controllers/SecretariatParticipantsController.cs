@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
@@ -22,7 +23,7 @@ public record SecretariatEnrollmentRequest(
 );
 
 [ApiController]
-[Authorize(Roles = "DISTRICT_SECRETARY")]
+[Authorize(Roles = SystemRoles.DistrictSecretary)]
 [Route("v1/secretariat/participants")]
 public class SecretariatParticipantsController(
     LookupSecretariatParticipantByCiQueryHandler handler,

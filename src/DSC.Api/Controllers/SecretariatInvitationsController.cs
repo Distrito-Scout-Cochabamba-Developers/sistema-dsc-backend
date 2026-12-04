@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace DSC.Api.Controllers;
 /// Las respuestas no contienen correo, usuario, enlace ni Carnet de Identidad.
 /// </summary>
 [ApiController]
-[Authorize(Roles = "DISTRICT_SECRETARY")]
+[Authorize(Roles = SystemRoles.DistrictSecretary)]
 [Route("v1/secretariat/invitations")]
 public class SecretariatInvitationsController(
     IAccountInvitationDelivery delivery,
