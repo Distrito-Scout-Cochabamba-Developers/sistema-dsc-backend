@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Propósito de archivo (AB#195)
+
+`20261204033248_AddFileAssetPurpose` añade `file.purpose` (`varchar(50)`, `NOT NULL`, valor por defecto `''` solo para filas previas). Es aditiva: no toca datos ni otras tablas y se aplica por la ruta incremental habitual. Rollback: elimina la columna.
+
 ## Cupo de convocatoria (AB#155)
 
 `20261124060541_AddTrainingModuleSessionCapacity` añade `training_module_session.capacity`, entero nullable no negativo. Conserva las inscripciones y congela el cupo efectivo anterior: usa la primera sede en orden de parte, fecha y hora (ID de bloque para desempatar). Si esa sede tiene cupo `NULL`, no busca otra; si no hay sede o bloques, queda `NULL`. Un cupo histórico negativo ya implicaba cero plazas y se normaliza a `0`. Si hay más inscritos que plazas, se conservan todos y quedan cero plazas libres. No se vuelve a copiar el valor al cambiar la sede.

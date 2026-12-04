@@ -1,8 +1,10 @@
 using DSC.Application.Authorization;
 using DSC.Application.Commands;
+using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Application.Queries;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DSC.Application;
 
@@ -36,6 +38,11 @@ public static class DependencyInjection
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
+
+        // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
+        services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
+            sp.GetServices<FilePurpose>()
+        ));
 
         return services;
     }
