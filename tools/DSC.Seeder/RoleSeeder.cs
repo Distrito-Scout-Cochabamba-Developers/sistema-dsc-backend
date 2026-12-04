@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Domain.Entities;
 using DSC.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,8 +22,21 @@ public static class RoleSeeder
     };
 
     /// <summary>
-    /// Garantiza que exista un rol por cada código. Devuelve solo los roles creados en esta llamada;
-    /// los existentes no se modifican.
+    /// Roles base del sistema: los que las constantes de <c>DSC.Application.Authorization</c> usan para
+    /// autorizar casos de uso. Se crean siempre, aunque ningún usuario del manifiesto los tenga.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SystemRoleCodes =
+    [
+        CatalogAdminRoles.Admin,
+        CatalogAdminRoles.DistrictSecretary,
+        TrainingLevelAdminRoles.AdultResourcesCoordinator,
+        TrainingLevelAdminRoles.DistrictDirector,
+        TrainingLevelConfirmationRoles.DistrictTrainingManager,
+    ];
+
+    /// <summary>
+    /// Garantiza que existan los roles base del sistema y un rol por cada código indicado. Devuelve solo
+    /// los roles creados en esta llamada; los existentes no se modifican.
     /// </summary>
     public static async Task<IReadOnlyDictionary<string, Role>> EnsureRolesAsync(
         ScoutDbContext db,
@@ -34,7 +48,9 @@ public static class RoleSeeder
             .ToHashSetAsync(StringComparer.OrdinalIgnoreCase);
         var created = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var code in codes.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (
+            var code in SystemRoleCodes.Concat(codes).Distinct(StringComparer.OrdinalIgnoreCase)
+        )
         {
             if (existing.Contains(code))
                 continue;
