@@ -10,8 +10,15 @@ public class RoverRegistrationRepository(ScoutDbContext dbContext) : IRoverRegis
     public Task LockCiAsync(string ciNumber, CancellationToken cancellationToken) =>
         PersonCiLock.AcquireAsync(dbContext, ciNumber, required: false, cancellationToken);
 
-    public async Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(string ciNumber, CancellationToken cancellationToken) =>
-        await dbContext.Persons.AsNoTracking().Where(p => p.IdCard == ciNumber).Select(p => p.IdCardExtension).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(
+        string ciNumber,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .Persons.AsNoTracking()
+            .Where(p => p.IdCard == ciNumber)
+            .Select(p => p.IdCardExtension)
+            .ToListAsync(cancellationToken);
 
     public async Task<Person> CreateAsync(
         string ciNumber,
@@ -34,13 +41,15 @@ public class RoverRegistrationRepository(ScoutDbContext dbContext) : IRoverRegis
         };
         if (phone is not null)
         {
-            person.ContactMechanisms.Add(new PersonContactMechanism
-            {
-                ContactMechanismTypeId = catalogs.CellphoneTypeId,
-                ContactPurposeTypeId = catalogs.PersonalPurposeId,
-                ContactValue = phone,
-                IsPrimary = true,
-            });
+            person.ContactMechanisms.Add(
+                new PersonContactMechanism
+                {
+                    ContactMechanismTypeId = catalogs.CellphoneTypeId,
+                    ContactPurposeTypeId = catalogs.PersonalPurposeId,
+                    ContactValue = phone,
+                    IsPrimary = true,
+                }
+            );
         }
         dbContext.Persons.Add(person);
         await dbContext.SaveChangesAsync(cancellationToken);

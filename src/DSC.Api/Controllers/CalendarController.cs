@@ -31,12 +31,21 @@ public class CalendarController(
         CancellationToken cancellationToken
     )
     {
-        if (from > to) return BadRequest();
+        if (from > to)
+            return BadRequest();
         var sessions = await listHandler.HandleAsync(
             new ListCalendarSessionsQuery(from, to),
             cancellationToken
         );
-        return Ok(string.IsNullOrWhiteSpace(name) ? sessions : sessions.Where(s => s.ModuleName.Contains(name.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray());
+        return Ok(
+            string.IsNullOrWhiteSpace(name)
+                ? sessions
+                : sessions
+                    .Where(s =>
+                        s.ModuleName.Contains(name.Trim(), StringComparison.OrdinalIgnoreCase)
+                    )
+                    .ToArray()
+        );
     }
 
     /// <summary>

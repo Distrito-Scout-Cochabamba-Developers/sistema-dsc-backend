@@ -16,10 +16,7 @@ public class UnitOfWork(ScoutDbContext dbContext) : IUnitOfWork
         CancellationToken cancellationToken = default
     )
     {
-        if (
-            !dbContext.Database.IsRelational()
-            || dbContext.Database.CurrentTransaction is not null
-        )
+        if (!dbContext.Database.IsRelational() || dbContext.Database.CurrentTransaction is not null)
             return await operation(cancellationToken);
 
         var strategy = dbContext.Database.CreateExecutionStrategy();

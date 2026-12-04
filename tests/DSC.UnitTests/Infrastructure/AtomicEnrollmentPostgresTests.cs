@@ -29,9 +29,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
             IsolationLevel.ReadCommitted
         );
         var person = await AddPersonAsync(db, fixture.PersonStatusId, "9910001", "Celia");
-        await CreateHandler(db).HandleAsync(
-            new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false)
-        );
+        await CreateHandler(db)
+            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false));
         await transaction.RollbackAsync();
         db.ChangeTracker.Clear();
         Assert.False(await db.Persons.AnyAsync(item => item.Id == person.Id));
@@ -47,11 +46,11 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         await using var expanding = postgres.Open(db.Database.GetConnectionString()!);
         await using var transaction = await expanding.Database.BeginTransactionAsync();
         await new TrainingModuleSessionRepository(expanding).ExpandCapacityAsync(
-            fixture.SessionId, 1
+            fixture.SessionId,
+            1
         );
-        var attempt = CreateHandler(db).HandleAsync(
-            new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false)
-        );
+        var attempt = CreateHandler(db)
+            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false));
         await Task.Delay(300);
         Assert.False(attempt.IsCompleted);
         await transaction.CommitAsync();
@@ -71,14 +70,12 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
             IsolationLevel.RepeatableRead
         );
         Assert.Equal(0, await stale.TrainingModuleEnrollments.CountAsync());
-        await CreateHandler(db).HandleAsync(
-            new(fixture.SessionId, first.Id, SourceCode, "Usuario", null, false)
-        );
+        await CreateHandler(db)
+            .HandleAsync(new(fixture.SessionId, first.Id, SourceCode, "Usuario", null, false));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateHandler(stale).HandleAsync(
-                new(fixture.SessionId, second.Id, SourceCode, "Usuario", null, false)
-            )
+            CreateHandler(stale)
+                .HandleAsync(new(fixture.SessionId, second.Id, SourceCode, "Usuario", null, false))
         );
         Assert.Contains("READ COMMITTED", error.Message);
         await transaction.RollbackAsync();
@@ -108,7 +105,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                 second.Id,
                 SourceCode,
                 "Usuario autenticado",
-                null, false
+                null,
+                false
             )
         );
 
@@ -148,28 +146,29 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         var repository = new TrainingModuleSessionRepository(db);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            unitOfWork.ExecuteInTransactionAsync<object?>(
-                async cancellationToken =>
-                {
-                    await repository.EnrollAsync(
-                        new SessionEnrollmentRequest(
-                            fixture.SessionId,
-                            person.Id,
-                            SourceCode,
-                            "Usuario autenticado",
-                            null, false
-                        ),
-                        cancellationToken
-                    );
-                    throw new InvalidOperationException("Falla posterior al alta.");
-                }
-            )
+            unitOfWork.ExecuteInTransactionAsync<object?>(async cancellationToken =>
+            {
+                await repository.EnrollAsync(
+                    new SessionEnrollmentRequest(
+                        fixture.SessionId,
+                        person.Id,
+                        SourceCode,
+                        "Usuario autenticado",
+                        null,
+                        false
+                    ),
+                    cancellationToken
+                );
+                throw new InvalidOperationException("Falla posterior al alta.");
+            })
         );
 
         db.ChangeTracker.Clear();
         Assert.Empty(
-            await db.TrainingModuleEnrollments
-                .Where(enrollment => enrollment.TrainingModuleSessionId == fixture.SessionId)
+            await db
+                .TrainingModuleEnrollments.Where(enrollment =>
+                    enrollment.TrainingModuleSessionId == fixture.SessionId
+                )
                 .ToListAsync()
         );
     }
@@ -183,18 +182,18 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         var repository = new TrainingModuleSessionRepository(db);
 
         var error = await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-            unitOfWork.ExecuteInTransactionAsync(
-                cancellationToken =>
-                    repository.EnrollAsync(
-                        new SessionEnrollmentRequest(
-                            fixture.SessionId,
-                            999_999,
-                            SourceCode,
-                            "Usuario autenticado",
-                            null, false
-                        ),
-                        cancellationToken
-                    )
+            unitOfWork.ExecuteInTransactionAsync(cancellationToken =>
+                repository.EnrollAsync(
+                    new SessionEnrollmentRequest(
+                        fixture.SessionId,
+                        999_999,
+                        SourceCode,
+                        "Usuario autenticado",
+                        null,
+                        false
+                    ),
+                    cancellationToken
+                )
             )
         );
 
@@ -202,8 +201,10 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         Assert.IsNotType<AlreadyEnrolledException>(error);
         db.ChangeTracker.Clear();
         Assert.Empty(
-            await db.TrainingModuleEnrollments
-                .Where(enrollment => enrollment.TrainingModuleSessionId == fixture.SessionId)
+            await db
+                .TrainingModuleEnrollments.Where(enrollment =>
+                    enrollment.TrainingModuleSessionId == fixture.SessionId
+                )
                 .ToListAsync()
         );
     }
@@ -217,29 +218,30 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         var second = await AddPersonAsync(firstDb, fixture.PersonStatusId, "9800002", "Marta");
         await using var secondDb = postgres.Open(firstDb.Database.GetConnectionString()!);
 
-        var firstAttempt = CreateHandler(firstDb).HandleAsync(
-            new EnrollParticipantInSessionCommand(
-                fixture.SessionId,
-                first.Id,
-                SourceCode,
-                "Usuario autenticado",
-                null, false
-            )
-        );
-        var secondAttempt = CreateHandler(secondDb).HandleAsync(
-            new EnrollParticipantInSessionCommand(
-                fixture.SessionId,
-                second.Id,
-                SourceCode,
-                "Usuario autenticado",
-                null, false
-            )
-        );
+        var firstAttempt = CreateHandler(firstDb)
+            .HandleAsync(
+                new EnrollParticipantInSessionCommand(
+                    fixture.SessionId,
+                    first.Id,
+                    SourceCode,
+                    "Usuario autenticado",
+                    null,
+                    false
+                )
+            );
+        var secondAttempt = CreateHandler(secondDb)
+            .HandleAsync(
+                new EnrollParticipantInSessionCommand(
+                    fixture.SessionId,
+                    second.Id,
+                    SourceCode,
+                    "Usuario autenticado",
+                    null,
+                    false
+                )
+            );
 
-        var outcomes = await Task.WhenAll(
-            CaptureAsync(firstAttempt),
-            CaptureAsync(secondAttempt)
-        );
+        var outcomes = await Task.WhenAll(CaptureAsync(firstAttempt), CaptureAsync(secondAttempt));
 
         Assert.Equal(1, outcomes.Count(outcome => outcome is null));
         Assert.Equal(1, outcomes.Count(outcome => outcome is SessionFullException));
@@ -255,9 +257,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     private static EnrollParticipantInSessionCommandHandler CreateHandler(ScoutDbContext db) =>
         new(new TrainingModuleSessionRepository(db), new UnitOfWork(db));
 
-    private static async Task<Exception?> CaptureAsync(
-        Task<TrainingModuleEnrollment> attempt
-    )
+    private static async Task<Exception?> CaptureAsync(Task<TrainingModuleEnrollment> attempt)
     {
         try
         {

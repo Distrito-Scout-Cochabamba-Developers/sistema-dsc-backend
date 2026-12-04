@@ -13,11 +13,15 @@ namespace DSC.Infrastructure;
 /// Con EnableSsl=true: puerto 465 usa TLS implícito; cualquier otro puerto exige STARTTLS (sin STARTTLS falla, no envía en claro).
 /// Texto plano sin enlaces de seguimiento ni contraseñas.
 /// </summary>
-public sealed class SmtpAccountInvitationMailer(IConfiguration configuration) : IAccountInvitationMailer
+public sealed class SmtpAccountInvitationMailer(IConfiguration configuration)
+    : IAccountInvitationMailer
 {
     private const int DefaultTimeoutSeconds = 5;
 
-    public async Task SendAsync(AccountInvitationMessage message, CancellationToken cancellationToken)
+    public async Task SendAsync(
+        AccountInvitationMessage message,
+        CancellationToken cancellationToken
+    )
     {
         var host = configuration["Smtp:Host"];
         var from = configuration["Smtp:From"];
@@ -25,11 +29,14 @@ public sealed class SmtpAccountInvitationMailer(IConfiguration configuration) : 
             throw new InvalidOperationException("SMTP no configurado.");
         var port = int.TryParse(configuration["Smtp:Port"], out var p) ? p : 587;
         var ssl = !bool.TryParse(configuration["Smtp:EnableSsl"], out var s) || s;
-        var security = !ssl
-            ? SecureSocketOptions.None
-            : port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
+        var security =
+            !ssl ? SecureSocketOptions.None
+            : port == 465 ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls;
 
-        var timeoutSeconds = int.TryParse(configuration["Smtp:TimeoutSeconds"], out var t) ? Math.Clamp(t, 1, 30) : DefaultTimeoutSeconds;
+        var timeoutSeconds = int.TryParse(configuration["Smtp:TimeoutSeconds"], out var t)
+            ? Math.Clamp(t, 1, 30)
+            : DefaultTimeoutSeconds;
         var timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
         var mail = new MimeMessage();
@@ -60,7 +67,11 @@ public sealed class SmtpAccountInvitationMailer(IConfiguration configuration) : 
             await client.ConnectAsync(host, port, security, limit.Token);
             var user = configuration["Smtp:Username"];
             if (!string.IsNullOrEmpty(user))
-                await client.AuthenticateAsync(user, configuration["Smtp:Password"] ?? string.Empty, limit.Token);
+                await client.AuthenticateAsync(
+                    user,
+                    configuration["Smtp:Password"] ?? string.Empty,
+                    limit.Token
+                );
             await client.SendAsync(mail, limit.Token);
             await client.DisconnectAsync(true, CancellationToken.None);
         }

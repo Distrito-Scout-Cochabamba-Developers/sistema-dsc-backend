@@ -1,9 +1,12 @@
+using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Domain.Enums;
 using DSC.Domain.Repositories;
+using DSC.Infrastructure.Files;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -56,8 +59,20 @@ public static class DependencyInjection
         services.AddScoped<IAccountInvitationRepository, AccountInvitationRepository>();
         services.AddScoped<IAccountInvitationMailer, SmtpAccountInvitationMailer>();
         services.AddScoped<AccountInvitationDelivery>();
-        services.AddScoped<IAccountInvitationDelivery>(sp => sp.GetRequiredService<AccountInvitationDelivery>());
+        services.AddScoped<IAccountInvitationDelivery>(sp =>
+            sp.GetRequiredService<AccountInvitationDelivery>()
+        );
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        // Almacenamiento de archivos en disco (sección FileStorage); se valida al resolver IFileStorage.
+        services.TryAddSingleton(sp =>
+            FileStorageOptions.From(sp.GetRequiredService<IConfiguration>())
+        );
+        services.TryAddSingleton(sp => new FileIntakeOptions(
+            sp.GetRequiredService<FileStorageOptions>().MaxFileSizeBytes
+        ));
+        services.AddScoped<IFileAssetRepository, FileAssetRepository>();
+        services.AddSingleton<IFileContentStore, DiskFileContentStore>();
 
         return services;
     }

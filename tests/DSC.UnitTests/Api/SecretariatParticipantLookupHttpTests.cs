@@ -171,7 +171,13 @@ public class SecretariatParticipantLookupHttpTests : IAsyncLifetime
                 }
             );
             var module = new TrainingModule { Name = "Prueba" };
-            var session = new TrainingModuleSession { Id = 42, TrainingModule = module, Status = new TrainingModuleSessionStatus { Code = "OPEN", Name = "Abierta" }, Schedules = [new TrainingModuleSchedule { SessionDate = new DateOnly(2027, 1, 1) }] };
+            var session = new TrainingModuleSession
+            {
+                Id = 42,
+                TrainingModule = module,
+                Status = new TrainingModuleSessionStatus { Code = "OPEN", Name = "Abierta" },
+                Schedules = [new TrainingModuleSchedule { SessionDate = new DateOnly(2027, 1, 1) }],
+            };
             session.Enrollments.Add(new TrainingModuleEnrollment { PersonId = 1 });
             db.TrainingModuleSessions.Add(session);
             await db.SaveChangesAsync();
@@ -216,7 +222,10 @@ public class SecretariatParticipantLookupHttpTests : IAsyncLifetime
         Authenticate("DISTRICT_SECRETARY");
         var ambiguous = await LookupAsync("5556667");
         Assert.Equal(HttpStatusCode.Conflict, ambiguous.StatusCode);
-        Assert.Contains("urn:dsc:secretariat:extension-required", await ambiguous.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "urn:dsc:secretariat:extension-required",
+            await ambiguous.Content.ReadAsStringAsync()
+        );
         var response = await LookupAsync("5556667", "cb");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -232,7 +241,10 @@ public class SecretariatParticipantLookupHttpTests : IAsyncLifetime
         // El Carnet de Identidad existe bajo otros complementos: se pide el complemento en lugar de un "no encontrado" ciego.
         var otherComplement = await LookupAsync("5556667", "SC");
         Assert.Equal(HttpStatusCode.Conflict, otherComplement.StatusCode);
-        Assert.Contains("urn:dsc:secretariat:extension-required", await otherComplement.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "urn:dsc:secretariat:extension-required",
+            await otherComplement.Content.ReadAsStringAsync()
+        );
         Assert.DoesNotContain("personId", await otherComplement.Content.ReadAsStringAsync());
         Assert.DoesNotContain(
             logs.Messages,
@@ -270,18 +282,36 @@ public class SecretariatParticipantLookupHttpTests : IAsyncLifetime
     public async Task Lookup_ReportsEnrollmentForSelectedSessionAndNeverInfersCondition()
     {
         Authenticate("DISTRICT_SECRETARY");
-        var enrolled = await client.PostAsJsonAsync(Path, new { ci = "5556667", extension = "cb", sessionId = 42 });
+        var enrolled = await client.PostAsJsonAsync(
+            Path,
+            new
+            {
+                ci = "5556667",
+                extension = "cb",
+                sessionId = 42,
+            }
+        );
         var result = (await enrolled.Content.ReadFromJsonAsync<SecretariatParticipantDto>())!;
         Assert.Equal("LEADER", result.Condition);
         Assert.True(result.IsEnrolled);
-        var unknown = await client.PostAsJsonAsync(Path, new { ci = "5556667", extension = "LP", sessionId = 42 });
+        var unknown = await client.PostAsJsonAsync(
+            Path,
+            new
+            {
+                ci = "5556667",
+                extension = "LP",
+                sessionId = 42,
+            }
+        );
         var other = (await unknown.Content.ReadFromJsonAsync<SecretariatParticipantDto>())!;
         Assert.Null(other.Condition);
         Assert.False(other.IsEnrolled);
         var missing = await client.PostAsJsonAsync(Path, new { ci = "7778889", sessionId = 999 });
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         var legacy = await LookupAsync("7778889");
-        Assert.Null((await legacy.Content.ReadFromJsonAsync<SecretariatParticipantDto>())!.IsEnrolled);
+        Assert.Null(
+            (await legacy.Content.ReadFromJsonAsync<SecretariatParticipantDto>())!.IsEnrolled
+        );
     }
 
     [Theory]

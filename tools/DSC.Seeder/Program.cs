@@ -79,27 +79,16 @@ var rolesByCode = await db.Roles.ToDictionaryAsync(
     role => role,
     StringComparer.OrdinalIgnoreCase
 );
-var missingRoles = manifest
-    .Users.SelectMany(user => user.Roles)
-    .Distinct(StringComparer.OrdinalIgnoreCase)
-    .Where(code => !rolesByCode.ContainsKey(code))
-    .ToArray();
+var createdRoles = await DSC.Seeder.RoleSeeder.EnsureRolesAsync(
+    db,
+    manifest.Users.SelectMany(user => user.Roles)
+);
 
-if (missingRoles.Length > 0)
+if (createdRoles.Count > 0)
 {
-    foreach (var code in missingRoles)
-    {
-        var role = new Role
-        {
-            Code = code,
-            Name = code,
-            IsActive = true,
-        };
-        db.Roles.Add(role);
+    foreach (var (code, role) in createdRoles)
         rolesByCode[code] = role;
-    }
-    await db.SaveChangesAsync();
-    Console.WriteLine($"Roles base creados: {string.Join(", ", missingRoles)}");
+    Console.WriteLine($"Roles base creados: {string.Join(", ", createdRoles.Keys)}");
 }
 
 var createdPeople = 0;
@@ -216,12 +205,16 @@ try
                     db.Persons.Add(person);
                     await db.SaveChangesAsync();
                     createdPeople++;
-                    Console.WriteLine($"Persona creada: {person.FullName} (Carnet de Identidad {idCard})");
+                    Console.WriteLine(
+                        $"Persona creada: {person.FullName} (Carnet de Identidad {idCard})"
+                    );
                 }
                 else
                 {
                     reusedPeople++;
-                    Console.WriteLine($"Persona existente: {person.FullName} (Carnet de Identidad {idCard})");
+                    Console.WriteLine(
+                        $"Persona existente: {person.FullName} (Carnet de Identidad {idCard})"
+                    );
                 }
 
                 if (user is null)
@@ -387,7 +380,9 @@ static void ValidateManifest(SeedManifest manifest)
         if (user.Roles.Count == 0)
             throw new InvalidOperationException($"El usuario '{user.Username}' no tiene roles.");
         if (user.FormationCondition is not (null or "ROVER" or "LEADER"))
-            throw new InvalidOperationException("formationCondition debe ser ROVER, LEADER o null.");
+            throw new InvalidOperationException(
+                "formationCondition debe ser ROVER, LEADER o null."
+            );
     }
 
     var duplicateUsernames = manifest

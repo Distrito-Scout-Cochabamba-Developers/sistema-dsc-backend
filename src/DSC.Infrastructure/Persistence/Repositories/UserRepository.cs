@@ -28,4 +28,10 @@ public class UserRepository(ScoutDbContext dbContext) : IUserRepository
                 cancellationToken
             );
     }
+
+    public Task<long?> FindPersonIdAsync(long userId, CancellationToken cancellationToken) =>
+        dbContext
+            .Users.Where(user => user.Id == userId)
+            .Select(user => (long?)user.PersonId)
+            .FirstOrDefaultAsync(cancellationToken);
 }

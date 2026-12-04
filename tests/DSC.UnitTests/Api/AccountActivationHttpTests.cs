@@ -56,13 +56,17 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
         await db.SaveChangesAsync();
         userId = user.Id;
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = "Testing" }
+        );
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Configuration["Jwt:Key"] = "fictitious-ab162-test-only-key-123456789";
-        builder.Services.AddControllers(options =>
-            options.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api")))
-        ).AddApplicationPart(typeof(AuthController).Assembly);
+        builder
+            .Services.AddControllers(options =>
+                options.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api")))
+            )
+            .AddApplicationPart(typeof(AuthController).Assembly);
         builder.Services.AddApplication();
         builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
@@ -72,7 +76,9 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
         app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
         app.MapControllers();
         await app.StartAsync();
-        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!
+        var address = app
+            .Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!
             .Addresses.Single();
         client = new HttpClient { BaseAddress = new Uri(address) };
     }
@@ -118,9 +124,15 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     public async Task LinkExpiringWhileWaitingForRowLockCannotActivate()
     {
         var token = await IssueAsync();
-        await db.Database.ExecuteSqlRawAsync("UPDATE \"user\" SET activation_expires_at = clock_timestamp() + interval '3 seconds' WHERE id = {0}", userId);
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE \"user\" SET activation_expires_at = clock_timestamp() + interval '3 seconds' WHERE id = {0}",
+            userId
+        );
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM \"user\" WHERE id = {0} FOR UPDATE", userId);
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM \"user\" WHERE id = {0} FOR UPDATE",
+            userId
+        );
         var redeem = RedeemAsync(token, Password);
         await WaitForBlockedUpdateAsync();
         await Task.Delay(TimeSpan.FromSeconds(4));
@@ -136,8 +148,12 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
         await observer.OpenAsync();
         for (var i = 0; i < 100; i++)
         {
-            await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%user%'", observer);
-            if ((long)(await command.ExecuteScalarAsync())! > 0) return;
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%user%'",
+                observer
+            );
+            if ((long)(await command.ExecuteScalarAsync())! > 0)
+                return;
             await Task.Delay(100);
         }
         throw new TimeoutException("El canje no quedó esperando el bloqueo");
@@ -148,7 +164,9 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     {
         var original = await IssueAsync();
         await using var scope = app.Services.CreateAsyncScope();
-        var issue = scope.ServiceProvider.GetRequiredService<AccountActivation>().IssueAsync(userId);
+        var issue = scope
+            .ServiceProvider.GetRequiredService<AccountActivation>()
+            .IssueAsync(userId);
         var redeem = RedeemAsync(original, Password);
         await Task.WhenAll(issue, redeem);
         using var response = await redeem;
@@ -172,16 +190,20 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     {
         var token = await IssueAsync();
         var passwords = new[] { Password, "Otra contraseña ficticia" };
-        var statuses = await Task.WhenAll(passwords.Select(async password =>
-        {
-            using var response = await RedeemAsync(token, password);
-            return response.StatusCode;
-        }));
+        var statuses = await Task.WhenAll(
+            passwords.Select(async password =>
+            {
+                using var response = await RedeemAsync(token, password);
+                return response.StatusCode;
+            })
+        );
         Assert.Single(statuses, status => status == HttpStatusCode.NoContent);
         Assert.Single(statuses, status => status == HttpStatusCode.BadRequest);
         for (var i = 0; i < statuses.Length; i++)
             Assert.Equal(
-                statuses[i] == HttpStatusCode.NoContent ? HttpStatusCode.OK : HttpStatusCode.Unauthorized,
+                statuses[i] == HttpStatusCode.NoContent
+                    ? HttpStatusCode.OK
+                    : HttpStatusCode.Unauthorized,
                 await LoginAsync(passwords[i])
             );
     }
@@ -214,7 +236,11 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
 
         Assert.NotNull(stored.ActivationTokenHash);
         Assert.Matches("^[0-9A-F]{64}$", stored.ActivationTokenHash!);
-        Assert.DoesNotContain(token, stored.ActivationTokenHash!, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            token,
+            stored.ActivationTokenHash!,
+            StringComparison.OrdinalIgnoreCase
+        );
         Assert.Equal(string.Empty, stored.Password);
         Assert.False(stored.IsEmailVerified);
         var expected = clock.GetUtcNow().UtcDateTime.AddHours(24);
@@ -263,7 +289,9 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     private async Task<string> IssueAsync()
     {
         await using var scope = app.Services.CreateAsyncScope();
-        var token = await scope.ServiceProvider.GetRequiredService<AccountActivation>().IssueAsync(userId);
+        var token = await scope
+            .ServiceProvider.GetRequiredService<AccountActivation>()
+            .IssueAsync(userId);
         Assert.NotNull(token);
         return token;
     }
@@ -273,7 +301,10 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
 
     private async Task<HttpStatusCode> LoginAsync(string password)
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = Username, password });
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { identifier = Username, password }
+        );
         return response.StatusCode;
     }
 
@@ -289,7 +320,9 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     private sealed class ActivationClock : TimeProvider
     {
         private DateTimeOffset now = DateTimeOffset.UtcNow;
+
         public override DateTimeOffset GetUtcNow() => now;
+
         public void Advance(TimeSpan elapsed) => now += elapsed;
     }
 }

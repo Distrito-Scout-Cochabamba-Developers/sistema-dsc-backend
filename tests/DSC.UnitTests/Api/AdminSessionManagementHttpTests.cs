@@ -191,7 +191,8 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         var created = (await createResp.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
 
         // Inscribir 2 participantes y registrar evaluación ligada al instructor
-        var source = await db.EnrollmentSources.FirstOrDefaultAsync(x => x.Code == "AUTHENTICATED_USER")
+        var source =
+            await db.EnrollmentSources.FirstOrDefaultAsync(x => x.Code == "AUTHENTICATED_USER")
             ?? new EnrollmentSource { Code = "AUTHENTICATED_USER", Name = "Usuario autenticado" };
         if (source.Id == 0)
         {
@@ -301,7 +302,9 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
 
         Assert.Equal(
             2,
-            await db.TrainingModuleEnrollments.CountAsync(e => e.TrainingModuleSessionId == created.Id)
+            await db.TrainingModuleEnrollments.CountAsync(e =>
+                e.TrainingModuleSessionId == created.Id
+            )
         );
         Assert.Equal(1, await db.TrainingModuleEvaluations.CountAsync());
     }
@@ -450,9 +453,11 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         db.TrainingModuleSessionStatuses.AddRange(closedStatus, cancelledStatus);
         await db.SaveChangesAsync();
 
-        await db.TrainingModuleSessions.Where(s => s.Id == created.Id).ExecuteUpdateAsync(setters =>
-            setters.SetProperty(s => s.TrainingModuleSessionStatusId, closedStatus.Id)
-        );
+        await db
+            .TrainingModuleSessions.Where(s => s.Id == created.Id)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(s => s.TrainingModuleSessionStatusId, closedStatus.Id)
+            );
         Assert.Equal(
             HttpStatusCode.Conflict,
             (
@@ -463,9 +468,11 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             ).StatusCode
         );
 
-        await db.TrainingModuleSessions.Where(s => s.Id == created.Id).ExecuteUpdateAsync(setters =>
-            setters.SetProperty(s => s.TrainingModuleSessionStatusId, cancelledStatus.Id)
-        );
+        await db
+            .TrainingModuleSessions.Where(s => s.Id == created.Id)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(s => s.TrainingModuleSessionStatusId, cancelledStatus.Id)
+            );
         Assert.Equal(
             HttpStatusCode.Conflict,
             (
@@ -496,8 +503,12 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         Authenticate("SCOUT_LEADER", activeLeader.Id, participant1.Id);
         Assert.Equal(
             HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync("/api/v1/admin/sessions/1/cancel", new { reason = "x" }))
-                .StatusCode
+            (
+                await client.PostAsJsonAsync(
+                    "/api/v1/admin/sessions/1/cancel",
+                    new { reason = "x" }
+                )
+            ).StatusCode
         );
 
         // 1. Crear programación con disertante interno como CAE
@@ -572,10 +583,12 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         Assert.False(cancelled.IsEditable);
 
         // Historial persistido en BD (PLANNED inicial + CANCELLED)
-        var history = await db.TrainingModuleSessionStatusHistories
-            .AsNoTracking()
+        var history = await db
+            .TrainingModuleSessionStatusHistories.AsNoTracking()
             .Include(h => h.Status)
-            .SingleAsync(h => h.TrainingModuleSessionId == created.Id && h.Status.Code == "CANCELLED");
+            .SingleAsync(h =>
+                h.TrainingModuleSessionId == created.Id && h.Status.Code == "CANCELLED"
+            );
         Assert.Equal("CANCELLED", history.Status.Code);
         Assert.Equal(activeLeader.Id, history.ChangedByUserId);
         Assert.Equal("Clima adverso", history.Reason);
@@ -669,8 +682,8 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         var cancelled = (await emptyCancelResp.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
         Assert.Equal("CANCELLED", cancelled.Status);
 
-        var history = await db.TrainingModuleSessionStatusHistories
-            .AsNoTracking()
+        var history = await db
+            .TrainingModuleSessionStatusHistories.AsNoTracking()
             .SingleAsync(h => h.TrainingModuleSessionId == s1.Id && h.Status.Code == "CANCELLED");
         Assert.Null(history.ChangedByUserId);
         Assert.Null(history.Reason);

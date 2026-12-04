@@ -311,7 +311,9 @@ public sealed class RequirementsPostgres : IDisposable
             }
             catch (Exception ex) when (ex is TimeoutException or InvalidOperationException)
             {
-                Console.WriteLine($"pg_ctl stop -m {mode} failed for {directory}: {ex.GetType().Name}");
+                Console.WriteLine(
+                    $"pg_ctl stop -m {mode} failed for {directory}: {ex.GetType().Name}"
+                );
             }
         }
         var pidFile = Path.Combine(data, "postmaster.pid");
@@ -324,8 +326,12 @@ public sealed class RequirementsPostgres : IDisposable
             using var postmaster = Process.GetProcessById(pid);
             postmaster.Kill(entireProcessTree: true);
             if (!postmaster.WaitForExit(30_000))
-                throw new TimeoutException($"postmaster {pid} did not exit. Artifacts: {directory}");
-            Console.WriteLine($"postmaster {pid} of {directory} was force-terminated after pg_ctl stop failed.");
+                throw new TimeoutException(
+                    $"postmaster {pid} did not exit. Artifacts: {directory}"
+                );
+            Console.WriteLine(
+                $"postmaster {pid} of {directory} was force-terminated after pg_ctl stop failed."
+            );
         }
         catch (ArgumentException)
         {

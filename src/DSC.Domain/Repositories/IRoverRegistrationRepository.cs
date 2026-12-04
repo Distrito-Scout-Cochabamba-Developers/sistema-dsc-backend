@@ -12,7 +12,10 @@ public interface IRoverRegistrationRepository
     Task LockCiAsync(string ciNumber, CancellationToken cancellationToken);
 
     /// <summary>Complementos (nulo = sin complemento) de las personas que ya tienen ese número de Carnet de Identidad.</summary>
-    Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(string ciNumber, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(
+        string ciNumber,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>Crea persona activa y, si hay celular, su contacto. No crea cuenta, dirigente ni afiliación.</summary>
     Task<Person> CreateAsync(

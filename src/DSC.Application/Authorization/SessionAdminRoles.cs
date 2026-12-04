@@ -6,9 +6,9 @@ namespace DSC.Application.Authorization;
 /// </summary>
 public static class SessionAdminRoles
 {
-    public const string Admin = CatalogAdminRoles.Admin;
-    public const string DistrictSecretary = CatalogAdminRoles.DistrictSecretary;
-    public const string AdultResourcesCoordinator = TrainingLevelAdminRoles.AdultResourcesCoordinator;
+    public const string Admin = SystemRoles.Admin;
+    public const string DistrictSecretary = SystemRoles.DistrictSecretary;
+    public const string AdultResourcesCoordinator = SystemRoles.AdultResourcesCoordinator;
 
     /// <summary>
     /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los tres roles basta.

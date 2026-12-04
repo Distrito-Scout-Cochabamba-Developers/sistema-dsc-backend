@@ -25,8 +25,18 @@ public class AdminSessionManagementHandlerTests
 
     private static async Task<SeedContext> SeedAsync(ScoutDbContext db)
     {
-        var activePersonStatus = new PersonStatus { Id = 1, Code = "ACTIVE", Name = "Activo" };
-        var activeUserStatus = new UserStatus { Id = 1, Code = "ACTIVE", Name = "Activo" };
+        var activePersonStatus = new PersonStatus
+        {
+            Id = 1,
+            Code = "ACTIVE",
+            Name = "Activo",
+        };
+        var activeUserStatus = new UserStatus
+        {
+            Id = 1,
+            Code = "ACTIVE",
+            Name = "Activo",
+        };
         db.PersonStatuses.Add(activePersonStatus);
         db.UserStatuses.Add(activeUserStatus);
 
@@ -73,13 +83,38 @@ public class AdminSessionManagementHandlerTests
         var line = new TrainingLine(1, "AE", "Adultos en el Escultismo");
         db.TrainingLines.Add(line);
 
-        var planned = new TrainingModuleSessionStatus { Id = 1, Code = "PLANNED", Name = "Planificada" };
-        var open = new TrainingModuleSessionStatus { Id = 2, Code = "OPEN", Name = "Inscripción abierta" };
-        var closed = new TrainingModuleSessionStatus { Id = 3, Code = "CLOSED", Name = "Cerrada" };
-        var cancelled = new TrainingModuleSessionStatus { Id = 4, Code = "CANCELLED", Name = "Cancelada" };
+        var planned = new TrainingModuleSessionStatus
+        {
+            Id = 1,
+            Code = "PLANNED",
+            Name = "Planificada",
+        };
+        var open = new TrainingModuleSessionStatus
+        {
+            Id = 2,
+            Code = "OPEN",
+            Name = "Inscripción abierta",
+        };
+        var closed = new TrainingModuleSessionStatus
+        {
+            Id = 3,
+            Code = "CLOSED",
+            Name = "Cerrada",
+        };
+        var cancelled = new TrainingModuleSessionStatus
+        {
+            Id = 4,
+            Code = "CANCELLED",
+            Name = "Cancelada",
+        };
         db.TrainingModuleSessionStatuses.AddRange(planned, open, closed, cancelled);
 
-        var facilityType = new FacilityType { Id = 1, Code = "HALL", Name = "Salón" };
+        var facilityType = new FacilityType
+        {
+            Id = 1,
+            Code = "HALL",
+            Name = "Salón",
+        };
         db.FacilityTypes.Add(facilityType);
         var facilityA = new Facility
         {
@@ -118,7 +153,14 @@ public class AdminSessionManagementHandlerTests
         db.TrainingModules.Add(module);
         await db.SaveChangesAsync();
 
-        return new SeedContext(module, instructorUser, enrolledPerson1, enrolledPerson2, facilityA, facilityB);
+        return new SeedContext(
+            module,
+            instructorUser,
+            enrolledPerson1,
+            enrolledPerson2,
+            facilityA,
+            facilityB
+        );
     }
 
     [Fact]
@@ -290,8 +332,16 @@ public class AdminSessionManagementHandlerTests
             ],
             Enrollments =
             [
-                new TrainingModuleEnrollment { PersonId = seed.Enrolled1.Id, EnrollmentSourceId = 1 },
-                new TrainingModuleEnrollment { PersonId = seed.Enrolled2.Id, EnrollmentSourceId = 1 },
+                new TrainingModuleEnrollment
+                {
+                    PersonId = seed.Enrolled1.Id,
+                    EnrollmentSourceId = 1,
+                },
+                new TrainingModuleEnrollment
+                {
+                    PersonId = seed.Enrolled2.Id,
+                    EnrollmentSourceId = 1,
+                },
             ],
         };
         db.TrainingModuleSessions.Add(session);
@@ -372,30 +422,30 @@ public class AdminSessionManagementHandlerTests
         // Inscripciones intactas en BD
         Assert.Equal(
             2,
-            await db.TrainingModuleEnrollments.CountAsync(e => e.TrainingModuleSessionId == session.Id)
+            await db.TrainingModuleEnrollments.CountAsync(e =>
+                e.TrainingModuleSessionId == session.Id
+            )
         );
 
         // 2. Pasar cupo a null (sin límite) cuando CanExpandCapacity es true también funciona
         var unlimited = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 6),
-                            new TimeOnly(9, 0),
-                            new TimeOnly(13, 0),
-                            FacilityId: seed.FacilityB.Id,
-                            PartNumber: 1,
-                            Instructor: new WriteTrainingModuleInstructorDto(
-                                "EXTERNAL",
-                                ExternalName: "Lic. Patricia Gómez",
-                                ExternalPhone: "70755511"
-                            ),
-                            Id: updated.Schedules[0].Id
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 6),
+                        new TimeOnly(9, 0),
+                        new TimeOnly(13, 0),
+                        FacilityId: seed.FacilityB.Id,
+                        PartNumber: 1,
+                        Instructor: new WriteTrainingModuleInstructorDto(
+                            "EXTERNAL",
+                            ExternalName: "Lic. Patricia Gómez",
+                            ExternalPhone: "70755511"
                         ),
-                    ]
-                )
+                        Id: updated.Schedules[0].Id
+                    ),
+                ])
                 {
                     Capacity = null,
                 },
@@ -450,25 +500,23 @@ public class AdminSessionManagementHandlerTests
         var updated = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 29),
-                            new TimeOnly(8, 0),
-                            new TimeOnly(12, 0),
-                            PartNumber: 1,
-                            CustomLocation: "Detalle actualizado",
-                            Id: blocks[0].Id
-                        ),
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 6),
-                            new TimeOnly(9, 0),
-                            new TimeOnly(13, 0),
-                            PartNumber: 2,
-                            Id: blocks[1].Id
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 11, 29),
+                        new TimeOnly(8, 0),
+                        new TimeOnly(12, 0),
+                        PartNumber: 1,
+                        CustomLocation: "Detalle actualizado",
+                        Id: blocks[0].Id
+                    ),
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 6),
+                        new TimeOnly(9, 0),
+                        new TimeOnly(13, 0),
+                        PartNumber: 2,
+                        Id: blocks[1].Id
+                    ),
+                ])
             )
         );
         Assert.Equal(new DateOnly(2026, 12, 6), updated.Schedules[1].SessionDate);
@@ -478,24 +526,22 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 11, 29),
-                                new TimeOnly(8, 0),
-                                new TimeOnly(12, 0),
-                                PartNumber: 1,
-                                Id: blocks[0].Id
-                            ),
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 11, 30),
-                                new TimeOnly(9, 0),
-                                new TimeOnly(13, 0),
-                                PartNumber: 2,
-                                Id: blocks[1].Id
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 29),
+                            new TimeOnly(8, 0),
+                            new TimeOnly(12, 0),
+                            PartNumber: 1,
+                            Id: blocks[0].Id
+                        ),
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 30),
+                            new TimeOnly(9, 0),
+                            new TimeOnly(13, 0),
+                            PartNumber: 2,
+                            Id: blocks[1].Id
+                        ),
+                    ])
                 )
             )
         );
@@ -505,17 +551,15 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 11, 29),
-                                new TimeOnly(8, 0),
-                                new TimeOnly(12, 0),
-                                PartNumber: 1,
-                                Id: blocks[0].Id
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 29),
+                            new TimeOnly(8, 0),
+                            new TimeOnly(12, 0),
+                            PartNumber: 1,
+                            Id: blocks[0].Id
+                        ),
+                    ])
                 )
             )
         );
@@ -545,8 +589,16 @@ public class AdminSessionManagementHandlerTests
             ],
             Enrollments =
             [
-                new TrainingModuleEnrollment { PersonId = seed.Enrolled1.Id, EnrollmentSourceId = 1 },
-                new TrainingModuleEnrollment { PersonId = seed.Enrolled2.Id, EnrollmentSourceId = 1 },
+                new TrainingModuleEnrollment
+                {
+                    PersonId = seed.Enrolled1.Id,
+                    EnrollmentSourceId = 1,
+                },
+                new TrainingModuleEnrollment
+                {
+                    PersonId = seed.Enrolled2.Id,
+                    EnrollmentSourceId = 1,
+                },
             ],
         };
         db.TrainingModuleSessions.Add(session);
@@ -561,15 +613,13 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 12, 5),
-                                new TimeOnly(8, 30),
-                                new TimeOnly(12, 30)
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30)
+                        ),
+                    ])
                     {
                         Capacity = 1,
                     }
@@ -633,15 +683,13 @@ public class AdminSessionManagementHandlerTests
             updateHandler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 12, 10),
-                                new TimeOnly(8, 0),
-                                new TimeOnly(12, 0)
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 10),
+                            new TimeOnly(8, 0),
+                            new TimeOnly(12, 0)
+                        ),
+                    ])
                     {
                         Capacity = 20,
                     }
@@ -686,15 +734,18 @@ public class AdminSessionManagementHandlerTests
         var handler = new CancelTrainingModuleSessionCommandHandler(repo, currentUser, clock);
 
         var result = await handler.HandleAsync(
-            new CancelTrainingModuleSessionCommand(session.Id, "  Falta de disponibilidad de sede  ")
+            new CancelTrainingModuleSessionCommand(
+                session.Id,
+                "  Falta de disponibilidad de sede  "
+            )
         );
 
         Assert.Equal("CANCELLED", result.Status);
         Assert.False(result.IsRegistrationOpen);
         Assert.False(result.IsEditable);
 
-        var history = await db.TrainingModuleSessionStatusHistories
-            .Include(h => h.Status)
+        var history = await db
+            .TrainingModuleSessionStatusHistories.Include(h => h.Status)
             .SingleAsync(h => h.TrainingModuleSessionId == session.Id);
         Assert.Equal("CANCELLED", history.Status.Code);
         Assert.Equal(seed.InstructorUser.Id, history.ChangedByUserId);
@@ -915,6 +966,7 @@ public class AdminSessionManagementHandlerTests
         public string? Email => null;
         public IEnumerable<string> Roles => [];
         public bool IsAuthenticated => id.HasValue;
+
         public bool IsInRole(string role) => false;
     }
 }

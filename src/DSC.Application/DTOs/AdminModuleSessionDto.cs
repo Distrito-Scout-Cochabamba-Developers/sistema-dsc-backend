@@ -56,18 +56,25 @@ internal static class AdminSessionMapping
                 $"La programación {session.Id} no tiene bloques de horario."
             );
 
-        var startsAt = blocks.Min(block => CalendarSessionMapping.At(block.SessionDate, block.StartTime));
-        var endsAt = blocks.Max(block => CalendarSessionMapping.At(block.SessionDate, block.EndTime));
+        var startsAt = blocks.Min(block =>
+            CalendarSessionMapping.At(block.SessionDate, block.StartTime)
+        );
+        var endsAt = blocks.Max(block =>
+            CalendarSessionMapping.At(block.SessionDate, block.EndTime)
+        );
 
-        var fallbackInstructor = session
-            .Instructors.FirstOrDefault(instructor => instructor.TrainingModuleScheduleId is null);
+        var fallbackInstructor = session.Instructors.FirstOrDefault(instructor =>
+            instructor.TrainingModuleScheduleId is null
+        );
 
         var scheduleDtos = blocks
             .Select(block =>
             {
                 var instructorEntity =
                     block.Instructor
-                    ?? session.Instructors.FirstOrDefault(i => i.TrainingModuleScheduleId == block.Id)
+                    ?? session.Instructors.FirstOrDefault(i =>
+                        i.TrainingModuleScheduleId == block.Id
+                    )
                     ?? fallbackInstructor;
                 return new AdminModuleScheduleDto(
                     block.Id,

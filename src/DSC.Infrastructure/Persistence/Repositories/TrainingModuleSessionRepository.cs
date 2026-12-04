@@ -188,7 +188,10 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                 || user.Email.ToLower().Contains(term)
                 || user.Person.IdCard.ToLower().Contains(term)
                 || user.Person.FirstName.ToLower().Contains(term)
-                || (user.Person.MiddleName != null && user.Person.MiddleName.ToLower().Contains(term))
+                || (
+                    user.Person.MiddleName != null
+                    && user.Person.MiddleName.ToLower().Contains(term)
+                )
                 || user.Person.FirstLastName.ToLower().Contains(term)
                 || (
                     user.Person.SecondLastName != null

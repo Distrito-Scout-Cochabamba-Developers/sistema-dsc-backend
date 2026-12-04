@@ -57,7 +57,12 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
         var inactiveUserStatus = new UserStatus { Code = "INACTIVE", Name = "Inactivo" };
         db.UserStatuses.Add(inactiveUserStatus);
 
-        var caeRole = new Role { Code = "ADULT_RESOURCES_COORDINATOR", Name = "CAE", IsActive = true };
+        var caeRole = new Role
+        {
+            Code = "ADULT_RESOURCES_COORDINATOR",
+            Name = "CAE",
+            IsActive = true,
+        };
         db.Roles.Add(caeRole);
 
         activeLeader = new User
@@ -171,7 +176,10 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
     [Fact]
     public async Task CandidatesEndpoint_RequiresSessionAdminRoles_AndReturnsOnlyActiveNonRoverLeaders()
     {
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(CandidatesUrl)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.GetAsync(CandidatesUrl)).StatusCode
+        );
 
         Authenticate("BRANCH_COMMISSIONER");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(CandidatesUrl)).StatusCode);
@@ -184,7 +192,8 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
         Assert.DoesNotContain("secret-password-hash", body);
         Assert.DoesNotContain("9000005", body);
 
-        var candidates = await response.Content.ReadFromJsonAsync<InternalInstructorCandidateDto[]>();
+        var candidates =
+            await response.Content.ReadFromJsonAsync<InternalInstructorCandidateDto[]>();
         var candidate = Assert.Single(candidates!);
         Assert.Equal(activeLeader.Id, candidate.UserId);
         Assert.Equal(activeLeader.PersonId, candidate.PersonId);
@@ -220,11 +229,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         startTime = "08:30:00",
                         endTime = "12:30:00",
                         partNumber = 1,
-                        instructor = new
-                        {
-                            type = "INTERNAL",
-                            userId = activeLeader.Id,
-                        },
+                        instructor = new { type = "INTERNAL", userId = activeLeader.Id },
                     },
                     new
                     {

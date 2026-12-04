@@ -19,12 +19,17 @@ public enum CiPresence
 /// </summary>
 public static class CiExtensionRule
 {
-    public static CiPresence Classify(IReadOnlyCollection<string?> existingExtensions, string? requestedExtension)
+    public static CiPresence Classify(
+        IReadOnlyCollection<string?> existingExtensions,
+        string? requestedExtension
+    )
     {
         if (existingExtensions.Count == 0)
             return CiPresence.Free;
         var requested = requestedExtension ?? "";
-        return existingExtensions.Any(e => string.Equals(e ?? "", requested, StringComparison.OrdinalIgnoreCase))
+        return existingExtensions.Any(e =>
+            string.Equals(e ?? "", requested, StringComparison.OrdinalIgnoreCase)
+        )
             ? CiPresence.ExactMatch
             : CiPresence.OtherComplement;
     }

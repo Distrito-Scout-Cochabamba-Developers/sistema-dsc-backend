@@ -9,6 +9,7 @@ public class TrainingModuleEnrollment
     public long TrainingModuleSessionId { get; set; }
     public long PersonId { get; set; }
     public short EnrollmentSourceId { get; set; }
+
     /// <summary>Null en inscripciones históricas cuya modalidad se desconoce.</summary>
     public bool? RoverWithoutAccount { get; set; }
     public string? FormationCondition { get; set; }

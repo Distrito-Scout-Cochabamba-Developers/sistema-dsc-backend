@@ -27,6 +27,8 @@ public class FileAssetConfiguration : IEntityTypeConfiguration<FileAsset>
 
         builder.Property(x => x.MimeType).HasColumnName("mime_type").HasMaxLength(120).IsRequired();
 
+        builder.Property(x => x.Purpose).HasColumnName("purpose").HasMaxLength(50).IsRequired();
+
         builder.Property(x => x.FileSizeBytes).HasColumnName("file_size_bytes").IsRequired();
 
         builder.Property(x => x.Sha256Hash).HasColumnName("sha256_hash").HasMaxLength(64);

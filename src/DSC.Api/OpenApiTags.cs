@@ -9,4 +9,5 @@ public static class OpenApiTags
     public const string TrainingLevels = "Niveles de formación";
     public const string Modules = "Módulos";
     public const string Calendar = "Calendario";
+    public const string Files = "Archivos";
 }

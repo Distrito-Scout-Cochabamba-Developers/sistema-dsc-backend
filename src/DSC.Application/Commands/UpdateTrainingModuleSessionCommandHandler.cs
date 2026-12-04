@@ -40,7 +40,8 @@ public class UpdateTrainingModuleSessionCommandHandler(
             );
 
         var existingById = session.Schedules.ToDictionary(item => item.Id);
-        var matchedSchedules = new List<(WriteTrainingModuleScheduleDto Dto, TrainingModuleSchedule? Existing)>();
+        var matchedSchedules =
+            new List<(WriteTrainingModuleScheduleDto Dto, TrainingModuleSchedule? Existing)>();
         var claimedIds = new HashSet<long>();
 
         foreach (var block in incomingSchedules)
@@ -109,9 +110,7 @@ public class UpdateTrainingModuleSessionCommandHandler(
             incomingSchedules,
             facilities
         );
-        var resultingCapacity = command.Body.HasCapacity
-            ? command.Body.Capacity
-            : session.Capacity;
+        var resultingCapacity = command.Body.HasCapacity ? command.Body.Capacity : session.Capacity;
         TrainingModuleSessionWriter.EnsureCapacityPermission(
             command.CanExpandCapacity,
             facilityCapacityLimit,

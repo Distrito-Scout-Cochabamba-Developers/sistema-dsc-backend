@@ -26,7 +26,9 @@ public record class CiNumber
     public CiNumber(string number, string extension = "")
     {
         if (string.IsNullOrWhiteSpace(number))
-            throw new DomainException("El Carnet de Identidad (Carnet de Identidad) no puede estar vacío.");
+            throw new DomainException(
+                "El Carnet de Identidad (Carnet de Identidad) no puede estar vacío."
+            );
 
         var trimmedNumber = number.Trim();
 

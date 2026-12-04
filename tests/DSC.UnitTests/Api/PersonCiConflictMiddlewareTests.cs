@@ -25,7 +25,10 @@ public class PersonCiConflictMiddlewareTests
         Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
         context.Response.Body.Position = 0;
         using var body = await JsonDocument.ParseAsync(context.Response.Body);
-        Assert.Equal("urn:dsc:person:ci-conflict", body.RootElement.GetProperty("type").GetString());
+        Assert.Equal(
+            "urn:dsc:person:ci-conflict",
+            body.RootElement.GetProperty("type").GetString()
+        );
         Assert.DoesNotContain(body.RootElement.GetProperty("detail").GetString()!, char.IsDigit);
     }
 }

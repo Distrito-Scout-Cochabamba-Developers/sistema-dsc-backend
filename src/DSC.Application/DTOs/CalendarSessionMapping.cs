@@ -90,7 +90,9 @@ internal static class CalendarSessionMapping
             yield return block.CustomLocation.Trim();
     }
 
-    internal static CalendarSessionInstructorDto MapInstructor(TrainingModuleInstructor instructor) =>
+    internal static CalendarSessionInstructorDto MapInstructor(
+        TrainingModuleInstructor instructor
+    ) =>
         instructor.InstructorType == InstructorType.External
             ? new CalendarSessionInstructorDto(
                 "EXTERNAL",

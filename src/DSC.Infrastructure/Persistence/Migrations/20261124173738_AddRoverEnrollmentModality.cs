@@ -14,7 +14,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 name: "rover_without_account",
                 table: "training_module_enrollment",
                 type: "boolean",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -22,7 +23,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.DropColumn(
                 name: "rover_without_account",
-                table: "training_module_enrollment");
+                table: "training_module_enrollment"
+            );
         }
     }
 }

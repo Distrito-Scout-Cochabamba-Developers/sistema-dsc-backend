@@ -10,24 +10,61 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepository
 {
-    public Task LockCiAsync(string ciNumber, CancellationToken cancellationToken, bool required = true) =>
-        PersonCiLock.AcquireAsync(dbContext, ciNumber, required, cancellationToken);
+    public Task LockCiAsync(
+        string ciNumber,
+        CancellationToken cancellationToken,
+        bool required = true
+    ) => PersonCiLock.AcquireAsync(dbContext, ciNumber, required, cancellationToken);
 
     public Task<PersonCatalogIds> GetPersonCatalogIdsAsync(CancellationToken cancellationToken) =>
         PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
 
-    public async Task<Person> CreateSecretariatLeaderAsync(string ci, string? extension, string firstName, string lastName, string phone, string email, CancellationToken cancellationToken)
+    public async Task<Person> CreateSecretariatLeaderAsync(
+        string ci,
+        string? extension,
+        string firstName,
+        string lastName,
+        string phone,
+        string email,
+        CancellationToken cancellationToken
+    )
     {
         var catalogs = await PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
         var emailTypeId = await PersonCatalogs.EmailAsync(dbContext, cancellationToken);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var person = new Person { IdCard = ci, IdCardExtension = extension, FirstName = firstName, FirstLastName = lastName, PersonStatusId = catalogs.ActiveStatusId, FormationCondition = "LEADER", ScoutLeader = new ScoutLeader(), ContactMechanisms = [
-            new() { ContactMechanismTypeId = catalogs.CellphoneTypeId, ContactPurposeTypeId = catalogs.PersonalPurposeId, ContactValue = phone, IsPrimary = true, ValidFrom = today },
-            new() { ContactMechanismTypeId = emailTypeId, ContactPurposeTypeId = catalogs.PersonalPurposeId, ContactValue = email, IsPrimary = true, ValidFrom = today }
-        ] };
+        var person = new Person
+        {
+            IdCard = ci,
+            IdCardExtension = extension,
+            FirstName = firstName,
+            FirstLastName = lastName,
+            PersonStatusId = catalogs.ActiveStatusId,
+            FormationCondition = "LEADER",
+            ScoutLeader = new ScoutLeader(),
+            ContactMechanisms =
+            [
+                new()
+                {
+                    ContactMechanismTypeId = catalogs.CellphoneTypeId,
+                    ContactPurposeTypeId = catalogs.PersonalPurposeId,
+                    ContactValue = phone,
+                    IsPrimary = true,
+                    ValidFrom = today,
+                },
+                new()
+                {
+                    ContactMechanismTypeId = emailTypeId,
+                    ContactPurposeTypeId = catalogs.PersonalPurposeId,
+                    ContactValue = email,
+                    IsPrimary = true,
+                    ValidFrom = today,
+                },
+            ],
+        };
         await AddAsync(person, cancellationToken);
         return person;
     }
+
     public async Task<IReadOnlyList<Person>> FindByCiAsync(
         string ciNumber,
         string? extension,
@@ -49,8 +86,15 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(string ciNumber, CancellationToken cancellationToken) =>
-        await dbContext.Persons.AsNoTracking().Where(p => p.IdCard == ciNumber).Select(p => p.IdCardExtension).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<string?>> ExtensionsOfCiAsync(
+        string ciNumber,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .Persons.AsNoTracking()
+            .Where(p => p.IdCard == ciNumber)
+            .Select(p => p.IdCardExtension)
+            .ToListAsync(cancellationToken);
 
     public async Task<Person?> GetByCiNumberAsync(
         string ciNumber,
@@ -79,7 +123,14 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505", ConstraintName: "ux_person_ci_extension" })
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is Npgsql.PostgresException
+                    {
+                        SqlState: "23505",
+                        ConstraintName: "ux_person_ci_extension"
+                    }
+            )
         {
             dbContext.Entry(person).State = EntityState.Detached;
             throw new PersonCiConflictException();

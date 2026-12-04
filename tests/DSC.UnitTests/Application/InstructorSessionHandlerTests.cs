@@ -25,15 +25,42 @@ public class InstructorSessionHandlerTests
 
     private static async Task<SeedData> SeedAsync(ScoutDbContext db)
     {
-        var activePerson = new PersonStatus { Id = 1, Code = "ACTIVE", Name = "Activo" };
+        var activePerson = new PersonStatus
+        {
+            Id = 1,
+            Code = "ACTIVE",
+            Name = "Activo",
+        };
         db.PersonStatuses.Add(activePerson);
 
-        var activeStatus = new UserStatus { Id = 1, Code = "ACTIVE", Name = "Activo" };
-        var inactiveStatus = new UserStatus { Id = 2, Code = "INACTIVE", Name = "Inactivo" };
+        var activeStatus = new UserStatus
+        {
+            Id = 1,
+            Code = "ACTIVE",
+            Name = "Activo",
+        };
+        var inactiveStatus = new UserStatus
+        {
+            Id = 2,
+            Code = "INACTIVE",
+            Name = "Inactivo",
+        };
         db.UserStatuses.AddRange(activeStatus, inactiveStatus);
 
-        var caeRole = new Role { Id = 1, Code = "ADULT_RESOURCES_COORDINATOR", Name = "CAE", IsActive = true };
-        var leaderRole = new Role { Id = 2, Code = "SCOUT_LEADER", Name = "Dirigente", IsActive = true };
+        var caeRole = new Role
+        {
+            Id = 1,
+            Code = "ADULT_RESOURCES_COORDINATOR",
+            Name = "CAE",
+            IsActive = true,
+        };
+        var leaderRole = new Role
+        {
+            Id = 2,
+            Code = "SCOUT_LEADER",
+            Name = "Dirigente",
+            IsActive = true,
+        };
         db.Roles.AddRange(caeRole, leaderRole);
 
         var today = new DateOnly(2026, 12, 1);
@@ -52,10 +79,7 @@ public class InstructorSessionHandlerTests
                 PersonStatus = activePerson,
                 FormationCondition = "LEADER",
             },
-            UserRoles =
-            [
-                new UserRole { Role = caeRole, ValidFrom = today },
-            ],
+            UserRoles = [new UserRole { Role = caeRole, ValidFrom = today }],
         };
 
         var anaUser = new User
@@ -72,10 +96,7 @@ public class InstructorSessionHandlerTests
                 FirstLastName = "Perez",
                 PersonStatus = activePerson,
             },
-            UserRoles =
-            [
-                new UserRole { Role = leaderRole, ValidFrom = today },
-            ],
+            UserRoles = [new UserRole { Role = leaderRole, ValidFrom = today }],
         };
 
         var inactiveUser = new User
@@ -129,7 +150,14 @@ public class InstructorSessionHandlerTests
         db.TrainingModules.Add(module);
         await db.SaveChangesAsync();
 
-        return new SeedData(module, danielUser, anaUser, inactiveUser, roverWithAccount, roverWithoutAccount);
+        return new SeedData(
+            module,
+            danielUser,
+            anaUser,
+            inactiveUser,
+            roverWithAccount,
+            roverWithoutAccount
+        );
     }
 
     [Fact]
@@ -173,20 +201,18 @@ public class InstructorSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 seed.Module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            PartNumber: 1,
-                            Instructor: new WriteTrainingModuleInstructorDto(
-                                "INTERNAL",
-                                UserId: seed.DanielUser.Id
-                            )
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        PartNumber: 1,
+                        Instructor: new WriteTrainingModuleInstructorDto(
+                            "INTERNAL",
+                            UserId: seed.DanielUser.Id
+                        )
+                    ),
+                ])
             )
         );
 
@@ -221,34 +247,32 @@ public class InstructorSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 seed.Module.Id,
-                new WriteTrainingModuleSessionDto(
-                    [
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            PartNumber: 1,
-                            Instructor: new WriteTrainingModuleInstructorDto(
-                                "EXTERNAL",
-                                ExternalName: "  Dra. Elena Morales  ",
-                                ExternalPhone: " 70712345 ",
-                                ExternalInstitution: " Cruz Roja Boliviana "
-                            )
-                        ),
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 6),
-                            new TimeOnly(14, 0),
-                            new TimeOnly(18, 0),
-                            PartNumber: 2,
-                            Instructor: new WriteTrainingModuleInstructorDto(
-                                "EXTERNAL",
-                                ExternalName: "Ing. Marco Quispe",
-                                ExternalPhone: "71799999",
-                                ExternalInstitution: "   "
-                            )
-                        ),
-                    ]
-                )
+                new WriteTrainingModuleSessionDto([
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 5),
+                        new TimeOnly(8, 30),
+                        new TimeOnly(12, 30),
+                        PartNumber: 1,
+                        Instructor: new WriteTrainingModuleInstructorDto(
+                            "EXTERNAL",
+                            ExternalName: "  Dra. Elena Morales  ",
+                            ExternalPhone: " 70712345 ",
+                            ExternalInstitution: " Cruz Roja Boliviana "
+                        )
+                    ),
+                    new WriteTrainingModuleScheduleDto(
+                        new DateOnly(2026, 12, 6),
+                        new TimeOnly(14, 0),
+                        new TimeOnly(18, 0),
+                        PartNumber: 2,
+                        Instructor: new WriteTrainingModuleInstructorDto(
+                            "EXTERNAL",
+                            ExternalName: "Ing. Marco Quispe",
+                            ExternalPhone: "71799999",
+                            ExternalInstitution: "   "
+                        )
+                    ),
+                ])
             )
         );
 
@@ -285,22 +309,25 @@ public class InstructorSessionHandlerTests
         );
 
         WriteTrainingModuleSessionDto MakeDto(WriteTrainingModuleInstructorDto instructor) =>
-            new(
-                [
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        Instructor: instructor
-                    ),
-                ]
-            );
+            new([
+                new WriteTrainingModuleScheduleDto(
+                    new DateOnly(2026, 12, 5),
+                    new TimeOnly(8, 30),
+                    new TimeOnly(12, 30),
+                    Instructor: instructor
+                ),
+            ]);
 
         await Assert.ThrowsAsync<RequestValidationException>(() =>
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     seed.Module.Id,
-                    MakeDto(new WriteTrainingModuleInstructorDto("INTERNAL", UserId: seed.InactiveUser.Id))
+                    MakeDto(
+                        new WriteTrainingModuleInstructorDto(
+                            "INTERNAL",
+                            UserId: seed.InactiveUser.Id
+                        )
+                    )
                 )
             )
         );
@@ -384,21 +411,19 @@ public class InstructorSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     seed.Module.Id,
-                    new WriteTrainingModuleSessionDto(
-                        [
-                            new WriteTrainingModuleScheduleDto(
-                                new DateOnly(2026, 12, 5),
-                                new TimeOnly(8, 30),
-                                new TimeOnly(12, 30),
-                                Instructor: new WriteTrainingModuleInstructorDto(
-                                    type,
-                                    UserId: userId,
-                                    ExternalName: name,
-                                    ExternalPhone: phone
-                                )
-                            ),
-                        ]
-                    )
+                    new WriteTrainingModuleSessionDto([
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Instructor: new WriteTrainingModuleInstructorDto(
+                                type,
+                                UserId: userId,
+                                ExternalName: name,
+                                ExternalPhone: phone
+                            )
+                        ),
+                    ])
                 )
             )
         );

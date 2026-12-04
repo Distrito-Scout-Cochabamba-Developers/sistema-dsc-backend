@@ -305,6 +305,7 @@ La colección de Postman se mantiene en el workspace del equipo y no se versiona
 | `fabiola` | `fabiola@example.test` | `BRANCH_COMMISSIONER` |
 | `erick` | `erick@example.test` | `BRANCH_COMMISSIONER` |
 | `mariel` | `mariel@example.test` | `BRANCH_COMMISSIONER` |
+| `responsable.formacion` | `responsable.formacion@example.test` | `DISTRICT_TRAINING_MANAGER` (Responsable de Formación Distrital) |
 
 La cuenta existente `wimpi` no tiene roles asignados. Su contraseña también quedó con hash BCrypt tras ejecutar `--reset-all-passwords`.
 

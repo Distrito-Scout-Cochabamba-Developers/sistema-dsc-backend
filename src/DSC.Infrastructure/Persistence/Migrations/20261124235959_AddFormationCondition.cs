@@ -15,14 +15,16 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 table: "training_module_enrollment",
                 type: "character varying(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "formation_condition",
                 table: "person",
                 type: "character varying(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -30,11 +32,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.DropColumn(
                 name: "formation_condition",
-                table: "training_module_enrollment");
+                table: "training_module_enrollment"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "formation_condition",
-                table: "person");
+            migrationBuilder.DropColumn(name: "formation_condition", table: "person");
         }
     }
 }

@@ -62,15 +62,30 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
         open = new TrainingModuleSessionStatus { Code = "OPEN", Name = "Abierta" };
         db.TrainingModuleSessionStatuses.Add(open);
-        db.EnrollmentSources.Add(new EnrollmentSource { Code = "AUTHENTICATED_USER", Name = "Usuario autenticado" });
+        db.EnrollmentSources.Add(
+            new EnrollmentSource { Code = "AUTHENTICATED_USER", Name = "Usuario autenticado" }
+        );
         await db.SaveChangesAsync();
         module = await db.TrainingModules.FirstAsync();
         var personStatus = await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE");
         var userStatus = await db.UserStatuses.SingleAsync(s => s.Code == "ACTIVE");
-        secretary = new Person { IdCard = "9990101", FirstName = "Secretaria", FirstLastName = "Prueba", PersonStatusId = personStatus.Id };
+        secretary = new Person
+        {
+            IdCard = "9990101",
+            FirstName = "Secretaria",
+            FirstLastName = "Prueba",
+            PersonStatusId = personStatus.Id,
+        };
         db.Persons.Add(secretary);
         await db.SaveChangesAsync();
-        var user = new User { PersonId = secretary.Id, UserStatusId = userStatus.Id, Username = "secretaria-ficticia", Email = "secretaria@example.test", Password = "ficticia" };
+        var user = new User
+        {
+            PersonId = secretary.Id,
+            UserStatusId = userStatus.Id,
+            Username = "secretaria-ficticia",
+            Email = "secretaria@example.test",
+            Password = "ficticia",
+        };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         secretaryUserId = user.Id;
@@ -80,23 +95,43 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
 
     private async Task StartAppAsync()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = "Testing" }
+        );
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(logs);
         if (origin is not null)
-            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Activation:FrontendOrigin"] = origin, ["Activation:AllowLoopbackHttp"] = allowLoopbackHttp.ToString() });
-        builder.Services.AddControllers(o => o.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api"))))
+            builder.Configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Activation:FrontendOrigin"] = origin,
+                    ["Activation:AllowLoopbackHttp"] = allowLoopbackHttp.ToString(),
+                }
+            );
+        builder
+            .Services.AddControllers(o =>
+                o.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api")))
+            )
             .AddApplicationPart(typeof(CalendarController).Assembly);
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddScoped<IAccountInvitationMailer>(_ => mailer);
         builder.Services.AddApi();
-        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
-        {
-            o.MapInboundClaims = false;
-            o.TokenValidationParameters = new() { ValidateIssuerSigningKey = true, IssuerSigningKey = Key, ValidateIssuer = false, ValidateAudience = false, RoleClaimType = "roles" };
-        });
+        builder
+            .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(o =>
+            {
+                o.MapInboundClaims = false;
+                o.TokenValidationParameters = new()
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = Key,
+                    ValidateIssuer = false,
+                    ValidateAudience = false,
+                    RoleClaimType = "roles",
+                };
+            });
         builder.Services.AddAuthorization();
         app = builder.Build();
         app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
@@ -104,7 +139,14 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         app.UseAuthorization();
         app.MapControllers();
         await app.StartAsync();
-        client = new HttpClient { BaseAddress = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()) };
+        client = new HttpClient
+        {
+            BaseAddress = new Uri(
+                app.Services.GetRequiredService<IServer>()
+                    .Features.Get<IServerAddressesFeature>()!
+                    .Addresses.Single()
+            ),
+        };
     }
 
     [Fact]
@@ -139,7 +181,10 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
 
         Assert.DoesNotContain(Ci, message.ActivationUrl);
         Assert.DoesNotContain("ana", message.ActivationUrl, StringComparison.OrdinalIgnoreCase);
-        using var redeem = await client.PostAsJsonAsync("/api/v1/auth/activate", new { token, password = "clave-ficticia-segura-1" });
+        using var redeem = await client.PostAsJsonAsync(
+            "/api/v1/auth/activate",
+            new { token, password = "clave-ficticia-segura-1" }
+        );
         Assert.Equal(HttpStatusCode.NoContent, redeem.StatusCode);
     }
 
@@ -158,7 +203,10 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         Assert.Equal(1, invitation.Attempts);
         Assert.Equal("InvalidOperationException", invitation.LastFailureCode);
         Assert.NotEmpty(logs.Messages);
-        Assert.DoesNotContain(logs.Messages, l => l.Contains(Email) || l.Contains(Ci) || l.Contains("token="));
+        Assert.DoesNotContain(
+            logs.Messages,
+            l => l.Contains(Email) || l.Contains(Ci) || l.Contains("token=")
+        );
     }
 
     [Fact]
@@ -168,15 +216,22 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         mailer.FailWith = new InvalidOperationException("fallo");
         using var created = await Enroll(session.Id, Ci);
         var enrollmentId = EnrollmentId(await created.Content.ReadAsStringAsync());
-        var before = await db.TrainingModuleEnrollments.AsNoTracking().SingleAsync(e => e.Id == enrollmentId);
+        var before = await db
+            .TrainingModuleEnrollments.AsNoTracking()
+            .SingleAsync(e => e.Id == enrollmentId);
         mailer.FailWith = null;
 
         using var retry = await Retry(enrollmentId);
 
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
         Assert.Single(mailer.Sent);
-        Assert.Equal("SENT", (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).Status);
-        var after = await db.TrainingModuleEnrollments.AsNoTracking().SingleAsync(e => e.Id == enrollmentId);
+        Assert.Equal(
+            "SENT",
+            (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).Status
+        );
+        var after = await db
+            .TrainingModuleEnrollments.AsNoTracking()
+            .SingleAsync(e => e.Id == enrollmentId);
         Assert.Equal(before.UpdatedAt, after.UpdatedAt);
         Assert.Equal(1, await db.TrainingModuleEnrollments.CountAsync());
     }
@@ -205,13 +260,24 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         mailer.FailWith = null;
         mailer.Delay = TimeSpan.FromMilliseconds(300);
 
-        var responses = await Task.WhenAll(Retry(enrollmentId), Retry(enrollmentId), Retry(enrollmentId));
+        var responses = await Task.WhenAll(
+            Retry(enrollmentId),
+            Retry(enrollmentId),
+            Retry(enrollmentId)
+        );
         try
         {
             Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
-            Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+            Assert.All(
+                responses.Where(r => r.StatusCode != HttpStatusCode.OK),
+                r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode)
+            );
         }
-        finally { foreach (var r in responses) r.Dispose(); }
+        finally
+        {
+            foreach (var r in responses)
+                r.Dispose();
+        }
         Assert.Single(mailer.Sent);
     }
 
@@ -287,7 +353,11 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
     [InlineData(true, "http://localhost:4200", "SENT")]
     [InlineData(true, "http://dsc.example.test", "PENDING")]
     [InlineData(false, "http://localhost:4200", "PENDING")]
-    public async Task HttpLoopbackOriginIsAcceptedOnlyWhenExplicitlyAllowed(bool allow, string configuredOrigin, string expected)
+    public async Task HttpLoopbackOriginIsAcceptedOnlyWhenExplicitlyAllowed(
+        bool allow,
+        string configuredOrigin,
+        string expected
+    )
     {
         await app.DisposeAsync();
         client.Dispose();
@@ -298,7 +368,10 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         using var response = await Enroll(session.Id, Ci);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Contains($"\"invitation\":\"{expected}\"", await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            $"\"invitation\":\"{expected}\"",
+            await response.Content.ReadAsStringAsync()
+        );
         Assert.Equal(expected == "SENT" ? 1 : 0, mailer.Sent.Count);
     }
 
@@ -315,7 +388,10 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Contains("\"invitation\":\"PENDING\"", await response.Content.ReadAsStringAsync());
         Assert.Empty(mailer.Sent);
-        Assert.Equal("InvalidActivationOrigin", (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).LastFailureCode);
+        Assert.Equal(
+            "InvalidActivationOrigin",
+            (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).LastFailureCode
+        );
     }
 
     [Fact]
@@ -328,8 +404,15 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         mailer.FailWith = null;
 
         using var forbidden = await Retry(enrollmentId, role: "SCOUT_LEADER");
-        using var anonymous = await client.PostAsync($"/api/v1/secretariat/invitations/{enrollmentId}/retry", null);
-        using var forbiddenList = await Send(HttpMethod.Get, "/api/v1/secretariat/invitations/pending", role: "SCOUT_LEADER");
+        using var anonymous = await client.PostAsync(
+            $"/api/v1/secretariat/invitations/{enrollmentId}/retry",
+            null
+        );
+        using var forbiddenList = await Send(
+            HttpMethod.Get,
+            "/api/v1/secretariat/invitations/pending",
+            role: "SCOUT_LEADER"
+        );
 
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
@@ -346,7 +429,10 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Equal("Los datos de la persona no son válidos.", JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString());
+        Assert.Equal(
+            "Los datos de la persona no son válidos.",
+            JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString()
+        );
         Assert.DoesNotContain(badEmail, body);
         Assert.DoesNotContain(Ci, body);
     }
@@ -354,13 +440,35 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
     [Theory]
     [InlineData("LP")]
     [InlineData(null)]
-    public async Task NewLeaderWhoseCiExistsWithAnotherComplementAsksForTheComplement(string? extension)
+    public async Task NewLeaderWhoseCiExistsWithAnotherComplementAsksForTheComplement(
+        string? extension
+    )
     {
         var session = await CreateSessionAsync(capacity: 1);
-        db.Persons.Add(new Person { IdCard = Ci, IdCardExtension = "CB", FirstName = "Existente", FirstLastName = "Ficticio", PersonStatusId = (await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE")).Id });
+        db.Persons.Add(
+            new Person
+            {
+                IdCard = Ci,
+                IdCardExtension = "CB",
+                FirstName = "Existente",
+                FirstLastName = "Ficticio",
+                PersonStatusId = (await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE")).Id,
+            }
+        );
         await db.SaveChangesAsync();
-        using var response = await Send(HttpMethod.Post, $"/api/v1/secretariat/participants/sessions/{session.Id}/enrollments",
-            new { ci = Ci, extension, firstName = "Ana", lastName = "Prueba", phone = "70000000", email = Email });
+        using var response = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/sessions/{session.Id}/enrollments",
+            new
+            {
+                ci = Ci,
+                extension,
+                firstName = "Ana",
+                lastName = "Prueba",
+                phone = "70000000",
+                email = Email,
+            }
+        );
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -375,12 +483,23 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
     public async Task NewLeaderWhoseCiExistsWithSameComplementIsAnIdentityChangeNotAComplementRequest()
     {
         var session = await CreateSessionAsync(capacity: 1);
-        db.Persons.Add(new Person { IdCard = Ci, FirstName = "Existente", FirstLastName = "Ficticio", PersonStatusId = (await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE")).Id });
+        db.Persons.Add(
+            new Person
+            {
+                IdCard = Ci,
+                FirstName = "Existente",
+                FirstLastName = "Ficticio",
+                PersonStatusId = (await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE")).Id,
+            }
+        );
         await db.SaveChangesAsync();
         using var response = await Enroll(session.Id, Ci);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("urn:dsc:secretariat:identity-changed", await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "urn:dsc:secretariat:identity-changed",
+            await response.Content.ReadAsStringAsync()
+        );
     }
 
     [Fact]
@@ -388,13 +507,39 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
     {
         var session = await CreateSessionAsync(capacity: 1);
         var status = await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE");
-        var first = new Person { IdCard = Ci, IdCardExtension = "CB", FirstName = "Uno", FirstLastName = "Ficticio", PersonStatusId = status.Id, ScoutLeader = new ScoutLeader() };
-        db.Persons.AddRange(first, new Person { IdCard = Ci, IdCardExtension = "LP", FirstName = "Dos", FirstLastName = "Ficticio", PersonStatusId = status.Id, ScoutLeader = new ScoutLeader() });
+        var first = new Person
+        {
+            IdCard = Ci,
+            IdCardExtension = "CB",
+            FirstName = "Uno",
+            FirstLastName = "Ficticio",
+            PersonStatusId = status.Id,
+            ScoutLeader = new ScoutLeader(),
+        };
+        db.Persons.AddRange(
+            first,
+            new Person
+            {
+                IdCard = Ci,
+                IdCardExtension = "LP",
+                FirstName = "Dos",
+                FirstLastName = "Ficticio",
+                PersonStatusId = status.Id,
+                ScoutLeader = new ScoutLeader(),
+            }
+        );
         await db.SaveChangesAsync();
-        using var response = await Send(HttpMethod.Post, $"/api/v1/secretariat/participants/{first.Id}/sessions/{session.Id}/enrollments", new { ci = Ci });
+        using var response = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/{first.Id}/sessions/{session.Id}/enrollments",
+            new { ci = Ci }
+        );
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("urn:dsc:secretariat:extension-required", await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "urn:dsc:secretariat:extension-required",
+            await response.Content.ReadAsStringAsync()
+        );
         Assert.Empty(await db.TrainingModuleEnrollments.ToListAsync());
     }
 
@@ -414,37 +559,72 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         var enrollmentId = EnrollmentId(await created.Content.ReadAsStringAsync());
         mailer.FailWith = null;
         var active = await db.UserStatuses.SingleAsync(s => s.Code == "ACTIVE");
-        await db.Users.Where(u => u.Email == Email).ExecuteUpdateAsync(s => s.SetProperty(u => u.UserStatusId, active.Id).SetProperty(u => u.Password, "hash"));
+        await db
+            .Users.Where(u => u.Email == Email)
+            .ExecuteUpdateAsync(s =>
+                s.SetProperty(u => u.UserStatusId, active.Id).SetProperty(u => u.Password, "hash")
+            );
 
         using var retry = await Retry(enrollmentId);
 
         Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
         Assert.Contains("not-eligible", await retry.Content.ReadAsStringAsync());
         Assert.Empty(mailer.Sent);
-        Assert.Equal("CLOSED", (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(
+            "CLOSED",
+            (await db.Set<AccountInvitation>().AsNoTracking().SingleAsync()).Status
+        );
     }
 
     private Task<HttpResponseMessage> Enroll(long sessionId, string ci, string email = Email) =>
-        Send(HttpMethod.Post, $"/api/v1/secretariat/participants/sessions/{sessionId}/enrollments",
-            new { ci, firstName = "Ana", lastName = "Prueba", phone = "70000000", email });
+        Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/sessions/{sessionId}/enrollments",
+            new
+            {
+                ci,
+                firstName = "Ana",
+                lastName = "Prueba",
+                phone = "70000000",
+                email,
+            }
+        );
 
-    private Task<HttpResponseMessage> Retry(long enrollmentId, string role = "DISTRICT_SECRETARY") =>
-        Send(HttpMethod.Post, $"/api/v1/secretariat/invitations/{enrollmentId}/retry", role: role);
+    private Task<HttpResponseMessage> Retry(
+        long enrollmentId,
+        string role = "DISTRICT_SECRETARY"
+    ) => Send(HttpMethod.Post, $"/api/v1/secretariat/invitations/{enrollmentId}/retry", role: role);
 
-    private async Task<HttpResponseMessage> Send(HttpMethod method, string url, object? body = null, string role = "DISTRICT_SECRETARY")
+    private async Task<HttpResponseMessage> Send(
+        HttpMethod method,
+        string url,
+        object? body = null,
+        string role = "DISTRICT_SECRETARY"
+    )
     {
         using var request = new HttpRequestMessage(method, url);
-        if (body is not null) request.Content = JsonContent.Create(body);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(role));
         return await client.SendAsync(request);
     }
 
-    private static long EnrollmentId(string json) => JsonDocument.Parse(json).RootElement.GetProperty("enrollmentId").GetInt64();
+    private static long EnrollmentId(string json) =>
+        JsonDocument.Parse(json).RootElement.GetProperty("enrollmentId").GetInt64();
 
-    private string Token(string role) => new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
-        claims: [new Claim("sub", secretaryUserId.ToString()), new Claim("personId", secretary.Id.ToString()), new Claim("roles", role)],
-        expires: DateTime.UtcNow.AddMinutes(5),
-        signingCredentials: new SigningCredentials(Key, SecurityAlgorithms.HmacSha256)));
+    private string Token(string role) =>
+        new JwtSecurityTokenHandler().WriteToken(
+            new JwtSecurityToken(
+                claims:
+                [
+                    new Claim("sub", secretaryUserId.ToString()),
+                    new Claim("personId", secretary.Id.ToString()),
+                    new Claim("roles", role),
+                ],
+                expires: DateTime.UtcNow.AddMinutes(5),
+                signingCredentials: new SigningCredentials(Key, SecurityAlgorithms.HmacSha256)
+            )
+        );
 
     private async Task<TrainingModuleSession> CreateSessionAsync(int capacity)
     {
@@ -455,7 +635,16 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
             IsRegistrationOpen = true,
             Capacity = capacity,
             QrToken = Guid.NewGuid(),
-            Schedules = [new TrainingModuleSchedule { PartNumber = 1, SessionDate = new DateOnly(2026, 12, 5), StartTime = new TimeOnly(8, 30), EndTime = new TimeOnly(12, 30) }],
+            Schedules =
+            [
+                new TrainingModuleSchedule
+                {
+                    PartNumber = 1,
+                    SessionDate = new DateOnly(2026, 12, 5),
+                    StartTime = new TimeOnly(8, 30),
+                    EndTime = new TimeOnly(12, 30),
+                },
+            ],
         };
         db.TrainingModuleSessions.Add(session);
         await db.SaveChangesAsync();
@@ -469,10 +658,15 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         public Exception? FailWith { get; set; }
         public TimeSpan Delay { get; set; }
 
-        public async Task SendAsync(AccountInvitationMessage message, CancellationToken cancellationToken)
+        public async Task SendAsync(
+            AccountInvitationMessage message,
+            CancellationToken cancellationToken
+        )
         {
-            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, cancellationToken);
-            if (FailWith is not null) throw FailWith;
+            if (Delay > TimeSpan.Zero)
+                await Task.Delay(Delay, cancellationToken);
+            if (FailWith is not null)
+                throw FailWith;
             sent.Enqueue(message);
         }
     }
@@ -480,17 +674,31 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
     private sealed class Logs : ILoggerProvider, ILogger
     {
         public ConcurrentQueue<string> Messages { get; } = new();
+
         public ILogger CreateLogger(string categoryName) => this;
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
         public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel level, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Messages.Enqueue($"{formatter(state, exception)} {exception}");
+
+        public void Log<TState>(
+            LogLevel level,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Enqueue($"{formatter(state, exception)} {exception}");
+
         public void Dispose() { }
     }
 
     public async Task DisposeAsync()
     {
         client?.Dispose();
-        if (app is not null) await app.DisposeAsync();
-        if (db is not null) await db.DisposeAsync();
+        if (app is not null)
+            await app.DisposeAsync();
+        if (db is not null)
+            await db.DisposeAsync();
     }
 }
