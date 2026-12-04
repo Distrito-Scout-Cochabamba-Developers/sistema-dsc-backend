@@ -23,5 +23,6 @@
         <ProjectReference Include="..\..\src\DSC.Infrastructure\DSC.Infrastructure.csproj" />
         <ProjectReference Include="..\..\src\DSC.Application\DSC.Application.csproj" />
         <ProjectReference Include="..\..\src\DSC.Domain\DSC.Domain.csproj" />
+        <ProjectReference Include="..\..\tools\DSC.Seeder\DSC.Seeder.csproj" />
     </ItemGroup>
 </Project>
