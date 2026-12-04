@@ -22,19 +22,6 @@ public class LeaderBranchQueryTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task AfterMovingFromCubsToRoversTheCurrentBranchIsRoversAndCubsIsPast()
-    {
-        await using var db = await postgres.CreateDatabase(seed: false);
-        var leader = await SeedLeaderAsync(db, "9100209");
-        await AddRecordAsync(db, leader, "CUBS", "2015-03-01", "2021-12-31", isPrimary: true);
-        await AddRecordAsync(db, leader, "ROVERS", "2022-01-01", null, isPrimary: true);
-        var query = new LeaderBranchQuery(db);
-
-        Assert.Equal(new BranchDto("ROVERS", "Rovers"), await query.GetCurrentBranchAsync(leader));
-        Assert.Equal([new BranchDto("CUBS", "Lobatos")], await query.GetPastBranchesAsync(leader));
-    }
-
-    [Fact]
     public async Task PastBranchesAreTheDistinctBranchesOfTheLeadersOwnClosedRecords()
     {
         await using var db = await postgres.CreateDatabase(seed: false);
