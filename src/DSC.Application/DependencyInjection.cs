@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<LeaderTrainingLevelsQuery>();
         services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
         services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();
+        services.AddScoped<GetTrainingHistoryQueryHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
