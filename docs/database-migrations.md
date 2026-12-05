@@ -4,7 +4,7 @@ Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la m
 
 ## Módulo previo al sistema (#227)
 
-`20261205152234_AddPriorModuleRecord` crea `prior_module_record`: dirigente (`scout_leader.person_id`), módulo, fecha de aprobación, certificado (`file`), notas opcionales de hasta 500 caracteres, usuario que lo registró y fecha UTC del registro. Todas las FK son `RESTRICT`. El índice único `ux_prior_module_record_certificate` impide reutilizar un certificado y `ux_prior_module_record_person_module_date` impide registrar dos veces el mismo módulo con la misma fecha para un dirigente. Es aditiva. Rollback: elimina los registros manuales, por lo que deben respaldarse antes.
+`20261205153049_AddPriorModuleRecord` crea `prior_module_record`: dirigente (`scout_leader.person_id`), módulo, fecha de aprobación, certificado (`file`), notas opcionales de hasta 500 caracteres, usuario que lo registró y fecha UTC del registro. Todas las FK son `RESTRICT`. El índice único `ux_prior_module_record_certificate` impide reutilizar un certificado y `ux_prior_module_record_person_module_date` impide registrar dos veces el mismo módulo con la misma fecha para un dirigente. Es aditiva. Rollback: elimina los registros manuales, por lo que deben respaldarse antes.
 
 ## Nivel otorgado (#199)
 

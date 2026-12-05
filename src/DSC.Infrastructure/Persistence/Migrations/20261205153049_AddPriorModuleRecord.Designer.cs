@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DSC.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScoutDbContext))]
-    [Migration("20261205152234_AddPriorModuleRecord")]
+    [Migration("20261205153049_AddPriorModuleRecord")]
     partial class AddPriorModuleRecord
     {
         /// <inheritdoc />
@@ -571,40 +571,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("file", (string)null);
                 });
 
-            modelBuilder.Entity("DSC.Domain.Entities.LeaderTrainingStatus", b =>
-                {
-                    b.Property<short>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("name");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("leader_training_status", (string)null);
-                });
-
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
                 {
                     b.Property<long>("Id")
@@ -1093,48 +1059,75 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
+                    b.Property<long?>("CertificateFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("certificate_file_id");
+
+                    b.Property<DateTime>("GrantedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
+                        .HasColumnName("granted_at");
+
+                    b.Property<long>("GrantedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("granted_by_user_id");
+
+                    b.Property<DateOnly>("GrantedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("granted_on");
 
                     b.Property<string>("Notes")
                         .HasColumnType("text")
                         .HasColumnName("notes");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origin");
+
                     b.Property<long>("PersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
-
-                    b.Property<DateOnly>("StatusDate")
-                        .HasColumnType("date")
-                        .HasColumnName("status_date");
-
-                    b.Property<short>("StatusId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("status_id");
 
                     b.Property<short>("TrainingLevelId")
                         .HasColumnType("smallint")
                         .HasColumnName("training_level_id");
 
-                    b.Property<DateTime>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
+                    b.Property<string>("WithdrawalReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("withdrawal_reason");
+
+                    b.Property<DateTime?>("WithdrawnAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("now()");
+                        .HasColumnName("withdrawn_at");
+
+                    b.Property<long?>("WithdrawnByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("withdrawn_by_user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StatusId");
+                    b.HasIndex("CertificateFileId")
+                        .IsUnique();
+
+                    b.HasIndex("GrantedByUserId");
 
                     b.HasIndex("TrainingLevelId");
 
-                    b.HasIndex("PersonId", "TrainingLevelId", "StatusId")
-                        .IsUnique();
+                    b.HasIndex("WithdrawnByUserId");
 
-                    b.ToTable("scout_leader_training_level", (string)null);
+                    b.HasIndex("PersonId", "TrainingLevelId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_scout_leader_training_level_current")
+                        .HasFilter("withdrawn_at IS NULL");
+
+                    b.ToTable("scout_leader_training_level", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_scout_leader_training_level_origin", "origin IN ('MANUAL_REGISTRATION','LEVEL_CONFIRMATION')");
+
+                            t.HasCheckConstraint("ck_scout_leader_training_level_withdrawal", "(withdrawn_at IS NULL AND withdrawn_by_user_id IS NULL AND withdrawal_reason IS NULL) OR (withdrawn_at IS NOT NULL AND withdrawn_by_user_id IS NOT NULL AND withdrawal_reason IS NOT NULL AND length(btrim(withdrawal_reason)) > 0)");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ScoutPosition", b =>
@@ -2447,15 +2440,20 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.ScoutLeaderTrainingLevel", b =>
                 {
-                    b.HasOne("DSC.Domain.Entities.ScoutLeader", "ScoutLeader")
-                        .WithMany("TrainingLevels")
-                        .HasForeignKey("PersonId")
+                    b.HasOne("DSC.Domain.Entities.FileAsset", "CertificateFile")
+                        .WithMany()
+                        .HasForeignKey("CertificateFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.User", "GrantedByUser")
+                        .WithMany()
+                        .HasForeignKey("GrantedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("DSC.Domain.Entities.LeaderTrainingStatus", "Status")
-                        .WithMany("LeaderTrainingLevels")
-                        .HasForeignKey("StatusId")
+                    b.HasOne("DSC.Domain.Entities.ScoutLeader", "ScoutLeader")
+                        .WithMany("TrainingLevels")
+                        .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2465,11 +2463,20 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DSC.Domain.Entities.User", "WithdrawnByUser")
+                        .WithMany()
+                        .HasForeignKey("WithdrawnByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CertificateFile");
+
+                    b.Navigation("GrantedByUser");
+
                     b.Navigation("ScoutLeader");
 
-                    b.Navigation("Status");
-
                     b.Navigation("TrainingLevel");
+
+                    b.Navigation("WithdrawnByUser");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -2898,11 +2905,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.FacilityType", b =>
                 {
                     b.Navigation("Facilities");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.LeaderTrainingStatus", b =>
-                {
-                    b.Navigation("LeaderTrainingLevels");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
