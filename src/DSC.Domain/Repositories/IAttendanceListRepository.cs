@@ -36,6 +36,18 @@ public interface IAttendanceListRepository
 
     void Add(AttendanceList list);
 
+    Task SaveAndRecalculateAsync(
+        long programmingId,
+        DateTime evaluatedAt,
+        CancellationToken cancellationToken
+    );
+
+    Task RecalculateApprovalsAsync(
+        long programmingId,
+        DateTime evaluatedAt,
+        CancellationToken cancellationToken
+    );
+
     /// <exception cref="DSC.Domain.Exceptions.AttendanceAlreadyRecordedException">
     /// Otra anotación concurrente ya guardó la lista de la misma sesión.
     /// </exception>
