@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Módulo aprobado (#224)
+
+`20261205045858_AddModuleApproval` crea `module_approval`, una evaluación por inscripción, con estado, fecha de aprobación nullable y fecha de evaluación UTC. La inscripción es única y su FK es `RESTRICT`; un CHECK exige fecha solo para aprobaciones. Es aditiva. Rollback: elimina las evaluaciones, por lo que deben respaldarse antes.
+
 ## Lista de asistencia por sesión (#214)
 
 `20261205042721_AddAttendanceList` crea `attendance_list` (una por sesión `training_module_schedule`, con `recorded_by_user_id` y `recorded_at` en UTC) y `attendance_list_entry` (una fila por inscripción, `present` `NOT NULL`). El índice único `ux_attendance_list_schedule` impide anotar dos veces la misma sesión, aun con peticiones concurrentes, y otro índice único sobre (`attendance_list_id`, `training_module_enrollment_id`) evita duplicar un inscrito. Las FK hacia la sesión, el usuario y la inscripción son `RESTRICT`: no se puede borrar una sesión, inscripción o usuario con asistencia anotada. Las entradas se borran en cascada con su lista. Es aditiva y no migra `training_module_enrollment.attended`. Rollback: elimina ambas tablas y con ellas las listas anotadas, así que hay que respaldarlas antes.

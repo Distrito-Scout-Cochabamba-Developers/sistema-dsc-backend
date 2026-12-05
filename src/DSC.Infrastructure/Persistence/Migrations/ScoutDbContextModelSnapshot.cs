@@ -559,6 +559,42 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("leader_training_status", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly?>("ApprovalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("approval_date");
+
+                    b.Property<bool>("Approved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("approved");
+
+                    b.Property<DateTime>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<long>("TrainingModuleEnrollmentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_enrollment_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrainingModuleEnrollmentId")
+                        .IsUnique();
+
+                    b.ToTable("module_approval", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_module_approval_date", "(approved AND approval_date IS NOT NULL) OR (NOT approved AND approval_date IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2094,6 +2130,17 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UploadedByUser");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleEnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
