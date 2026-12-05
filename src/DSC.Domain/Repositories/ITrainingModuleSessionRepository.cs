@@ -92,6 +92,8 @@ public interface ITrainingModuleSessionRepository
 
     void RemoveSchedule(TrainingModuleSchedule schedule);
 
+    Task<bool> HasRecordedAttendanceAsync(long sessionId, CancellationToken cancellationToken);
+
     void RemoveInstructor(TrainingModuleInstructor instructor);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);

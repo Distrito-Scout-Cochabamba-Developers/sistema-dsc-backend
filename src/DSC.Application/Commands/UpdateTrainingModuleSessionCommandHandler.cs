@@ -146,6 +146,16 @@ public class UpdateTrainingModuleSessionCommandHandler(
             );
         }
 
+        var changesScheduleStructure = matchedSchedules.Count != session.Schedules.Count
+            || matchedSchedules.Any(item => item.Existing is null
+                || item.Existing.SessionDate != item.Dto.SessionDate
+                || item.Existing.StartTime != item.Dto.StartTime
+                || item.Existing.EndTime != item.Dto.EndTime);
+        if (changesScheduleStructure && await sessionRepository.HasRecordedAttendanceAsync(session.Id, cancellationToken))
+            throw new InvalidOperationException(
+                "No se pueden agregar, quitar ni cambiar fechas u horarios de sesiones con asistencia anotada."
+            );
+
         session.UpdateDetails(
             command.Body.HasCapacity,
             command.Body.Capacity,

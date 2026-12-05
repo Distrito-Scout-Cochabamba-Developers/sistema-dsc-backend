@@ -252,6 +252,11 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
     public void RemoveSchedule(TrainingModuleSchedule schedule) =>
         dbContext.TrainingModuleSchedules.Remove(schedule);
 
+    public Task<bool> HasRecordedAttendanceAsync(long sessionId, CancellationToken cancellationToken) =>
+        dbContext.AttendanceLists.AnyAsync(
+            list => list.Schedule.TrainingModuleSessionId == sessionId, cancellationToken
+        );
+
     public void RemoveInstructor(TrainingModuleInstructor instructor) =>
         dbContext.TrainingModuleInstructors.Remove(instructor);
 

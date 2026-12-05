@@ -160,6 +160,48 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         };
     }
 
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("date")]
+    [InlineData("add")]
+    [InlineData("metadata")]
+    public async Task EditingSessionStructureWithRecordedAttendanceReturnsConflict(string change)
+    {
+        Authenticate("ADMIN", activeLeader.Id);
+        using var createdResponse = await client.PostAsJsonAsync(CreateSessionUrl, new
+        {
+            schedules = new[]
+            {
+                new { sessionDate = "2026-12-05", startTime = "08:30:00", endTime = "12:30:00", facilityId = facilityA.Id },
+                new { sessionDate = "2026-12-06", startTime = "08:30:00", endTime = "12:30:00", facilityId = facilityA.Id },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        var schedules = await db.TrainingModuleSchedules.AsNoTracking()
+            .Where(s => s.TrainingModuleSessionId == created.Id).OrderBy(s => s.SessionDate).ToListAsync();
+        db.AttendanceLists.Add(new AttendanceList
+        {
+            TrainingModuleScheduleId = schedules[0].Id,
+            RecordedByUserId = activeLeader.Id,
+            RecordedAt = clock.GetUtcNow().UtcDateTime,
+        });
+        await db.SaveChangesAsync();
+
+        var blocks = new List<object>();
+        if (change != "remove")
+            blocks.Add(new { id = schedules[0].Id, partNumber = 1, sessionDate = change == "date" ? "2026-12-07" : "2026-12-05", startTime = "08:30:00", endTime = "12:30:00", facilityId = facilityA.Id });
+        blocks.Add(new { id = schedules[1].Id, partNumber = 2, sessionDate = "2026-12-06", startTime = "08:30:00", endTime = "12:30:00", facilityId = facilityA.Id });
+        if (change == "add")
+            blocks.Add(new { partNumber = 3, sessionDate = "2026-12-08", startTime = "08:30:00", endTime = "12:30:00", facilityId = facilityA.Id });
+        using var response = await client.PutAsJsonAsync($"/api/v1/admin/sessions/{created.Id}", new { schedules = blocks });
+        Assert.Equal(change == "metadata" ? HttpStatusCode.OK : HttpStatusCode.Conflict, response.StatusCode);
+        if (change != "metadata")
+            Assert.Contains("asistencia", await response.Content.ReadAsStringAsync());
+        Assert.Equal(2, await db.TrainingModuleSchedules.CountAsync(s => s.TrainingModuleSessionId == created.Id));
+        Assert.True(await db.AttendanceLists.AnyAsync(l => l.TrainingModuleScheduleId == schedules[0].Id));
+    }
+
     [Fact]
     public async Task AuthorizedRoles_CanListAndEditSessionPreservingEnrollmentsAndEvaluations()
     {
