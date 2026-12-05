@@ -31,6 +31,7 @@ namespace DSC.UnitTests.Api;
 /// Hoy en Bolivia es el 5 de diciembre de 2026. Programación 900 (Introducción al Programa, PJ, obligatorio
 /// para PJ_BASIC) con sesiones del 20 y 27 de noviembre: Ana asiste a ambas y Diego falta a la segunda.
 /// Ana además aprobó Métodos el 2024-12-04 (más de 2 años) y Ética el 2024-12-05 (exactamente 2 años).
+/// Programación 935 (Gestión de grupos, GI) abierta, sin inscritos, con sesiones del 21 y 28 de noviembre y 4 de diciembre.
 /// </summary>
 [Collection("Training requirements PostgreSQL")]
 public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
@@ -46,6 +47,10 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
     private const long LastSchedule = 932;
     private const long AnaEnrollment = 941;
     private const long DiegoEnrollment = 942;
+    private const long GroupsProgramming = 935;
+    private const long GroupsFirst = 936;
+    private const long GroupsMiddle = 937;
+    private const long GroupsLast = 938;
     private const string MePath = "/api/v1/me/training-history";
     private static readonly DateTimeOffset Now = new(2026, 12, 5, 14, 20, 0, TimeSpan.Zero);
     private static readonly SymmetricSecurityKey Key = new(
@@ -232,6 +237,65 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         Assert.Equal(["GI"], groups.LineCodes);
         Assert.Equal("VOLUNTARY", groups.Kind);
         Assert.True(groups.PresentableToday);
+    }
+
+    [Fact]
+    public async Task EnrollmentAndAttendanceListsOfEverySessionApproveInHistory()
+    {
+        var enrollment = await EnrollDiegoInGroupsProgrammingAsync();
+        await RecordGroupsListsAsync(enrollment, (GroupsFirst, true), (GroupsMiddle, true));
+        Authenticate(Diego);
+        Assert.DoesNotContain((await GetAsync(MePath)).Modules, m => m.ModuleId == GroupsModule);
+
+        await RecordGroupsListsAsync(enrollment, (GroupsLast, true));
+
+        Authenticate(Diego);
+        var groups = Assert.Single(
+            (await GetAsync(MePath)).Modules,
+            m => m.ModuleId == GroupsModule
+        );
+        Assert.True(groups.Approved);
+        Assert.Equal("2026-12-04", groups.ApprovalDate);
+        Assert.True(groups.PresentableToday);
+        Assert.Equal("SYSTEM", groups.Origin);
+        Authenticate(Rita);
+        Assert.Contains(
+            (await GetAsync(LeaderPath(DiegoPerson))).Modules,
+            m => m.ModuleId == GroupsModule && m.Approved
+        );
+    }
+
+    [Fact]
+    public async Task CorrectionThatRemovesAttendanceRevokesApprovalInHistory()
+    {
+        var enrollment = await EnrollDiegoInGroupsProgrammingAsync();
+        await RecordGroupsListsAsync(
+            enrollment,
+            (GroupsFirst, true),
+            (GroupsMiddle, true),
+            (GroupsLast, true)
+        );
+
+        await CorrectGroupsAttendanceAsync(enrollment, GroupsMiddle, present: false);
+
+        Authenticate(Diego);
+        var revoked = Assert.Single(
+            (await GetAsync(MePath)).Modules,
+            m => m.ModuleId == GroupsModule
+        );
+        Assert.False(revoked.Approved);
+        Assert.Null(revoked.ApprovalDate);
+        Assert.False(revoked.PresentableToday);
+
+        await CorrectGroupsAttendanceAsync(enrollment, GroupsMiddle, present: true);
+
+        Authenticate(Diego);
+        var restored = Assert.Single(
+            (await GetAsync(MePath)).Modules,
+            m => m.ModuleId == GroupsModule
+        );
+        Assert.True(restored.Approved);
+        Assert.Equal("2026-12-04", restored.ApprovalDate);
     }
 
     [Theory]
@@ -422,12 +486,15 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
             INSERT INTO training_module_session_status (id, code, name) VALUES (91, 'PLANNED', 'Planificada');
             INSERT INTO enrollment_source (id, code, name) VALUES (91, 'TEST', 'Prueba');
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
-                VALUES (930, 900, 91), (920, 902, 91), (925, 903, 91);
+                VALUES (930, 900, 91), (920, 902, 91), (925, 903, 91), (935, 901, 91);
             INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time)
                 VALUES (931, 930, 1, '2026-11-20', '09:00', '12:00'),
                        (932, 930, 2, '2026-11-27', '09:00', '12:00'),
                        (921, 920, 1, '2024-12-04', '09:00', '12:00'),
-                       (926, 925, 1, '2024-12-05', '09:00', '12:00');
+                       (926, 925, 1, '2024-12-05', '09:00', '12:00'),
+                       (936, 935, 1, '2026-11-21', '09:00', '12:00'),
+                       (937, 935, 2, '2026-11-28', '09:00', '12:00'),
+                       (938, 935, 3, '2026-12-04', '09:00', '12:00');
             INSERT INTO training_module_enrollment (id, training_module_session_id, person_id, enrollment_source_id, rover_without_account)
                 VALUES (941, 930, 705, 91, false), (942, 930, 701, 91, false),
                        (951, 920, 705, 91, false), (956, 925, 705, 91, false);
@@ -460,6 +527,55 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
                 await response.Content.ReadAsStringAsync()
             );
         }
+    }
+
+    private async Task<long> EnrollDiegoInGroupsProgrammingAsync()
+    {
+        Authenticate(Diego);
+        using var response = await client.PostAsync(
+            $"/api/v1/calendar/sessions/{GroupsProgramming}/enrollments",
+            null
+        );
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("enrollmentId").GetInt64();
+    }
+
+    private async Task RecordGroupsListsAsync(
+        long enrollment,
+        params (long Schedule, bool Present)[] lists
+    )
+    {
+        Authenticate(Sara);
+        foreach (var (schedule, present) in lists)
+        {
+            using var response = await client.PostAsJsonAsync(
+                $"/api/v1/sessions/{schedule}/attendance-list",
+                new { entries = new[] { new { enrollmentId = enrollment, present } } }
+            );
+            Assert.True(
+                response.StatusCode == HttpStatusCode.Created,
+                await response.Content.ReadAsStringAsync()
+            );
+        }
+    }
+
+    private async Task CorrectGroupsAttendanceAsync(long enrollment, long schedule, bool present)
+    {
+        Authenticate(Sara);
+        using var response = await client.PostAsJsonAsync(
+            $"/api/v1/sessions/{schedule}/attendance-list/corrections",
+            new
+            {
+                entries = new[] { new { enrollmentId = enrollment, present } },
+                reason = "Planilla física",
+            }
+        );
+        Assert.True(
+            response.StatusCode == HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync()
+        );
     }
 
     private async Task<long> UploadCertificateAsync()
