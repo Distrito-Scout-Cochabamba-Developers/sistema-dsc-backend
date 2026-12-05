@@ -82,7 +82,7 @@ public static class TrainingCatalogSeeder
             MandatoryNames:
             [
                 "Liderazgo",
-                "ResoluciÃ³n de Conflictos",
+                "Resolución de Conflictos",
                 "Comunicaciones",
                 "Trabajo en Equipo",
             ]
@@ -94,7 +94,7 @@ public static class TrainingCatalogSeeder
             MandatoryNames:
             [
                 "Liderazgo",
-                "ResoluciÃ³n de Conflictos",
+                "Resolución de Conflictos",
                 "Comunicaciones",
                 "Trabajo en Equipo",
             ]

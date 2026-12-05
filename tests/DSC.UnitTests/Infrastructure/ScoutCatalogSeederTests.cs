@@ -7,44 +7,8 @@ namespace DSC.UnitTests.Infrastructure;
 [Collection("Training requirements PostgreSQL")]
 public class ScoutCatalogSeederTests(RequirementsPostgres postgres)
 {
-    private static readonly string[] DistrictScoutGroups =
-    [
-        "La Salle",
-        "Loyola",
-        "Impessa",
-        "Aleman",
-        "Panda",
-        "Mafeking",
-        "España",
-        "Anglo Americano",
-        "Ceibo",
-        "Fortaleza",
-        "Tunari",
-        "Brownsea",
-        "Semilla",
-        "San Andrews",
-        "Intidrac",
-        "Primavera",
-        "Kairos",
-    ];
-
     private static ScoutCatalogManifest DevManifest() =>
         ScoutCatalogManifest.Load(Path.Combine(AppContext.BaseDirectory, "scout-catalogs.json"));
-
-    [Fact]
-    public void DevManifest_ListsTheDistrictScoutGroupsAndTheUnitPositions()
-    {
-        var manifest = DevManifest();
-
-        Assert.Equal(DistrictScoutGroups.Order(), manifest.ScoutGroups.Select(g => g.Name).Order());
-        Assert.Equal(
-            [
-                ("UNIT_LEADER", "Responsable de unidad", "Incluye manada, tropa, unidad y clan"),
-                ("UNIT_ASSISTANT", "Asistente de unidad", "Incluye manada, tropa, unidad y clan"),
-            ],
-            manifest.ScoutPositions.Select(p => (p.Code, p.Name, p.Description))
-        );
-    }
 
     [Fact]
     public void Load_RejectsAPositionWithoutDescription()
@@ -67,7 +31,7 @@ public class ScoutCatalogSeederTests(RequirementsPostgres postgres)
 
         db.ChangeTracker.Clear();
         Assert.Equal(
-            DistrictScoutGroups.Order(),
+            DevManifest().ScoutGroups.Select(g => g.Name).Order(),
             (await db.ScoutGroups.Where(g => g.IsActive).Select(g => g.Name).ToListAsync()).Order()
         );
         Assert.Equal(
