@@ -104,16 +104,16 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     public async Task EnsureRoles_KeepsTheNameOfAnExistingRoleOutsideTheCatalog()
     {
         await using var db = await postgres.CreateDatabase();
-        db.Roles.Add(new Role { Code = "QUARTERMASTER", Name = "Intendente" });
+        db.Roles.Add(new Role { Code = "OUTSIDE_CATALOG_ROLE", Name = "Rol externo" });
         await db.SaveChangesAsync();
 
-        var created = await RoleSeeder.EnsureRolesAsync(db, ["QUARTERMASTER"]);
+        var created = await RoleSeeder.EnsureRolesAsync(db, ["OUTSIDE_CATALOG_ROLE"]);
 
-        Assert.DoesNotContain("QUARTERMASTER", created.Keys);
+        Assert.DoesNotContain("OUTSIDE_CATALOG_ROLE", created.Keys);
         db.ChangeTracker.Clear();
         Assert.Equal(
-            "Intendente",
-            (await db.Roles.SingleAsync(r => r.Code == "QUARTERMASTER")).Name
+            "Rol externo",
+            (await db.Roles.SingleAsync(r => r.Code == "OUTSIDE_CATALOG_ROLE")).Name
         );
     }
 
@@ -122,11 +122,11 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     {
         await using var db = await postgres.CreateDatabase();
 
-        await RoleSeeder.EnsureRolesAsync(db, ["QUARTERMASTER"]);
+        await RoleSeeder.EnsureRolesAsync(db, ["OUTSIDE_CATALOG_ROLE"]);
 
         Assert.Equal(
-            "QUARTERMASTER",
-            (await db.Roles.SingleAsync(r => r.Code == "QUARTERMASTER")).Name
+            "OUTSIDE_CATALOG_ROLE",
+            (await db.Roles.SingleAsync(r => r.Code == "OUTSIDE_CATALOG_ROLE")).Name
         );
     }
 

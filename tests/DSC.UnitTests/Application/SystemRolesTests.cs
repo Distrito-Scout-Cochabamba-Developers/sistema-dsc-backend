@@ -57,6 +57,8 @@ public class SystemRolesTests
     [InlineData("ADMIN", "Administrador del sistema")]
     [InlineData("DISTRICT_DIRECTOR", "Director Distrital")]
     [InlineData("DISTRICT_TRAINING_MANAGER", "Responsable de Formación Distrital")]
+    [InlineData("QUARTERMASTER", "Intendente")]
+    [InlineData("FINANCE_COMMISSIONER", "Comisionada de Finanzas")]
     public void RoleHasItsDisplayName(string code, string displayName) =>
         Assert.Contains(new SystemRole(code, displayName), SystemRoles.All);
 
