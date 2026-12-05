@@ -16,6 +16,9 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
         bool required = true
     ) => PersonCiLock.AcquireAsync(dbContext, ciNumber, required, cancellationToken);
 
+    public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
+        dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
+
     public Task<PersonCatalogIds> GetPersonCatalogIdsAsync(CancellationToken cancellationToken) =>
         PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
 

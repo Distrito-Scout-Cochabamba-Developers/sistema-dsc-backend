@@ -499,6 +499,9 @@ public sealed class FileIntakeTests : IDisposable
 
         public Task<long?> FindPersonIdAsync(long userId, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Fallo al leer el usuario.");
+
+        public Task<Person?> FindPersonAsync(long userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class InMemoryFileContentStore : IFileContentStore

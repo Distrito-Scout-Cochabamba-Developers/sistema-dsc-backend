@@ -7,9 +7,6 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
     : ILeaderTrainingLevelRepository
 {
-    public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
-        dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
-
     public async Task<IReadOnlyList<ScoutLeaderTrainingLevel>> ListByPersonAsync(
         long personId,
         CancellationToken cancellationToken

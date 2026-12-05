@@ -72,7 +72,7 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
                     catalog[record.ModuleId],
                     true,
                     record.ApprovalDate,
-                    new PersonRefDto(record.Registrar.Id, record.Registrar.FullName),
+                    PersonRefDto.From(record.Registrar),
                     record.CertificateFileId
                 )
             ),

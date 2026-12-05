@@ -12,6 +12,8 @@ namespace DSC.Application.Commands;
 
 public class RegisterPriorModuleCommandHandler(
     IPriorModuleRecordRepository repository,
+    IScoutLeaderRepository leaders,
+    IUserRepository users,
     IFileStorage files,
     ICurrentUser currentUser,
     TimeProvider clock
@@ -26,7 +28,7 @@ public class RegisterPriorModuleCommandHandler(
         if (!PriorModuleRegistrationRoles.All.Any(currentUser.IsInRole))
             throw new ResourceAccessDeniedException();
         var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
-        if (!await repository.LeaderExistsAsync(personId, cancellationToken))
+        if (!await leaders.LeaderExistsAsync(personId, cancellationToken))
             throw new LeaderNotFoundException();
         if (request?.CertificateFileId is not { } certificateId)
             throw new PriorModuleCertificateRequiredException();
@@ -51,7 +53,7 @@ public class RegisterPriorModuleCommandHandler(
         )
             throw new InvalidPriorModuleCertificateException();
         var registrar =
-            await repository.FindUserPersonAsync(userId, cancellationToken)
+            await users.FindPersonAsync(userId, cancellationToken)
             ?? throw new ResourceAccessDeniedException();
 
         var record = new PriorModuleRecord
@@ -71,7 +73,7 @@ public class RegisterPriorModuleCommandHandler(
             record.TrainingModuleId,
             record.ApprovalDate,
             TrainingOriginCodes.ManualRegistration,
-            new PersonRefDto(registrar.Id, registrar.FullName),
+            PersonRefDto.From(registrar),
             record.RegisteredAt,
             record.CertificateFileId
         );

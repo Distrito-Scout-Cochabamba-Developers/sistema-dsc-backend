@@ -1,6 +1,11 @@
+using DSC.Domain.Entities;
+
 namespace DSC.Application.DTOs;
 
-public record class PersonRefDto(long PersonId, string FullName);
+public record class PersonRefDto(long PersonId, string FullName)
+{
+    public static PersonRefDto From(Person person) => new(person.Id, person.FullName);
+}
 
 public record class RegisterPriorModuleDto(
     long? ModuleId,
