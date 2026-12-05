@@ -377,6 +377,24 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         CancellationToken cancellationToken = default
     )
     {
+        await new UnitOfWork(dbContext).ExecuteInTransactionAsync(
+            async token =>
+            {
+                await LockProgrammingAsync(sessionId, token);
+                await ExpandCapacityLockedAsync(sessionId, capacity, utcNow, token);
+                return true;
+            },
+            cancellationToken
+        );
+    }
+
+    private async Task ExpandCapacityLockedAsync(
+        long sessionId,
+        int? capacity,
+        DateTimeOffset? utcNow,
+        CancellationToken cancellationToken
+    )
+    {
         var loaded =
             await dbContext
                 .TrainingModuleSessions.AsNoTracking()

@@ -15,6 +15,31 @@ namespace DSC.UnitTests.Api;
 public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgres)
     : AttendanceListHttpHost(postgres)
 {
+    [Fact]
+    public async Task CapacityExpansionWaitsForCancellationAndRejectsCancelledSession()
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
+        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
+        var pending = Task.Run(async () =>
+        {
+            using var scope = app.Services.CreateScope();
+            var repository =
+                scope.ServiceProvider.GetRequiredService<DSC.Domain.Repositories.ITrainingModuleSessionRepository>();
+            return await Record.ExceptionAsync(() =>
+                repository.ExpandCapacityAsync(Programming, null)
+            );
+        });
+        await AssertBlockedByAsync(blocker);
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE training_module_session SET training_module_session_status_id = 92 WHERE id = 900"
+        );
+        await transaction.CommitAsync();
+        Assert.NotNull(await pending);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
