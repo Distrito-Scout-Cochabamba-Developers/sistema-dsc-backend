@@ -14,13 +14,11 @@ namespace DSC.Application.Queries;
 /// </summary>
 public class LeaderTrainingLevelsQuery(ILeaderTrainingLevelRepository repository)
 {
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public async Task<IReadOnlyList<LeaderTrainingLevelDto>> ListAsync(
         long personId,
         CancellationToken cancellationToken = default
     ) => (await LoadAsync(personId, cancellationToken)).Select(ToDto).ToArray();
 
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public async Task<TrainingAdvisorEligibilityDto> GetAdvisorEligibilityAsync(
         long personId,
         CancellationToken cancellationToken = default
@@ -71,7 +69,6 @@ public class GetLeaderTrainingLevelsQueryHandler(
     LeaderTrainingLevelsQuery query
 )
 {
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
     public Task<IReadOnlyList<LeaderTrainingLevelDto>> HandleAsync(
         long personId,
         CancellationToken cancellationToken = default
@@ -87,7 +84,6 @@ public class GetTrainingAdvisorEligibilityQueryHandler(
     LeaderTrainingLevelsQuery query
 )
 {
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
     public Task<TrainingAdvisorEligibilityDto> HandleAsync(
         long personId,
         CancellationToken cancellationToken = default

@@ -14,13 +14,10 @@ public class GetTrainingHistoryQueryHandler(
     TimeProvider clock
 )
 {
-    /// <exception cref="LeaderNotFoundException">404 si la sesión no tiene dirigente asociado.</exception>
     public Task<TrainingHistoryDto> HandleMineAsync(
         CancellationToken cancellationToken = default
     ) => BuildAsync(currentUser.PersonId ?? throw new LeaderNotFoundException(), cancellationToken);
 
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public Task<TrainingHistoryDto> HandleAsync(
         long personId,
         CancellationToken cancellationToken = default
