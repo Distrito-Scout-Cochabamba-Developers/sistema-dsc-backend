@@ -146,3 +146,29 @@ _Avoid_: Conversión de cuenta Rover.
 **Propósito de archivo**:
 Uso para el que se sube un archivo (código estable en mayúsculas que registra cada historia). Define los tipos permitidos (extensión, Content-Type y firma binaria deben coincidir) y quién puede descargarlo; por defecto, quien lo subió o un rol privilegiado.
 _Avoid_: Categoría de archivo.
+
+## Historial de rama
+
+**Dirigente**:
+Persona adulta con cuenta que lidera jóvenes en un grupo scout; mantiene su propio historial de rama. En el sistema es cualquier usuario autenticado con una persona asociada.
+_Avoid_: Scout leader, jefe (sin calificar).
+
+**Grupo Scout**:
+Organización del distrito a la que pertenece un dirigente (por ejemplo La Salle o Tunari). Se identifica por su nombre; solo los activos se ofrecen al registrar el historial.
+_Avoid_: Unidad, tropa.
+
+**Rama**:
+Franja de edad del programa de jóvenes que lidera un dirigente. Hay cuatro, con código estable: `CUBS` (Lobatos), `SCOUTS` (Exploradores), `VENTURERS` (Pioneros) y `ROVERS` (Rovers).
+_Avoid_: Unidad, sección, identificar la rama por su id numérico.
+
+**Cargo**:
+Función del dirigente dentro de su rama, tomada del catálogo con una aclaración obligatoria: Responsable de unidad (`UNIT_LEADER`) o Asistente de unidad (`UNIT_ASSISTANT`), ambos para manada, tropa, unidad y clan. Todo cargo exige rama.
+_Avoid_: Rol (los roles son permisos del sistema), cargo en texto libre.
+
+**Historial de rama**:
+Registros de un dirigente, cada uno con grupo scout, rama, cargo, fecha de inicio y fecha de fin opcional (sin fin = vigente). Ninguna fecha puede ser futura y el fin no es anterior al inicio. Solo el propio dirigente lo registra y corrige; los registros no se eliminan. En el código, cada registro es la entidad `ScoutAffiliation` (tabla `scout_affiliation`).
+_Avoid_: Trayectoria.
+
+**Rama actual**:
+Rama del único registro principal vigente del historial de un dirigente; puede haber otros vigentes no principales. Los registros cerrados son las ramas que lideró.
+_Avoid_: Rama principal (sin vigencia), última rama.

@@ -30,6 +30,10 @@ var manifest =
 
 ValidateManifest(manifest);
 
+var scoutCatalogs = DSC.Seeder.ScoutCatalogManifest.Load(
+    Path.Combine(AppContext.BaseDirectory, "scout-catalogs.json")
+);
+
 var connectionString = ResolveConnectionString();
 if (string.IsNullOrWhiteSpace(connectionString))
 {
@@ -279,6 +283,7 @@ try
         {
             await DSC.Seeder.TrainingCatalogSeeder.SeedAsync(db);
             await DSC.Seeder.CalendarCatalogSeeder.SeedAsync(db);
+            await DSC.Seeder.ScoutCatalogSeeder.SeedAsync(db, scoutCatalogs);
             await catalogTransaction.CommitAsync();
         }
         catch

@@ -13,7 +13,11 @@ public class BranchConfiguration : IEntityTypeConfiguration<Branch>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
 
+        builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(30).IsRequired();
+
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(60).IsRequired();
+
+        builder.HasIndex(x => x.Code).IsUnique();
 
         builder.HasIndex(x => x.Name).IsUnique();
     }
@@ -115,7 +119,11 @@ public class ScoutPositionConfiguration : IEntityTypeConfiguration<ScoutPosition
 
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(100).IsRequired();
 
-        builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(255);
+        builder
+            .Property(x => x.Description)
+            .HasColumnName("description")
+            .HasMaxLength(255)
+            .IsRequired();
 
         builder.HasIndex(x => x.Code).IsUnique();
     }
@@ -125,7 +133,14 @@ public class ScoutAffiliationConfiguration : IEntityTypeConfiguration<ScoutAffil
 {
     public void Configure(EntityTypeBuilder<ScoutAffiliation> builder)
     {
-        builder.ToTable("scout_affiliation");
+        builder.ToTable(
+            "scout_affiliation",
+            table =>
+                table.HasCheckConstraint(
+                    "ck_scout_affiliation_valid_range",
+                    "valid_until IS NULL OR valid_until >= valid_from"
+                )
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -134,9 +149,9 @@ public class ScoutAffiliationConfiguration : IEntityTypeConfiguration<ScoutAffil
 
         builder.Property(x => x.ScoutGroupId).HasColumnName("scout_group_id").IsRequired();
 
-        builder.Property(x => x.BranchId).HasColumnName("branch_id");
+        builder.Property(x => x.BranchId).HasColumnName("branch_id").IsRequired();
 
-        builder.Property(x => x.ScoutPositionId).HasColumnName("scout_position_id");
+        builder.Property(x => x.ScoutPositionId).HasColumnName("scout_position_id").IsRequired();
 
         builder.Property(x => x.ValidFrom).HasColumnName("valid_from").IsRequired();
 
@@ -147,6 +162,15 @@ public class ScoutAffiliationConfiguration : IEntityTypeConfiguration<ScoutAffil
             .HasColumnName("is_primary")
             .HasDefaultValue(true)
             .IsRequired();
+
+        builder.Ignore(x => x.IsCurrent);
+
+        builder
+            .HasIndex(x => x.PersonId, "ux_scout_affiliation_person_current_primary")
+            .IsUnique()
+            .HasFilter("is_primary AND valid_until IS NULL");
+
+        builder.HasIndex(x => x.PersonId, "IX_scout_affiliation_person_id");
 
         builder
             .HasOne(x => x.Person)

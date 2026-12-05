@@ -94,6 +94,11 @@ public partial class Program
                         OpenApiTags.Files,
                         "Subida multipart y descarga autorizada de archivos. Cada archivo pertenece a un propósito que define sus tipos admitidos y quién puede descargarlo. Requiere JWT."
                     );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.BranchHistory,
+                        "Historial de rama del dirigente y sus catálogos de solo lectura: grupos scout, ramas y cargos. Requiere JWT."
+                    );
 
                     foreach (
                         var leftover in document

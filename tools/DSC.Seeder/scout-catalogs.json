@@ -1,0 +1,33 @@
+{
+  "scoutGroups": [
+    { "name": "La Salle" },
+    { "name": "Loyola" },
+    { "name": "Impessa" },
+    { "name": "Aleman" },
+    { "name": "Panda" },
+    { "name": "Mafeking" },
+    { "name": "España" },
+    { "name": "Anglo Americano" },
+    { "name": "Ceibo" },
+    { "name": "Fortaleza" },
+    { "name": "Tunari" },
+    { "name": "Brownsea" },
+    { "name": "Semilla" },
+    { "name": "San Andrews" },
+    { "name": "Intidrac" },
+    { "name": "Primavera" },
+    { "name": "Kairos" }
+  ],
+  "scoutPositions": [
+    {
+      "code": "UNIT_LEADER",
+      "name": "Responsable de unidad",
+      "description": "Incluye manada, tropa, unidad y clan"
+    },
+    {
+      "code": "UNIT_ASSISTANT",
+      "name": "Asistente de unidad",
+      "description": "Incluye manada, tropa, unidad y clan"
+    }
+  ]
+}

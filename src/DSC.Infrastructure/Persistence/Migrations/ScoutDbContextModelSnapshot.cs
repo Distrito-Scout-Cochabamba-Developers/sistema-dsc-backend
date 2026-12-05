@@ -100,6 +100,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -107,6 +113,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("name");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -729,7 +738,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<short?>("BranchId")
+                    b.Property<short>("BranchId")
                         .HasColumnType("smallint")
                         .HasColumnName("branch_id");
 
@@ -747,7 +756,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("scout_group_id");
 
-                    b.Property<short?>("ScoutPositionId")
+                    b.Property<short>("ScoutPositionId")
                         .HasColumnType("smallint")
                         .HasColumnName("scout_position_id");
 
@@ -763,13 +772,20 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BranchId");
 
-                    b.HasIndex("PersonId");
-
                     b.HasIndex("ScoutGroupId");
 
                     b.HasIndex("ScoutPositionId");
 
-                    b.ToTable("scout_affiliation", (string)null);
+                    b.HasIndex(new[] { "PersonId" }, "IX_scout_affiliation_person_id");
+
+                    b.HasIndex(new[] { "PersonId" }, "ux_scout_affiliation_person_current_primary")
+                        .IsUnique()
+                        .HasFilter("is_primary AND valid_until IS NULL");
+
+                    b.ToTable("scout_affiliation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_scout_affiliation_valid_range", "valid_until IS NULL OR valid_until >= valid_from");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ScoutGroup", b =>
@@ -938,6 +954,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("code");
 
                     b.Property<string>("Description")
+                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("description");
@@ -2048,7 +2065,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.Branch", "Branch")
                         .WithMany("Affiliations")
                         .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("DSC.Domain.Entities.Person", "Person")
                         .WithMany("Affiliations")
@@ -2065,7 +2083,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.ScoutPosition", "ScoutPosition")
                         .WithMany("Affiliations")
                         .HasForeignKey("ScoutPositionId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Branch");
 

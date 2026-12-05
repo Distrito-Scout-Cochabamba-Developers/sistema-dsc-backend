@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Historial de rama (AB#207)
+
+`20261204172226_AddBranchHistory` añade `branch.code` (`varchar(30)`, `NOT NULL`, único) y siembra las cuatro ramas por nombre: `CUBS` (Lobatos), `SCOUTS` (Exploradores), `VENTURERS` (Pioneros) y `ROVERS` (Rovers). Si una rama ya existía con ese nombre solo recibe el código; si hay otra fila sin código, la migración falla al exigir `NOT NULL`. En `scout_affiliation` exige `branch_id` y `scout_position_id` (`NOT NULL`; la tabla no tenía uso), agrega el CHECK `ck_scout_affiliation_valid_range` (`valid_until IS NULL OR valid_until >= valid_from`) y el índice único parcial `ux_scout_affiliation_person_current_primary` sobre `person_id` `WHERE is_primary AND valid_until IS NULL` (un solo registro principal vigente por persona). `scout_position.description` pasa a `NOT NULL` (la aclaración del cargo es obligatoria). Los grupos scout y los cargos no se siembran aquí: los carga `tools/DSC.Seeder` desde `scout-catalogs.json`. Rollback: elimina el índice, el CHECK y `branch.code`, y vuelve a permitir nulos en las columnas que exigió; conserva las filas de `branch`.
+
 ## Propósito de archivo (AB#195)
 
 `20261204033248_AddFileAssetPurpose` añade `file.purpose` (`varchar(50)`, `NOT NULL`, valor por defecto `''` solo para filas previas). Es aditiva: no toca datos ni otras tablas y se aplica por la ruta incremental habitual. Rollback: elimina la columna.
