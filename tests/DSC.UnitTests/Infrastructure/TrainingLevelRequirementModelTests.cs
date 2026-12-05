@@ -201,9 +201,10 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
                         INSERT INTO person (id, id_card, first_name, first_last_name, person_status_id)
                 VALUES (1, 'FIXTURE-DSC', 'Dirigente', 'De prueba', 1);
             INSERT INTO scout_leader (person_id) VALUES (1);
-            INSERT INTO leader_training_status (id, code, name) VALUES (1, 'APPROVED', 'Aprobado');
-            INSERT INTO scout_leader_training_level (person_id, training_level_id, status_id, status_date, notes)
-                VALUES (1, 1, 1, '2026-01-01T00:00:00Z', 'Historial conservado');
+            INSERT INTO "user" (id, person_id, username, email, password, user_status_id)
+                SELECT 1, 1, 'fixture', 'fixture@example.test', 'hash', id FROM user_status WHERE code = 'ACTIVE';
+            INSERT INTO scout_leader_training_level (person_id, training_level_id, origin, granted_on, granted_by_user_id, granted_at, notes)
+                VALUES (1, 1, 'MANUAL_REGISTRATION', '2026-01-01', 1, '2026-01-01T00:00:00Z', 'Historial conservado');
             INSERT INTO training_level_requirement (training_level_id, requirement_type, total_modules_count, min_mandatory_modules_count, version)
                 VALUES (1, 'INTERVIEW', 0, 0, '00000000-0000-0000-0000-000000000001');
             """

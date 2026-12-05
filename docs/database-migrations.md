@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Nivel otorgado (#199)
+
+`20261205152415_AddGrantedTrainingLevel` convierte `scout_leader_training_level` en el nivel otorgado a un dirigente: `origin` (`MANUAL_REGISTRATION` | `LEVEL_CONFIRMATION`, CHECK `ck_scout_leader_training_level_origin`), `granted_on` (renombra `status_date`), `granted_by_user_id` y `granted_at` (UTC), `certificate_file_id` opcional hacia `file` (único: un certificado respalda un solo otorgamiento) y retiro (`withdrawal_reason` ≤ 255, `withdrawn_by_user_id`, `withdrawn_at`; el CHECK `ck_scout_leader_training_level_withdrawal` exige los tres o ninguno, con motivo no vacío). El índice único parcial `ux_scout_leader_training_level_current` sobre (`person_id`, `training_level_id`) `WHERE withdrawn_at IS NULL` impide tener dos veces el mismo nivel vigente; los retirados se conservan. Todas las FK son `RESTRICT`. Elimina `status_id`, `created_at`, `updated_at` y la tabla `leader_training_status` (ATTENDED/APPROVED/APPOINTED), que no tenían uso ni semilla. La tabla no tenía uso: si hubiera filas, la migración falla (origen y otorgante obligatorios) y hay que completarlas antes. Rollback: recrea `leader_training_status` vacía y las columnas eliminadas, y borra origen, otorgante, certificado y retiro; con filas existentes falla por la FK de `status_id`, así que hay que respaldar y vaciar los niveles otorgados antes.
+
 ## Módulo aprobado (#224)
 
 `20261205051553_AddModuleApproval` crea `module_approval`, una evaluación por inscripción, con estado, fecha de aprobación nullable y fecha de evaluación UTC. La inscripción es única y su FK es `RESTRICT`; un CHECK exige fecha solo para aprobaciones. Es aditiva. Rollback: elimina las evaluaciones, por lo que deben respaldarse antes.
