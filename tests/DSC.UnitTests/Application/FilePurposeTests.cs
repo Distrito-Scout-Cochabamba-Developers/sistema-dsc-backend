@@ -152,8 +152,11 @@ public class FilePurposeTests
 
             Assert.Equal("ACTAS", stored.Purpose);
             Assert.Equal(
-                2,
-                scope.ServiceProvider.GetRequiredService<IFilePurposeRegistry>().All.Count
+                ["ACTAS", "FOTOS", PriorModuleCertificate.PurposeCode],
+                scope
+                    .ServiceProvider.GetRequiredService<IFilePurposeRegistry>()
+                    .All.Select(purpose => purpose.Code)
+                    .Order()
             );
         }
         finally
