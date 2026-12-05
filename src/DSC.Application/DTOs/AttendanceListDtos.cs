@@ -109,4 +109,9 @@ public record class AttendanceSessionDto(
 
 public record class RecordAttendanceListDto(IReadOnlyList<AttendanceEntryDto?>? Entries);
 
+public record class CorrectAttendanceListDto(
+    IReadOnlyList<AttendanceEntryDto?>? Entries,
+    string? Reason
+);
+
 public record class AttendanceEntryDto(long? EnrollmentId, bool? Present);

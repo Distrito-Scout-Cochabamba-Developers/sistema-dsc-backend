@@ -14,9 +14,23 @@ public class AttendanceListsController(
     ListAttendanceSessionsQueryHandler listSessionsHandler,
     GetAttendanceListQueryHandler getHandler,
     RecordAttendanceListCommandHandler recordHandler,
-    GetAttendanceCorrectionsQueryHandler correctionsHandler
+    GetAttendanceCorrectionsQueryHandler correctionsHandler,
+    CorrectAttendanceListCommandHandler correctHandler
 ) : ControllerBase
 {
+    [HttpPost("sessions/{scheduleId:long}/attendance-list/corrections")]
+    [ProducesResponseType(typeof(AttendanceListDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AttendanceListDto>> Correct(
+        long scheduleId,
+        [FromBody] CorrectAttendanceListDto? request,
+        CancellationToken cancellationToken
+    ) => Ok(await correctHandler.HandleAsync(scheduleId, request, cancellationToken));
+
     [HttpGet("sessions/{scheduleId:long}/attendance-list/corrections")]
     [ProducesResponseType(typeof(IReadOnlyList<AttendanceCorrectionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

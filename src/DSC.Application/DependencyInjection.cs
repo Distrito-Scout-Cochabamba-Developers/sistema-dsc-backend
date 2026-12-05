@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<GetAttendanceListQueryHandler>();
         services.AddScoped<GetAttendanceCorrectionsQueryHandler>();
         services.AddScoped<RecordAttendanceListCommandHandler>();
+        services.AddScoped<CorrectAttendanceListCommandHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
