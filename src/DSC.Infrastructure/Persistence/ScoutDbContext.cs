@@ -81,7 +81,6 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
 
     // 9. Perfil del Dirigente y Kárdex
     public DbSet<ScoutLeader> ScoutLeaders => Set<ScoutLeader>();
-    public DbSet<LeaderTrainingStatus> LeaderTrainingStatuses => Set<LeaderTrainingStatus>();
     public DbSet<ScoutLeaderTrainingLevel> ScoutLeaderTrainingLevels =>
         Set<ScoutLeaderTrainingLevel>();
 

@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,82 +22,88 @@ public class ScoutLeaderConfiguration : IEntityTypeConfiguration<ScoutLeader>
     }
 }
 
-public class LeaderTrainingStatusConfiguration : IEntityTypeConfiguration<LeaderTrainingStatus>
-{
-    public void Configure(EntityTypeBuilder<LeaderTrainingStatus> builder)
-    {
-        builder.ToTable("leader_training_status");
-
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
-
-        builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(30).IsRequired();
-
-        builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(60).IsRequired();
-
-        builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(255);
-
-        builder.HasIndex(x => x.Code).IsUnique();
-    }
-}
-
 public class ScoutLeaderTrainingLevelConfiguration
     : IEntityTypeConfiguration<ScoutLeaderTrainingLevel>
 {
     public void Configure(EntityTypeBuilder<ScoutLeaderTrainingLevel> builder)
     {
-        builder.ToTable("scout_leader_training_level");
+        builder.ToTable(
+            "scout_leader_training_level",
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_scout_leader_training_level_origin",
+                    "origin IN ('MANUAL_REGISTRATION','LEVEL_CONFIRMATION')"
+                );
+                table.HasCheckConstraint(
+                    "ck_scout_leader_training_level_withdrawal",
+                    "(withdrawn_at IS NULL AND withdrawn_by_user_id IS NULL AND withdrawal_reason IS NULL) OR (withdrawn_at IS NOT NULL AND withdrawn_by_user_id IS NOT NULL AND withdrawal_reason IS NOT NULL AND length(btrim(withdrawal_reason)) > 0)"
+                );
+            }
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
-
         builder.Property(x => x.PersonId).HasColumnName("person_id").IsRequired();
-
         builder.Property(x => x.TrainingLevelId).HasColumnName("training_level_id").IsRequired();
-
-        builder.Property(x => x.StatusId).HasColumnName("status_id").IsRequired();
-
-        builder.Property(x => x.StatusDate).HasColumnName("status_date").IsRequired();
-
+        builder
+            .Property(x => x.Origin)
+            .HasColumnName("origin")
+            .HasConversion(
+                value =>
+                    value == TrainingLevelOrigin.LevelConfirmation
+                        ? "LEVEL_CONFIRMATION"
+                        : "MANUAL_REGISTRATION",
+                value =>
+                    value == "LEVEL_CONFIRMATION"
+                        ? TrainingLevelOrigin.LevelConfirmation
+                        : TrainingLevelOrigin.ManualRegistration
+            )
+            .HasMaxLength(30)
+            .IsRequired();
+        builder.Property(x => x.GrantedOn).HasColumnName("granted_on").IsRequired();
+        builder.Property(x => x.GrantedByUserId).HasColumnName("granted_by_user_id").IsRequired();
+        builder.Property(x => x.GrantedAt).HasColumnName("granted_at").IsRequired();
+        builder.Property(x => x.CertificateFileId).HasColumnName("certificate_file_id");
         builder.Property(x => x.Notes).HasColumnName("notes");
+        builder
+            .Property(x => x.WithdrawalReason)
+            .HasColumnName("withdrawal_reason")
+            .HasMaxLength(255);
+        builder.Property(x => x.WithdrawnByUserId).HasColumnName("withdrawn_by_user_id");
+        builder.Property(x => x.WithdrawnAt).HasColumnName("withdrawn_at");
 
         builder
-            .Property(x => x.CreatedAt)
-            .HasColumnName("created_at")
-            .HasDefaultValueSql("now()")
-            .IsRequired();
-
-        builder
-            .Property(x => x.UpdatedAt)
-            .HasColumnName("updated_at")
-            .HasDefaultValueSql("now()")
-            .IsRequired();
-
-        builder
-            .HasIndex(x => new
-            {
-                x.PersonId,
-                x.TrainingLevelId,
-                x.StatusId,
-            })
-            .IsUnique();
+            .HasIndex(x => new { x.PersonId, x.TrainingLevelId })
+            .HasDatabaseName("ux_scout_leader_training_level_current")
+            .IsUnique()
+            .HasFilter("withdrawn_at IS NULL");
+        builder.HasIndex(x => x.CertificateFileId).IsUnique();
 
         builder
             .HasOne(x => x.ScoutLeader)
             .WithMany(sl => sl.TrainingLevels)
             .HasForeignKey(x => x.PersonId)
             .OnDelete(DeleteBehavior.Restrict);
-
         builder
             .HasOne(x => x.TrainingLevel)
             .WithMany(tl => tl.LeaderLevels)
             .HasForeignKey(x => x.TrainingLevelId)
             .OnDelete(DeleteBehavior.Restrict);
-
         builder
-            .HasOne(x => x.Status)
-            .WithMany(s => s.LeaderTrainingLevels)
-            .HasForeignKey(x => x.StatusId)
+            .HasOne(x => x.GrantedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.GrantedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(x => x.CertificateFile)
+            .WithMany()
+            .HasForeignKey(x => x.CertificateFileId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(x => x.WithdrawnByUser)
+            .WithMany()
+            .HasForeignKey(x => x.WithdrawnByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
