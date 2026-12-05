@@ -9,6 +9,21 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 
 public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceListRepository
 {
+    public async Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .AttendanceCorrections.Where(x =>
+                x.AttendanceListEntry.AttendanceList.TrainingModuleScheduleId == scheduleId
+            )
+            .Include(x => x.AttendanceListEntry.Enrollment.Person)
+            .Include(x => x.CorrectedByUser.Person)
+            .OrderByDescending(x => x.CorrectedAt)
+            .ThenByDescending(x => x.Id)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
     public Task<TrainingModuleSchedule?> FindScheduleAsync(
         long scheduleId,
         CancellationToken cancellationToken
