@@ -11,4 +11,5 @@ public static class OpenApiTags
     public const string Calendar = "Calendario";
     public const string Files = "Archivos";
     public const string BranchHistory = "Historial de rama";
+    public const string AttendanceLists = "Listas de asistencia";
 }

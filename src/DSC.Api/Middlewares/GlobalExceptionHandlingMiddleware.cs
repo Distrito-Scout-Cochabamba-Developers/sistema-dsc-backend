@@ -168,6 +168,12 @@ public class GlobalExceptionHandlingMiddleware(
                 CurrentPrimaryBranchExistsException =>
                     "urn:dsc:branch-history:current-primary-exists",
                 BranchRecordAlreadyClosedException => "urn:dsc:branch-history:already-closed",
+                InvalidAttendanceEntriesException => "urn:dsc:attendance:invalid-entries",
+                NoAttendanceChangesException => "urn:dsc:attendance:no-changes",
+                AttendanceSessionCancelledException => "urn:dsc:attendance:session-cancelled",
+                AttendanceSessionNotStartedException => "urn:dsc:attendance:session-not-started",
+                AttendanceAlreadyRecordedException => "urn:dsc:attendance:already-recorded",
+                AttendanceNotRecordedException => "urn:dsc:attendance:not-recorded",
                 _ => null,
             },
             Title = title,

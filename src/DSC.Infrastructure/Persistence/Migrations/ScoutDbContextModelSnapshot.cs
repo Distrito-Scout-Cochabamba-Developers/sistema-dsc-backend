@@ -91,6 +91,68 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<long>("RecordedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<long>("TrainingModuleScheduleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_schedule_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex(new[] { "TrainingModuleScheduleId" }, "ux_attendance_list_schedule")
+                        .IsUnique();
+
+                    b.ToTable("attendance_list", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceListEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AttendanceListId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("attendance_list_id");
+
+                    b.Property<bool>("Present")
+                        .HasColumnType("boolean")
+                        .HasColumnName("present");
+
+                    b.Property<long>("TrainingModuleEnrollmentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_enrollment_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrainingModuleEnrollmentId");
+
+                    b.HasIndex("AttendanceListId", "TrainingModuleEnrollmentId")
+                        .IsUnique();
+
+                    b.ToTable("attendance_list_entry", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>
                 {
                     b.Property<short>("Id")
@@ -1958,6 +2020,44 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.User", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleSchedule", "Schedule")
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RecordedByUser");
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceListEntry", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.AttendanceList", "AttendanceList")
+                        .WithMany("Entries")
+                        .HasForeignKey("AttendanceListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleEnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AttendanceList");
+
+                    b.Navigation("Enrollment");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.EvaluationCriterion", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.EvaluatorType", "EvaluatorType")
@@ -2541,6 +2641,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>

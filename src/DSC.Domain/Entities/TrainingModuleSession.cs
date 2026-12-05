@@ -25,6 +25,9 @@ public class TrainingModuleSession
     public ICollection<TrainingModuleInstructor> Instructors { get; set; } = [];
     public ICollection<TrainingModuleEnrollment> Enrollments { get; set; } = [];
 
+    public bool IsCancelled =>
+        string.Equals(Status?.Code, "CANCELLED", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Desfase horario fijo de Cochabamba (<c>America/La_Paz</c>, UTC-04:00).</summary>
     public static readonly TimeSpan BoliviaOffset = TimeSpan.FromHours(-4);
 
