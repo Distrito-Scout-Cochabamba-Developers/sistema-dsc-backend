@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<CloseBranchRecordCommandHandler>();
         services.AddScoped<ListAttendanceSessionsQueryHandler>();
         services.AddScoped<GetAttendanceListQueryHandler>();
+        services.AddScoped<GetAttendanceCorrectionsQueryHandler>();
         services.AddScoped<RecordAttendanceListCommandHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).

@@ -13,9 +13,20 @@ namespace DSC.Api.Controllers;
 public class AttendanceListsController(
     ListAttendanceSessionsQueryHandler listSessionsHandler,
     GetAttendanceListQueryHandler getHandler,
-    RecordAttendanceListCommandHandler recordHandler
+    RecordAttendanceListCommandHandler recordHandler,
+    GetAttendanceCorrectionsQueryHandler correctionsHandler
 ) : ControllerBase
 {
+    [HttpGet("sessions/{scheduleId:long}/attendance-list/corrections")]
+    [ProducesResponseType(typeof(IReadOnlyList<AttendanceCorrectionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<AttendanceCorrectionDto>>> Corrections(
+        long scheduleId,
+        CancellationToken cancellationToken
+    ) => Ok(await correctionsHandler.HandleAsync(scheduleId, cancellationToken));
+
     [HttpGet("attendance-lists/sessions")]
     [EndpointSummary("Lista las sesiones cuya asistencia puede anotar el usuario")]
     [EndpointDescription(

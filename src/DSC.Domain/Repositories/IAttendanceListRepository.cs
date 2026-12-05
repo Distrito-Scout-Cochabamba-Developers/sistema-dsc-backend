@@ -13,6 +13,11 @@ public interface IAttendanceListRepository
     /// <summary>Lista con sus entradas y la persona de quien la anotó.</summary>
     Task<AttendanceList?> FindByScheduleAsync(long scheduleId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    );
+
     /// <summary>
     /// Sesiones con módulo, estado y disertantes; si <paramref name="instructorPersonId"/> tiene valor,
     /// solo las que imparte esa persona (incluye disertantes asignados a toda la programación).
