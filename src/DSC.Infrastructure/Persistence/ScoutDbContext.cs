@@ -85,6 +85,9 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<ScoutLeaderTrainingLevel> ScoutLeaderTrainingLevels =>
         Set<ScoutLeaderTrainingLevel>();
 
+    public DbSet<AttendanceList> AttendanceLists => Set<AttendanceList>();
+    public DbSet<AttendanceListEntry> AttendanceListEntries => Set<AttendanceListEntry>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 

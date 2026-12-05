@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IOrganizationCatalogRepository, OrganizationCatalogRepository>();
         services.AddScoped<IBranchHistoryRepository, BranchHistoryRepository>();
+        services.AddScoped<IAttendanceListRepository, AttendanceListRepository>();
         services.AddScoped<ILeaderBranchQuery, LeaderBranchQuery>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.TryAddSingleton(TimeProvider.System);

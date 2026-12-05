@@ -1,0 +1,94 @@
+using DSC.Domain.Entities;
+using DSC.Domain.Exceptions;
+using DSC.Domain.Repositories;
+using DSC.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace DSC.Infrastructure.Persistence.Repositories;
+
+public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceListRepository
+{
+    public Task<TrainingModuleSchedule?> FindScheduleAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    ) =>
+        WithProgramming()
+            .Include(x => x.Session.Enrollments)
+                .ThenInclude(x => x.Person)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == scheduleId, cancellationToken);
+
+    public Task<AttendanceList?> FindByScheduleAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext
+            .AttendanceLists.Include(x => x.Entries)
+            .Include(x => x.RecordedByUser)
+                .ThenInclude(x => x.Person)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.TrainingModuleScheduleId == scheduleId, cancellationToken);
+
+    public async Task<IReadOnlyList<TrainingModuleSchedule>> ListSchedulesAsync(
+        DateOnly? from,
+        DateOnly? to,
+        long? instructorPersonId,
+        CancellationToken cancellationToken
+    )
+    {
+        var query = WithProgramming().AsNoTracking();
+        if (from is { } start)
+            query = query.Where(x => x.SessionDate >= start);
+        if (to is { } end)
+            query = query.Where(x => x.SessionDate <= end);
+        if (instructorPersonId is { } personId)
+            query = query.Where(x =>
+                (x.Instructor != null && x.Instructor.PersonId == personId)
+                || x.Session.Instructors.Any(i =>
+                    i.TrainingModuleScheduleId == null && i.PersonId == personId
+                )
+            );
+        return await query.AsSplitQuery().ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlySet<long>> ListRecordedScheduleIdsAsync(
+        IReadOnlyCollection<long> scheduleIds,
+        CancellationToken cancellationToken
+    ) =>
+        (
+            await dbContext
+                .AttendanceLists.Where(x => scheduleIds.Contains(x.TrainingModuleScheduleId))
+                .Select(x => x.TrainingModuleScheduleId)
+                .ToListAsync(cancellationToken)
+        ).ToHashSet();
+
+    public void Add(AttendanceList list) => dbContext.AttendanceLists.Add(list);
+
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException
+                    {
+                        SqlState: PostgresErrorCodes.UniqueViolation,
+                        ConstraintName: AttendanceListConfiguration.ScheduleIndex
+                    }
+            )
+        {
+            dbContext.ChangeTracker.Clear();
+            throw new AttendanceAlreadyRecordedException();
+        }
+    }
+
+    private IQueryable<TrainingModuleSchedule> WithProgramming() =>
+        dbContext
+            .TrainingModuleSchedules.Include(x => x.Instructor)
+            .Include(x => x.Session.Status)
+            .Include(x => x.Session.TrainingModule)
+            .Include(x => x.Session.Instructors);
+}

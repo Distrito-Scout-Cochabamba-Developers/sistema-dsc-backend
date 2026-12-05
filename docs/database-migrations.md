@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Lista de asistencia por sesión (#214)
+
+`20261205042721_AddAttendanceList` crea `attendance_list` (una por sesión `training_module_schedule`, con `recorded_by_user_id` y `recorded_at` en UTC) y `attendance_list_entry` (una fila por inscripción, `present` `NOT NULL`). El índice único `ux_attendance_list_schedule` impide anotar dos veces la misma sesión, aun con peticiones concurrentes, y otro índice único sobre (`attendance_list_id`, `training_module_enrollment_id`) evita duplicar un inscrito. Las FK hacia la sesión, el usuario y la inscripción son `RESTRICT`: no se puede borrar una sesión, inscripción o usuario con asistencia anotada. Las entradas se borran en cascada con su lista. Es aditiva y no migra `training_module_enrollment.attended`. Rollback: elimina ambas tablas y con ellas las listas anotadas, así que hay que respaldarlas antes.
+
 ## Historial de rama (AB#207)
 
 `20261204172226_AddBranchHistory` añade `branch.code` (`varchar(30)`, `NOT NULL`, único) y siembra las cuatro ramas por nombre: `CUBS` (Lobatos), `SCOUTS` (Exploradores), `VENTURERS` (Pioneros) y `ROVERS` (Rovers). Si una rama ya existía con ese nombre solo recibe el código; si hay otra fila sin código, la migración falla al exigir `NOT NULL`. En `scout_affiliation` exige `branch_id` y `scout_position_id` (`NOT NULL`; la tabla no tenía uso), agrega el CHECK `ck_scout_affiliation_valid_range` (`valid_until IS NULL OR valid_until >= valid_from`) y el índice único parcial `ux_scout_affiliation_person_current_primary` sobre `person_id` `WHERE is_primary AND valid_until IS NULL` (un solo registro principal vigente por persona). `scout_position.description` pasa a `NOT NULL` (la aclaración del cargo es obligatoria). Los grupos scout y los cargos no se siembran aquí: los carga `tools/DSC.Seeder` desde `scout-catalogs.json`. Rollback: elimina el índice, el CHECK y `branch.code`, y vuelve a permitir nulos en las columnas que exigió; conserva las filas de `branch`.

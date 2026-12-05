@@ -1,0 +1,79 @@
+using DSC.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace DSC.Infrastructure.Persistence.Configurations;
+
+public class AttendanceListConfiguration : IEntityTypeConfiguration<AttendanceList>
+{
+    public const string ScheduleIndex = "ux_attendance_list_schedule";
+
+    public void Configure(EntityTypeBuilder<AttendanceList> builder)
+    {
+        builder.ToTable("attendance_list");
+
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id");
+
+        builder
+            .Property(x => x.TrainingModuleScheduleId)
+            .HasColumnName("training_module_schedule_id")
+            .IsRequired();
+
+        builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id").IsRequired();
+
+        builder.Property(x => x.RecordedAt).HasColumnName("recorded_at").IsRequired();
+
+        builder.HasIndex(x => x.TrainingModuleScheduleId, ScheduleIndex).IsUnique();
+
+        builder.HasIndex(x => x.RecordedByUserId);
+
+        builder
+            .HasOne(x => x.Schedule)
+            .WithMany()
+            .HasForeignKey(x => x.TrainingModuleScheduleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(x => x.RecordedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.RecordedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class AttendanceListEntryConfiguration : IEntityTypeConfiguration<AttendanceListEntry>
+{
+    public void Configure(EntityTypeBuilder<AttendanceListEntry> builder)
+    {
+        builder.ToTable("attendance_list_entry");
+
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id");
+
+        builder.Property(x => x.AttendanceListId).HasColumnName("attendance_list_id").IsRequired();
+
+        builder
+            .Property(x => x.TrainingModuleEnrollmentId)
+            .HasColumnName("training_module_enrollment_id")
+            .IsRequired();
+
+        builder.Property(x => x.Present).HasColumnName("present").IsRequired();
+
+        builder.HasIndex(x => new { x.AttendanceListId, x.TrainingModuleEnrollmentId }).IsUnique();
+
+        builder.HasIndex(x => x.TrainingModuleEnrollmentId);
+
+        builder
+            .HasOne(x => x.AttendanceList)
+            .WithMany(x => x.Entries)
+            .HasForeignKey(x => x.AttendanceListId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(x => x.Enrollment)
+            .WithMany()
+            .HasForeignKey(x => x.TrainingModuleEnrollmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
