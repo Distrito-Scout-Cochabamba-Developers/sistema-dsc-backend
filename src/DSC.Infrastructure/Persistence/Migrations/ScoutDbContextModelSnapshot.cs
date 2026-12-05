@@ -91,6 +91,49 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AttendanceListEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("attendance_list_entry_id");
+
+                    b.Property<DateTime>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("corrected_at");
+
+                    b.Property<long>("CorrectedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("corrected_by_user_id");
+
+                    b.Property<bool>("NewPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("new_present");
+
+                    b.Property<bool>("PreviousPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("previous_present");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectedByUserId");
+
+                    b.HasIndex("AttendanceListEntryId", "CorrectedAt");
+
+                    b.ToTable("attendance_correction", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
                 {
                     b.Property<long>("Id")
@@ -2054,6 +2097,25 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Enrollment");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.AttendanceListEntry", "AttendanceListEntry")
+                        .WithMany()
+                        .HasForeignKey("AttendanceListEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.User", "CorrectedByUser")
+                        .WithMany()
+                        .HasForeignKey("CorrectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AttendanceListEntry");
+
+                    b.Navigation("CorrectedByUser");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>

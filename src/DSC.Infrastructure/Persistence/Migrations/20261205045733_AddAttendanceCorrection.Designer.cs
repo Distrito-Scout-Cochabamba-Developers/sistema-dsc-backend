@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DSC.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScoutDbContext))]
-    [Migration("20261205045858_AddModuleApproval")]
-    partial class AddModuleApproval
+    [Migration("20261205045733_AddAttendanceCorrection")]
+    partial class AddAttendanceCorrection
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -92,6 +92,49 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_account_invitation_status", "status IN ('PENDING','SENT','CLOSED')");
                         });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AttendanceListEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("attendance_list_entry_id");
+
+                    b.Property<DateTime>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("corrected_at");
+
+                    b.Property<long>("CorrectedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("corrected_by_user_id");
+
+                    b.Property<bool>("NewPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("new_present");
+
+                    b.Property<bool>("PreviousPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("previous_present");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectedByUserId");
+
+                    b.HasIndex("AttendanceListEntryId", "CorrectedAt");
+
+                    b.ToTable("attendance_correction", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
@@ -560,42 +603,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("leader_training_status", (string)null);
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateOnly?>("ApprovalDate")
-                        .HasColumnType("date")
-                        .HasColumnName("approval_date");
-
-                    b.Property<bool>("Approved")
-                        .HasColumnType("boolean")
-                        .HasColumnName("approved");
-
-                    b.Property<DateTime>("EvaluatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("evaluated_at");
-
-                    b.Property<long>("TrainingModuleEnrollmentId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("training_module_enrollment_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TrainingModuleEnrollmentId")
-                        .IsUnique();
-
-                    b.ToTable("module_approval", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_module_approval_date", "(approved AND approval_date IS NOT NULL) OR (NOT approved AND approval_date IS NULL)");
-                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
@@ -2059,6 +2066,25 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.AttendanceListEntry", "AttendanceListEntry")
+                        .WithMany()
+                        .HasForeignKey("AttendanceListEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.User", "CorrectedByUser")
+                        .WithMany()
+                        .HasForeignKey("CorrectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AttendanceListEntry");
+
+                    b.Navigation("CorrectedByUser");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.User", "RecordedByUser")
@@ -2133,17 +2159,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UploadedByUser");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
-                {
-                    b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
-                        .WithMany()
-                        .HasForeignKey("TrainingModuleEnrollmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Enrollment");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
