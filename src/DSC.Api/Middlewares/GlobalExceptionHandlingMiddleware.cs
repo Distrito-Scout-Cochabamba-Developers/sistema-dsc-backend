@@ -184,6 +184,7 @@ public class GlobalExceptionHandlingMiddleware(
                 ApprovalDateInFutureException => "urn:dsc:training-history:approval-date-in-future",
                 PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
                 DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
+                LeaderSearchTooShortException => "urn:dsc:training-history:search-too-short",
                 _ => null,
             },
             Title = title,

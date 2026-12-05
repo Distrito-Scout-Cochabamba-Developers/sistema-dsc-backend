@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<RecordAttendanceListCommandHandler>();
         services.AddScoped<CorrectAttendanceListCommandHandler>();
         services.AddScoped<RegisterPriorModuleCommandHandler>();
+        services.AddScoped<SearchTrainingHistoryLeadersQueryHandler>();
         services.AddSingleton(sp =>
             PriorModuleCertificate.Purpose(sp.GetRequiredService<IServiceScopeFactory>())
         );
