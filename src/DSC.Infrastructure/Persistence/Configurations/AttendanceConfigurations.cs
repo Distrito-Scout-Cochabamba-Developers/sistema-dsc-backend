@@ -77,3 +77,36 @@ public class AttendanceListEntryConfiguration : IEntityTypeConfiguration<Attenda
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class AttendanceCorrectionConfiguration : IEntityTypeConfiguration<AttendanceCorrection>
+{
+    public void Configure(EntityTypeBuilder<AttendanceCorrection> builder)
+    {
+        builder.ToTable("attendance_correction");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id");
+        builder
+            .Property(x => x.AttendanceListEntryId)
+            .HasColumnName("attendance_list_entry_id")
+            .IsRequired();
+        builder.Property(x => x.PreviousPresent).HasColumnName("previous_present").IsRequired();
+        builder.Property(x => x.NewPresent).HasColumnName("new_present").IsRequired();
+        builder
+            .Property(x => x.CorrectedByUserId)
+            .HasColumnName("corrected_by_user_id")
+            .IsRequired();
+        builder.Property(x => x.CorrectedAt).HasColumnName("corrected_at").IsRequired();
+        builder.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(255);
+        builder.HasIndex(x => new { x.AttendanceListEntryId, x.CorrectedAt });
+        builder
+            .HasOne(x => x.AttendanceListEntry)
+            .WithMany()
+            .HasForeignKey(x => x.AttendanceListEntryId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(x => x.CorrectedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.CorrectedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
