@@ -3,6 +3,7 @@ using DSC.Application.DTOs;
 using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using DSC.Domain.Services;
@@ -16,8 +17,6 @@ public class RegisterPriorModuleCommandHandler(
     TimeProvider clock
 )
 {
-    public const string ManualRegistrationOrigin = "MANUAL_REGISTRATION";
-
     public async Task<PriorModuleRecordDto> HandleAsync(
         long personId,
         RegisterPriorModuleDto? request,
@@ -71,7 +70,7 @@ public class RegisterPriorModuleCommandHandler(
             record.PersonId,
             record.TrainingModuleId,
             record.ApprovalDate,
-            ManualRegistrationOrigin,
+            TrainingOriginCodes.ManualRegistration,
             new PersonRefDto(registrar.Id, registrar.FullName),
             record.RegisteredAt,
             record.CertificateFileId

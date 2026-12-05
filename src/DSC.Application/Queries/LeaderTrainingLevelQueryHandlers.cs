@@ -46,9 +46,7 @@ public class LeaderTrainingLevelsQuery(ILeaderTrainingLevelRepository repository
             level.TrainingLevel.Name,
             level.TrainingLevel.TrainingLine.Code,
             level.GrantedOn,
-            level.Origin == TrainingLevelOrigin.LevelConfirmation
-                ? "LEVEL_CONFIRMATION"
-                : "MANUAL_REGISTRATION",
+            level.Origin.ToCode(),
             PersonRef(level.GrantedByUser),
             level.CertificateFileId,
             level.IsCurrent,

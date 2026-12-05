@@ -1,6 +1,7 @@
 using DSC.Application.Authorization;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Services;
 
@@ -66,7 +67,7 @@ public class GetTrainingHistoryQueryHandler(
             row.ModuleId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             row.ModuleName,
             row.LineCodes,
-            mandatory ? "MANDATORY" : "VOLUNTARY",
+            mandatory ? TrainingModuleKindCodes.Mandatory : TrainingModuleKindCodes.Voluntary,
             row.MandatoryForLevelCodes,
             row.Approved,
             approvalDate,
@@ -75,7 +76,9 @@ public class GetTrainingHistoryQueryHandler(
                 asOf
             ),
             null,
-            row.RegisteredBy is null ? "SYSTEM" : "MANUAL_REGISTRATION",
+            row.RegisteredBy is null
+                ? TrainingOriginCodes.System
+                : TrainingOriginCodes.ManualRegistration,
             row.RegisteredBy,
             row.CertificateFileId
         );
