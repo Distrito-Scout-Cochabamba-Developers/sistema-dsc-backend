@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using DSC.Application.Commands;
+using DSC.Domain.Exceptions;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
@@ -21,26 +22,65 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
     {
         Authenticate(Sara);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE");
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
         var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = cancel
             ? client.PostAsync("/api/v1/admin/sessions/900/cancel", null)
-            : client.PutAsJsonAsync("/api/v1/admin/sessions/900", new
-            {
-                schedules = new[]
+            : client.PutAsJsonAsync(
+                "/api/v1/admin/sessions/900",
+                new
                 {
-                    new { id = 901, partNumber = 1, sessionDate = "2026-11-26", startTime = "09:00", endTime = "12:00" },
-                    new { id = 902, partNumber = 2, sessionDate = "2026-12-03", startTime = "09:00", endTime = "12:00" },
-                    new { id = 903, partNumber = 3, sessionDate = "2026-12-11", startTime = "09:00", endTime = "12:00" },
-                },
-            });
+                    schedules = new[]
+                    {
+                        new
+                        {
+                            id = 901,
+                            partNumber = 1,
+                            sessionDate = "2026-11-26",
+                            startTime = "09:00",
+                            endTime = "12:00",
+                        },
+                        new
+                        {
+                            id = 902,
+                            partNumber = 2,
+                            sessionDate = "2026-12-03",
+                            startTime = "09:00",
+                            endTime = "12:00",
+                        },
+                        new
+                        {
+                            id = 903,
+                            partNumber = 3,
+                            sessionDate = "2026-12-11",
+                            startTime = "09:00",
+                            endTime = "12:00",
+                        },
+                    },
+                }
+            );
         await AssertBlockedByAsync(blocker);
-        await db.Database.ExecuteSqlRawAsync("INSERT INTO attendance_list (training_module_schedule_id, recorded_by_user_id, recorded_at) VALUES (902, 803, '2026-12-03T16:00:00Z')");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO attendance_list (training_module_schedule_id, recorded_by_user_id, recorded_at) VALUES (902, 803, '2026-12-03T16:00:00Z')"
+        );
         await transaction.CommitAsync();
         using var response = await pending;
         Assert.Equal(cancel ? HttpStatusCode.OK : HttpStatusCode.Conflict, response.StatusCode);
-        Assert.True(await db.AttendanceLists.AsNoTracking().AnyAsync(x => x.TrainingModuleScheduleId == TodaySchedule));
-        Assert.Equal(new DateOnly(2026, 12, 10), (await db.TrainingModuleSchedules.AsNoTracking().SingleAsync(x => x.Id == FutureSchedule)).SessionDate);
+        Assert.True(
+            await db
+                .AttendanceLists.AsNoTracking()
+                .AnyAsync(x => x.TrainingModuleScheduleId == TodaySchedule)
+        );
+        Assert.Equal(
+            new DateOnly(2026, 12, 10),
+            (
+                await db
+                    .TrainingModuleSchedules.AsNoTracking()
+                    .SingleAsync(x => x.Id == FutureSchedule)
+            ).SessionDate
+        );
     }
 
     [Fact]
@@ -48,16 +88,27 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
     {
         Authenticate(Sara);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE");
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
         var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = RecordAsync(TodaySchedule, AllOf(true, true, true));
         await AssertBlockedByAsync(blocker);
-        await db.Database.ExecuteSqlRawAsync("UPDATE training_module_schedule SET session_date = '2026-12-11' WHERE id = 903");
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE training_module_schedule SET session_date = '2026-12-11' WHERE id = 903"
+        );
         await transaction.CommitAsync();
         using var response = await pending;
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.True((await GetListAsync(TodaySchedule)).IsRecorded);
-        Assert.Equal(new DateOnly(2026, 12, 11), (await db.TrainingModuleSchedules.AsNoTracking().SingleAsync(x => x.Id == FutureSchedule)).SessionDate);
+        Assert.Equal(
+            new DateOnly(2026, 12, 11),
+            (
+                await db
+                    .TrainingModuleSchedules.AsNoTracking()
+                    .SingleAsync(x => x.Id == FutureSchedule)
+            ).SessionDate
+        );
     }
 
     [Fact]
@@ -65,15 +116,23 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
     {
         Authenticate(Sara);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE");
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
         var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = RecordAsync(TodaySchedule, AllOf(true, true, true));
         await AssertBlockedByAsync(blocker);
-        await db.Database.ExecuteSqlRawAsync("UPDATE training_module_session SET training_module_session_status_id = 92 WHERE id = 900");
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE training_module_session SET training_module_session_status_id = 92 WHERE id = 900"
+        );
         await transaction.CommitAsync();
         using var response = await pending;
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.False(await db.AttendanceLists.AsNoTracking().AnyAsync(x => x.TrainingModuleScheduleId == TodaySchedule));
+        Assert.False(
+            await db
+                .AttendanceLists.AsNoTracking()
+                .AnyAsync(x => x.TrainingModuleScheduleId == TodaySchedule)
+        );
     }
 
     private async Task AssertBlockedByAsync(int blocker)
@@ -81,7 +140,10 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await using var connection = new NpgsqlConnection(db.Database.GetConnectionString());
         await connection.OpenAsync(timeout.Token);
-        await using var command = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @pid = ANY(pg_blocking_pids(pid)))", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @pid = ANY(pg_blocking_pids(pid)))",
+            connection
+        );
         command.Parameters.AddWithValue("pid", blocker);
         while (!(bool)(await command.ExecuteScalarAsync(timeout.Token))!)
             await Task.Delay(25, timeout.Token);
@@ -92,7 +154,9 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
     [InlineData(true)]
     public async Task EnrollmentChannelsRejectRecordedAttendance(bool secretariat)
     {
-        await db.Database.ExecuteSqlRawAsync("UPDATE person SET formation_condition = 'LEADER' WHERE id = 701");
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE person SET formation_condition = 'LEADER' WHERE id = 701"
+        );
         Authenticate(Sara);
         using var recorded = await RecordAsync(TodaySchedule, AllOf(true, true, true));
         Assert.Equal(HttpStatusCode.Created, recorded.StatusCode);
@@ -102,7 +166,11 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
             : $"/api/v1/calendar/sessions/{Programming}/enrollments";
         using var response = await client.PostAsync(url, null);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.False(await db.TrainingModuleEnrollments.AnyAsync(e => e.PersonId == Diego.PersonId && e.TrainingModuleSessionId == Programming));
+        Assert.False(
+            await db.TrainingModuleEnrollments.AnyAsync(e =>
+                e.PersonId == Diego.PersonId && e.TrainingModuleSessionId == Programming
+            )
+        );
     }
 
     [Fact]
@@ -116,7 +184,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
             new TrainingModuleSessionRepository(db),
             new UnitOfWork(db)
         );
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAsync<EnrollmentConflictException>(() =>
             handler.HandleAsync(
                 new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null, false)
             )
@@ -170,7 +238,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
             "INSERT INTO attendance_list (training_module_schedule_id, recorded_by_user_id, recorded_at) VALUES (902, 803, '2026-12-03T16:00:00Z')"
         );
         await transaction.CommitAsync();
-        var error = Assert.IsType<InvalidOperationException>(await attempt);
+        var error = Assert.IsType<EnrollmentConflictException>(await attempt);
         Assert.Contains("asistencia", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 

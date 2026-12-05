@@ -329,7 +329,7 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             );
 
         if (await HasRecordedAttendanceAsync(request.SessionId, cancellationToken))
-            throw new InvalidOperationException(
+            throw new EnrollmentConflictException(
                 "No se permiten inscripciones cuando ya se anotó asistencia en la programación."
             );
 
