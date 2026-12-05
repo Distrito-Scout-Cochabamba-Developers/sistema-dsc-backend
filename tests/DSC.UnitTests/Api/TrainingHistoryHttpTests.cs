@@ -87,7 +87,6 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
 
     private sealed record ModuleEntry(
         long ModuleId,
-        string ModuleCode,
         string ModuleName,
         string[] LineCodes,
         string Kind,
@@ -156,7 +155,6 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         var history = await GetAsync(MePath);
 
         var intro = history.Modules.Single(m => m.ModuleId == IntroModule);
-        Assert.Equal("900", intro.ModuleCode);
         Assert.Equal("Introducción al Programa", intro.ModuleName);
         Assert.Equal(["PJ"], intro.LineCodes);
         Assert.Equal("MANDATORY", intro.Kind);
@@ -168,6 +166,21 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         Assert.Equal("SYSTEM", intro.Origin);
         Assert.Null(intro.RegisteredBy);
         Assert.Null(intro.CertificateFileId);
+    }
+
+    [Fact]
+    public async Task ModulesAreIdentifiedByIdAndNameWithoutModuleCode()
+    {
+        await FinishProgrammingAsync();
+        Authenticate(Ana);
+
+        using var response = await client.GetAsync(MePath);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.All(
+            json.RootElement.GetProperty("modules").EnumerateArray(),
+            module => Assert.False(module.TryGetProperty("moduleCode", out _))
+        );
     }
 
     [Fact]

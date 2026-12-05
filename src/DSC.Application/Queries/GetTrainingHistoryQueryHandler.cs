@@ -63,7 +63,6 @@ public class GetTrainingHistoryQueryHandler(
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
-            row.ModuleId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             row.ModuleName,
             row.LineCodes,
             mandatory ? TrainingModuleKindCodes.Mandatory : TrainingModuleKindCodes.Voluntary,
