@@ -58,6 +58,7 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
     );
 
     protected ScoutDbContext db = null!;
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     protected WebApplication app = null!;
     protected HttpClient client = null!;
 
@@ -115,7 +116,8 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase(seed: false);
+        dbLease = await postgres.CreateDatabase(seed: false);
+        db = dbLease.Context;
         await SeedAsync();
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Testing" }
@@ -164,7 +166,7 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
     {
         client.Dispose();
         await app.DisposeAsync();
-        await db.DisposeAsync();
+        await dbLease.DisposeAsync();
     }
 
     private Task SeedAsync() =>
