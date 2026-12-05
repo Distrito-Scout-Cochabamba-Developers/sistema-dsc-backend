@@ -46,6 +46,15 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == scheduleId, cancellationToken);
 
+    public Task<TrainingModuleSchedule?> FindScheduleForAccessAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    ) =>
+        WithProgramming()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == scheduleId, cancellationToken);
+
     public Task<AttendanceList?> FindByScheduleAsync(
         long scheduleId,
         CancellationToken cancellationToken

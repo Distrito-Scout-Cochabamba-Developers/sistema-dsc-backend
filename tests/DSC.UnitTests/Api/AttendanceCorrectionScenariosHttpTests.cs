@@ -16,6 +16,20 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
     : AttendanceListHttpHost(postgres)
 {
     [Fact]
+    public async Task UnauthorizedAttendanceDoesNotWaitForProgrammingLock()
+    {
+        Authenticate(Ana);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var response = await RecordAsync(TodaySchedule, AllOf(true, true, true))
+            .WaitAsync(timeout.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CapacityExpansionWaitsForCancellationAndRejectsCancelledSession()
     {
         await using var transaction = await db.Database.BeginTransactionAsync();

@@ -6,6 +6,11 @@ public interface IAttendanceListRepository
 {
     Task LockProgrammingForScheduleAsync(long scheduleId, CancellationToken cancellationToken);
 
+    Task<TrainingModuleSchedule?> FindScheduleForAccessAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    );
+
     /// <summary>Sesión con módulo, estado, disertantes e inscritos (con su persona) de la programación.</summary>
     Task<TrainingModuleSchedule?> FindScheduleAsync(
         long scheduleId,

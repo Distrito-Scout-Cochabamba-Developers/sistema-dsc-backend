@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Application.Queries;
@@ -19,8 +20,14 @@ public class RecordAttendanceListCommandHandler(
         long scheduleId,
         RecordAttendanceListDto? request,
         CancellationToken cancellationToken = default
-    ) =>
-        await unitOfWork.ExecuteInTransactionAsync(
+    )
+    {
+        var initial =
+            await repository.FindScheduleForAccessAsync(scheduleId, cancellationToken)
+            ?? throw new KeyNotFoundException("No se encontró la sesión.");
+        if (!AttendanceListAccess.CanRecord(currentUser, initial))
+            throw new ResourceAccessDeniedException();
+        return await unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
                 await repository.LockProgrammingForScheduleAsync(scheduleId, token);
@@ -53,6 +60,7 @@ public class RecordAttendanceListCommandHandler(
             },
             cancellationToken
         );
+    }
 
     private static List<(long EnrollmentId, bool Present)> ReadPresence(
         RecordAttendanceListDto? request
