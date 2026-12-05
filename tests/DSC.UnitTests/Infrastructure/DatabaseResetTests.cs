@@ -11,7 +11,8 @@ public class DatabaseResetTests(RequirementsPostgres postgres)
     [Fact]
     public async Task Reset_DropsExistingDataAndLeavesEveryMigrationApplied()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         db.ScoutGroups.Add(new ScoutGroup { Name = "Grupo previo", IsActive = true });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

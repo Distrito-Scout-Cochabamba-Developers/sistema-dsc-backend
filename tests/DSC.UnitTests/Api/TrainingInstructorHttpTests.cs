@@ -37,6 +37,8 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
     private const string CalendarUrl = "/api/v1/calendar/sessions";
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
 
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
+
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -48,7 +50,8 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase();
+        dbLease = await postgres.CreateDatabase();
+        db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
 
@@ -339,7 +342,11 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
     public async Task MigrationPreservesHistoricalInstructorsAndBackfillsUserId()
     {
         const string previous = "20261124235959_AddFormationCondition";
-        await using var historical = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var historicalLease = await postgres.CreateDatabase(
+            migrate: false,
+            seed: false
+        );
+        var historical = historicalLease.Context;
         var migrator = historical.GetService<IMigrator>();
         await migrator.MigrateAsync(previous);
 
@@ -393,6 +400,6 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
         if (app is not null)
             await app.DisposeAsync();
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
     }
 }

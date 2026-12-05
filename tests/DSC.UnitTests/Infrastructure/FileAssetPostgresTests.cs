@@ -58,7 +58,8 @@ public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDis
     [Fact]
     public async Task SavedFileIsPersistedWithPurposeHashAndUploaderAndCanBeReadBack()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var userId = await CreateUserAsync(db);
         var bytes = "%PDF-1.7 contenido"u8.ToArray();
 
@@ -79,7 +80,8 @@ public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDis
     [Fact]
     public async Task WhenTheRecordCannotBeSavedThePhysicalFileIsRemoved()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
 
         // Usuario inexistente: la clave foránea rechaza el registro después de escribir el archivo.
         await Assert.ThrowsAnyAsync<DbUpdateException>(() =>
@@ -99,7 +101,8 @@ public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDis
     [Fact]
     public async Task PurposeColumnIsRequiredAndAdditive()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
 
         var column = await db
             .Database.SqlQueryRaw<string>(

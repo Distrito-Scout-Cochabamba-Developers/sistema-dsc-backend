@@ -13,7 +13,8 @@ public class LeaderBranchQueryTests(RequirementsPostgres postgres)
     [Fact]
     public async Task WithoutACurrentPrimaryRecordTheCurrentBranchIsEmpty()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var leader = await SeedLeaderAsync(db, "9100209");
         await AddRecordAsync(db, leader, "CUBS", "2018-01-01", "2019-12-31", isPrimary: true);
         await AddRecordAsync(db, leader, "SCOUTS", "2020-01-01", null, isPrimary: false);
@@ -24,7 +25,8 @@ public class LeaderBranchQueryTests(RequirementsPostgres postgres)
     [Fact]
     public async Task PastBranchesAreTheDistinctBranchesOfTheLeadersOwnClosedRecords()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var leader = await SeedLeaderAsync(db, "9100209");
         var otherLeader = await SeedLeaderAsync(db, "9100210");
         await AddRecordAsync(db, leader, "SCOUTS", "2012-01-01", "2013-12-31", isPrimary: true);
@@ -49,7 +51,8 @@ public class LeaderBranchQueryTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ALeaderWithoutHistoryHasNoBranches()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var leader = await SeedLeaderAsync(db, "9100209");
         var query = new LeaderBranchQuery(db);
 

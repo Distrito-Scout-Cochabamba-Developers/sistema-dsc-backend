@@ -42,6 +42,8 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
     private const string Calendar = "/api/v1/calendar/sessions";
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
 
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
+
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -305,7 +307,8 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase();
+        dbLease = await postgres.CreateDatabase();
+        db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
 
@@ -952,6 +955,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
         if (app is not null)
             await app.DisposeAsync();
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
     }
 }

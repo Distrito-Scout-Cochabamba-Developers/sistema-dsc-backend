@@ -23,7 +23,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task SharedHandlerJoinsAmbientTransactionAndRollsBackPersonAndEnrollment()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 1);
         await using var transaction = await db.Database.BeginTransactionAsync(
             IsolationLevel.ReadCommitted
@@ -40,7 +41,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnrollmentWaitsForCapacityExpansionAndUsesNewCapacity()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 0);
         var person = await AddPersonAsync(db, fixture.PersonStatusId, "9920001", "Dalia");
         await using var expanding = postgres.Open(db.Database.GetConnectionString()!);
@@ -61,7 +63,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task OldRepeatableReadSnapshotCannotEnrollPastCapacity()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 1);
         var first = await AddPersonAsync(db, fixture.PersonStatusId, "9900001", "Alba");
         var second = await AddPersonAsync(db, fixture.PersonStatusId, "9900002", "Bruno");
@@ -85,7 +88,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ConcurrentEnrollmentWaitsForTheSessionLockAndLosesTheLastSeat()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 1);
         var first = await AddPersonAsync(db, fixture.PersonStatusId, "9600001", "Iván");
         var second = await AddPersonAsync(db, fixture.PersonStatusId, "9600002", "Julia");
@@ -139,7 +143,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnrollmentJoinsTheAmbientTransactionAndRollsBackWithIt()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 3);
         var person = await AddPersonAsync(db, fixture.PersonStatusId, "9700001", "Karen");
         var unitOfWork = new UnitOfWork(db);
@@ -176,7 +181,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ForeignPersistenceErrorsAreNotReportedAsDuplicates()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var fixture = await SeedAsync(db, capacity: 3);
         var unitOfWork = new UnitOfWork(db);
         var repository = new TrainingModuleSessionRepository(db);
@@ -212,7 +218,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     [Fact]
     public async Task TwoIndependentConnectionsCompeteForTheLastSeat()
     {
-        await using var firstDb = await postgres.CreateDatabase();
+        await using var firstDbLease = await postgres.CreateDatabase();
+        var firstDb = firstDbLease.Context;
         var fixture = await SeedAsync(firstDb, capacity: 1);
         var first = await AddPersonAsync(firstDb, fixture.PersonStatusId, "9800001", "Luis");
         var second = await AddPersonAsync(firstDb, fixture.PersonStatusId, "9800002", "Marta");

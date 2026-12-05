@@ -34,6 +34,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     private const string Calendar = "/api/v1/calendar/sessions";
     private const string Create = "/api/v1/admin/modules/1/sessions";
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -41,7 +42,8 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase();
+        dbLease = await postgres.CreateDatabase();
+        db = dbLease.Context;
         facility = new Facility
         {
             FacilityType = new FacilityType { Code = "TEST", Name = "Sede ficticia" },
@@ -209,7 +211,11 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     public async Task RoverModalityMigrationLeavesHistoricalEnrollmentUnknown()
     {
         const string previous = "20261124060906_AddAccountActivation";
-        await using var historical = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var historicalLease = await postgres.CreateDatabase(
+            migrate: false,
+            seed: false
+        );
+        var historical = historicalLease.Context;
         var migrator = historical.GetService<IMigrator>();
         await migrator.MigrateAsync(previous);
         await historical.Database.ExecuteSqlRawAsync(
@@ -231,7 +237,11 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     public async Task DeploymentSqlPreservesHistoricalLimitsFromTheFirstBlockWithAFacility()
     {
         const string previous = "20261113165822_RemoveTrainingModuleCodeAndAddNameUniqueIndex";
-        await using var historical = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var historicalLease = await postgres.CreateDatabase(
+            migrate: false,
+            seed: false
+        );
+        var historical = historicalLease.Context;
         var migrator = historical.GetService<IMigrator>();
         await migrator.MigrateAsync(previous);
         await historical.Database.ExecuteSqlRawAsync(
@@ -274,7 +284,8 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     [Fact]
     public async Task CompleteDeploymentSqlInitializesAnEmptyDatabase()
     {
-        await using var empty = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var emptyLease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var empty = emptyLease.Context;
         var sql = empty
             .GetService<IMigrator>()
             .GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
@@ -319,6 +330,6 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         if (app is not null)
             await app.DisposeAsync();
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
     }
 }

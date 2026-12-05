@@ -36,13 +36,15 @@ public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) :
     );
     private static WriteTrainingLevelRequirementsDto Valid =>
         new(12, 2, ScoutTrainingCatalog.MandatoryIds);
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase();
+        dbLease = await postgres.CreateDatabase();
+        db = dbLease.Context;
         // Contrato HTTP aislado: usa PostgreSQL real, no ejecuta Program ni carga .env.
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Testing" }
@@ -288,7 +290,7 @@ public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) :
         finally
         {
             if (db is not null)
-                await db.DisposeAsync();
+                await dbLease.DisposeAsync();
         }
     }
 }

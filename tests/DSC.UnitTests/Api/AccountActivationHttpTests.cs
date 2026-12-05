@@ -27,6 +27,7 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
     private const string Activation = "/api/v1/auth/activate";
     private const string Password = "Contraseña ficticia 162";
     private const string Username = "cuenta-ficticia-162";
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -35,7 +36,8 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase(seed: false);
+        dbLease = await postgres.CreateDatabase(seed: false);
+        db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
         var pending = await db.UserStatuses.SingleAsync(x => x.Code == "PENDING_VERIFICATION");
@@ -314,7 +316,7 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
         if (app is not null)
             await app.DisposeAsync();
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
     }
 
     private sealed class ActivationClock : TimeProvider

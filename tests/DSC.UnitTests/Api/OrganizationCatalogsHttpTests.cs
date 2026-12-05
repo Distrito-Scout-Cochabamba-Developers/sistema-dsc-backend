@@ -31,6 +31,7 @@ public class OrganizationCatalogsHttpTests(RequirementsPostgres postgres) : IAsy
     private static readonly SymmetricSecurityKey Key = new(
         Encoding.UTF8.GetBytes("test-only-key-not-a-production-secret-1234567890")
     );
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -43,7 +44,8 @@ public class OrganizationCatalogsHttpTests(RequirementsPostgres postgres) : IAsy
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase(seed: false);
+        dbLease = await postgres.CreateDatabase(seed: false);
+        db = dbLease.Context;
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Testing" }
         );
@@ -89,7 +91,7 @@ public class OrganizationCatalogsHttpTests(RequirementsPostgres postgres) : IAsy
     {
         client.Dispose();
         await app.DisposeAsync();
-        await db.DisposeAsync();
+        await dbLease.DisposeAsync();
     }
 
     private void AuthenticateAsLeader()

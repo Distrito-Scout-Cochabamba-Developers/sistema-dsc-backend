@@ -12,7 +12,8 @@ public class BranchHistoryRepositoryTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ConcurrentSecondCurrentPrimary_IsTranslatedToCurrentPrimaryBranchExists()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         await db.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO scout_group (name) VALUES ('Tunari');

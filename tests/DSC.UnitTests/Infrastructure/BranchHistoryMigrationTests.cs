@@ -11,7 +11,9 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task FreshInstallHasTheFourBranchesWithStableCodes()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var db = dbLease.Context;
+        await db.Database.MigrateAsync();
 
         var branches = await db
             .Branches.OrderBy(b => b.Id)
@@ -32,7 +34,8 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task APersonCannotHaveTwoCurrentPrimaryRecords()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var personId = await SeedHistoryCatalogsAsync(db);
         await InsertRecordAsync(db, personId, "2020-01-01", null, isPrimary: true);
 
@@ -46,7 +49,8 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ClosedAndNonPrimaryRecordsCoexistWithTheCurrentPrimary()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var personId = await SeedHistoryCatalogsAsync(db);
         await InsertRecordAsync(db, personId, "2018-01-01", "2019-12-31", isPrimary: true);
         await InsertRecordAsync(db, personId, "2020-01-01", null, isPrimary: true);
@@ -58,7 +62,8 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EndDateBeforeStartDateIsRejected()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var personId = await SeedHistoryCatalogsAsync(db);
 
         var ex = await Assert.ThrowsAsync<PostgresException>(() =>
@@ -71,7 +76,8 @@ public class BranchHistoryMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task APositionRequiresADescription()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
 
         var ex = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlRawAsync(
