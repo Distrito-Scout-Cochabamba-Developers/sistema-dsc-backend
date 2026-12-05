@@ -21,7 +21,8 @@ public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ConfigureInsigniaDeMadera_ReadsTwelveTotalTwoMinimumAndFourEligibleModules()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         await new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
         ).HandleAsync(
@@ -67,7 +68,8 @@ public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ReplaceSelection_TrimsCodesAndRepeatedWritesDoNotAccumulateModules()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var handler = new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
         );
@@ -95,7 +97,8 @@ public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ClearModuleCriterion_ReturnsExplicitZeroConfigurationRatherThanUnconfiguredLevel()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var handler = new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
         );
@@ -122,7 +125,8 @@ public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
         WriteTrainingLevelRequirementsDto request
     )
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         var handler = new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
         );
@@ -164,6 +168,8 @@ public sealed class RequirementsPostgres : IDisposable
         ?? @"C:\Program Files\PostgreSQL\17\bin";
     private readonly string connection;
     private bool started;
+    private bool templateReady;
+    private readonly SemaphoreSlim templateLock = new(1, 1);
 
     public RequirementsPostgres()
     {
@@ -172,27 +178,35 @@ public sealed class RequirementsPostgres : IDisposable
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
-        Run(
-            "initdb",
-            "-D",
-            Path.Combine(directory, "data"),
-            "-U",
-            "postgres",
-            "--auth=trust",
-            "--encoding=UTF8",
-            "--no-locale"
-        );
-        Run(
-            "pg_ctl",
-            "-D",
-            Path.Combine(directory, "data"),
-            "-l",
-            Path.Combine(directory, "postgres.log"),
-            "-o",
-            $"-h 127.0.0.1 -p {port}",
-            "-w",
-            "start"
-        );
+        try
+        {
+            Run(
+                "initdb",
+                "-D",
+                Path.Combine(directory, "data"),
+                "-U",
+                "postgres",
+                "--auth=trust",
+                "--encoding=UTF8",
+                "--no-locale"
+            );
+            Run(
+                "pg_ctl",
+                "-D",
+                Path.Combine(directory, "data"),
+                "-l",
+                Path.Combine(directory, "postgres.log"),
+                "-o",
+                $"-h 127.0.0.1 -p {port}",
+                "-w",
+                "start"
+            );
+        }
+        catch
+        {
+            Console.Error.WriteLine($"PostgreSQL startup failed; artifacts retained: {directory}");
+            throw;
+        }
         started = true;
         connection =
             $"Host=127.0.0.1;Port={port};Username=postgres;Database=postgres;Pooling=false;Timeout=10";
@@ -202,7 +216,9 @@ public sealed class RequirementsPostgres : IDisposable
 
     private void Run(string name, int timeoutMs, params string[] arguments)
     {
-        var info = new ProcessStartInfo(Path.Combine(bin, name + ".exe"))
+        var info = new ProcessStartInfo(
+            Path.Combine(bin, name + (OperatingSystem.IsWindows() ? ".exe" : ""))
+        )
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -216,7 +232,7 @@ public sealed class RequirementsPostgres : IDisposable
         var error = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(timeoutMs))
         {
-            process.Kill(entireProcessTree: true);
+            process.Kill();
             throw new TimeoutException($"{name} timed out. Artifacts: {directory}");
         }
         if (process.ExitCode != 0)
@@ -232,30 +248,111 @@ public sealed class RequirementsPostgres : IDisposable
                 .Options
         );
 
-    internal async Task<ScoutDbContext> CreateDatabase(bool migrate = true, bool seed = true)
+    internal async Task<DatabaseLease> CreateDatabase(bool migrate = true, bool seed = true)
     {
+        if (migrate)
+        {
+            await templateLock.WaitAsync();
+            try
+            {
+                if (!templateReady)
+                {
+                    await using var admin = new NpgsqlConnection(connection);
+                    await admin.OpenAsync();
+                    await using var create = new NpgsqlCommand(
+                        "CREATE DATABASE requirements_template",
+                        admin
+                    );
+                    await create.ExecuteNonQueryAsync();
+                    try
+                    {
+                        await using var template = Open(
+                            new NpgsqlConnectionStringBuilder(connection)
+                            {
+                                Database = "requirements_template",
+                            }.ConnectionString
+                        );
+                        await template.Database.MigrateAsync();
+                        templateReady = true;
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            await using var drop = new NpgsqlCommand(
+                                "DROP DATABASE IF EXISTS requirements_template WITH (FORCE)",
+                                admin
+                            );
+                            await drop.ExecuteNonQueryAsync();
+                        }
+                        catch (Exception cleanup)
+                        {
+                            Console.Error.WriteLine($"Template cleanup failed: {cleanup}");
+                        }
+                        throw;
+                    }
+                }
+            }
+            finally
+            {
+                templateLock.Release();
+            }
+        }
         var name = "requirements_" + Guid.NewGuid().ToString("N");
         await using (var admin = new NpgsqlConnection(connection))
         {
             await admin.OpenAsync();
-            await using var command = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
+            await using var command = new NpgsqlCommand(
+                $"CREATE DATABASE {name}" + (migrate ? " TEMPLATE requirements_template" : ""),
+                admin
+            );
             await command.ExecuteNonQueryAsync();
         }
-        var db = Open(
-            new NpgsqlConnectionStringBuilder(connection) { Database = name }.ConnectionString
-        );
+        var databaseConnection = new NpgsqlConnectionStringBuilder(connection)
+        {
+            Database = name,
+        }.ConnectionString;
+        var db = Open(databaseConnection);
+        var lease = new DatabaseLease(db, connection, name);
         try
         {
-            if (migrate)
-                await db.Database.MigrateAsync();
             if (seed)
                 await Seed(db);
-            return db;
+            return lease;
         }
         catch
         {
-            await db.DisposeAsync();
+            try
+            {
+                await lease.DisposeAsync();
+            }
+            catch (Exception cleanup)
+            {
+                Console.Error.WriteLine($"Database cleanup failed: {cleanup}");
+            }
             throw;
+        }
+    }
+
+    internal sealed class DatabaseLease(ScoutDbContext context, string adminConnection, string name)
+        : IAsyncDisposable
+    {
+        private bool disposed;
+        public ScoutDbContext Context { get; } = context;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (disposed)
+                return;
+            await Context.DisposeAsync();
+            await using var admin = new NpgsqlConnection(adminConnection);
+            await admin.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                $"DROP DATABASE IF EXISTS {name} WITH (FORCE)",
+                admin
+            );
+            await command.ExecuteNonQueryAsync();
+            disposed = true;
         }
     }
 
@@ -295,10 +392,7 @@ public sealed class RequirementsPostgres : IDisposable
         db.ChangeTracker.Clear();
     }
 
-    // En Windows el postmaster puede quedar esperando a un backend que no llegó a iniciar
-    // ("could not reserve shared memory region ... error code 487" en postgres.log), de modo que
-    // un apagado "fast" nunca termina. Se escala: fast, immediate y, solo para el PID de ESTE clúster
-    // (postmaster.pid de su propio data dir), terminación del árbol de procesos. Nunca se tocan otros clústeres.
+    // Si pg_ctl no confirma la parada, conservar el clúster; nunca terminar un PID reutilizable.
     private void Stop()
     {
         var data = Path.Combine(directory, "data");
@@ -316,27 +410,9 @@ public sealed class RequirementsPostgres : IDisposable
                 );
             }
         }
-        var pidFile = Path.Combine(data, "postmaster.pid");
-        if (!File.Exists(pidFile))
-            return;
-        if (!int.TryParse(File.ReadLines(pidFile).First(), out var pid))
-            throw new InvalidOperationException($"postmaster.pid ilegible. Artifacts: {directory}");
-        try
-        {
-            using var postmaster = Process.GetProcessById(pid);
-            postmaster.Kill(entireProcessTree: true);
-            if (!postmaster.WaitForExit(30_000))
-                throw new TimeoutException(
-                    $"postmaster {pid} did not exit. Artifacts: {directory}"
-                );
-            Console.WriteLine(
-                $"postmaster {pid} of {directory} was force-terminated after pg_ctl stop failed."
-            );
-        }
-        catch (ArgumentException)
-        {
-            // El proceso ya no existe.
-        }
+        throw new InvalidOperationException(
+            $"Cannot verify PostgreSQL stopped. Artifacts: {directory}"
+        );
     }
 
     public void Dispose()
@@ -346,6 +422,17 @@ public sealed class RequirementsPostgres : IDisposable
             started = false;
             Stop();
         }
-        Console.WriteLine($"PostgreSQL stopped. Local test artifacts: {directory}");
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+                break;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                Thread.Sleep(250);
+            }
+        }
     }
 }

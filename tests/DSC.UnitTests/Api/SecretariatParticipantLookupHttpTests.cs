@@ -386,7 +386,8 @@ public class SecretariatParticipantLookupPostgresTests(RequirementsPostgres post
     [Fact]
     public async Task Lookup_UsesMappedRelationshipsAndCaseInsensitiveExtension()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
         db.Persons.AddRange(

@@ -25,7 +25,8 @@ public class ScoutCatalogSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task Seed_CreatesActiveScoutGroupsAndPositionsFromTheManifest()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
 
         await ScoutCatalogSeeder.SeedAsync(db, DevManifest());
 
@@ -43,7 +44,8 @@ public class ScoutCatalogSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task Seed_IsIdempotentAndKeepsExistingRows()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         var manifest = new ScoutCatalogManifest
         {
             ScoutGroups = [new() { Name = "La Salle" }, new() { Name = "Tunari" }],

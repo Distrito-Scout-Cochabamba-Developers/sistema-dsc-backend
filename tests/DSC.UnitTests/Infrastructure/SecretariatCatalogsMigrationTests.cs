@@ -13,7 +13,8 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task FreshInstallHasCatalogsWithIdentifiersUsedByDigitalAttendance()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         Assert.Equal(1, (await db.PersonStatuses.SingleAsync(x => x.Code == "ACTIVE")).Id);
         Assert.Equal(1, (await db.ContactPurposeTypes.SingleAsync(x => x.Code == "PERSONAL")).Id);
         Assert.Equal(
@@ -26,7 +27,8 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task BothAltaRepositoriesFailWithCatalogMissingWhenACatalogCodeIsAbsent()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         await db.Database.ExecuteSqlRawAsync(
             "DELETE FROM contact_purpose_type WHERE code = 'PERSONAL'"
         );
@@ -57,7 +59,8 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task MigrationRejectsDuplicatePersonCiWithoutExtension()
     {
-        await using var db = await postgres.CreateDatabase(seed: false);
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO person (id_card, first_name, first_last_name, person_status_id) VALUES ('9100061','A','B',1)"
         );
@@ -83,7 +86,8 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
     [Fact]
     public async Task MigrationFailsWithClearMessageWhenPersonCiIsDuplicatedAndDoesNotPrintTheCi()
     {
-        await using var db = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var dbLease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var db = dbLease.Context;
         await MigrateToPreviousAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO person (id_card, first_name, first_last_name, person_status_id) SELECT '9100077', n, 'B', id FROM person_status, (VALUES ('A'), ('C')) v(n) WHERE code = 'TMP'"
@@ -111,7 +115,8 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
         string createIndex
     )
     {
-        await using var db = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var dbLease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var db = dbLease.Context;
         await MigrateToPreviousAsync(db);
         await db.Database.ExecuteSqlRawAsync(createIndex);
 

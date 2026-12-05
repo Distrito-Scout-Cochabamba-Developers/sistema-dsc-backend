@@ -35,6 +35,7 @@ namespace DSC.UnitTests.Api;
 public class SecretariatRoverEnrollmentHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -48,7 +49,8 @@ public class SecretariatRoverEnrollmentHttpTests(RequirementsPostgres postgres) 
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase();
+        dbLease = await postgres.CreateDatabase();
+        db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
         open = new TrainingModuleSessionStatus { Code = "OPEN", Name = "Abierta" };
@@ -529,6 +531,6 @@ public class SecretariatRoverEnrollmentHttpTests(RequirementsPostgres postgres) 
         if (app is not null)
             await app.DisposeAsync();
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
     }
 }

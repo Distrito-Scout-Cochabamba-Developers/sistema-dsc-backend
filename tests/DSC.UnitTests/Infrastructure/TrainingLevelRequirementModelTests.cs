@@ -26,7 +26,8 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
     [Fact]
     public async Task ConcurrentSelectionEdits_RejectStaleWriteInsteadOfMergingMandatoryModules()
     {
-        await using var first = await postgres.CreateDatabase();
+        await using var firstLease = await postgres.CreateDatabase();
+        var first = firstLease.Context;
         var repository = new TrainingLevelRepository(first);
         await new ConfigureTrainingLevelRequirementsCommandHandler(repository).HandleAsync(
             ScoutTrainingCatalog.LevelCode,
@@ -80,7 +81,8 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
         string sqlState
     )
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         await new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
         ).HandleAsync(
@@ -122,7 +124,8 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
         bool upgrade
     )
     {
-        await using var db = await postgres.CreateDatabase(migrate: false, seed: false);
+        await using var dbLease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var db = dbLease.Context;
         var migrator = db.GetService<IMigrator>();
         if (upgrade)
         {
@@ -190,7 +193,8 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
     [Fact]
     public async Task Reconfiguration_PreservesOtherCriteriaAndLeaderHistory()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         // Datos históricos completos: las FK reales deben aceptar la fixture.
         await db.Database.ExecuteSqlRawAsync(
             """

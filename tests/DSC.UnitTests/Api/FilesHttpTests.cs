@@ -49,6 +49,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
         Path.GetTempPath(),
         "dsc-files-http-" + Guid.NewGuid().ToString("N")
     );
+    private RequirementsPostgres.DatabaseLease dbLease = null!;
     private ScoutDbContext db = null!;
     private WebApplication app = null!;
     private HttpClient client = null!;
@@ -59,7 +60,8 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
 
     public async Task InitializeAsync()
     {
-        db = await postgres.CreateDatabase(seed: false);
+        dbLease = await postgres.CreateDatabase(seed: false);
+        db = dbLease.Context;
         uploader = await CreateUserAsync("subida-196-a", "99000196");
         other = await CreateUserAsync("subida-196-b", "99000197");
 
@@ -122,7 +124,7 @@ public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifeti
             await app.DisposeAsync();
         }
         if (db is not null)
-            await db.DisposeAsync();
+            await dbLease.DisposeAsync();
         if (Directory.Exists(root))
             Directory.Delete(root, recursive: true);
     }

@@ -17,7 +17,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_CreatesDistrictTrainingManagerWithItsDisplayName()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
 
         var created = await RoleSeeder.EnsureRolesAsync(db, [Code]);
 
@@ -30,7 +31,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_CreatesEveryCatalogRoleWithItsDisplayNameEvenIfNoManifestUserHasIt()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
 
         var created = await RoleSeeder.EnsureRolesAsync(db, []);
 
@@ -46,7 +48,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_GivesTheSecretariatItsGlossaryName()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
 
         await RoleSeeder.EnsureRolesAsync(db, []);
 
@@ -59,7 +62,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_RenamesAnExistingCatalogRoleToItsDisplayNameWithoutReturningIt()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         db.Roles.Add(
             new Role
             {
@@ -84,7 +88,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_SecondRunCreatesAndChangesNothing()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         db.Roles.Add(new Role { Code = Code, Name = "Nombre previo" });
         await db.SaveChangesAsync();
 
@@ -103,7 +108,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_KeepsTheNameOfAnExistingRoleOutsideTheCatalog()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         db.Roles.Add(new Role { Code = "OUTSIDE_CATALOG_ROLE", Name = "Rol externo" });
         await db.SaveChangesAsync();
 
@@ -120,7 +126,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task EnsureRoles_UsesTheCodeAsNameForRolesWithoutDisplayName()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
 
         await RoleSeeder.EnsureRolesAsync(db, ["OUTSIDE_CATALOG_ROLE"]);
 
@@ -133,7 +140,8 @@ public class RoleSeederTests(RequirementsPostgres postgres)
     [Fact]
     public async Task SeededRole_CanBeAssignedToAUserAndShowsUpAsActiveRole()
     {
-        await using var db = await postgres.CreateDatabase();
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
         await db.Database.OpenConnectionAsync();
         await ((NpgsqlConnection)db.Database.GetDbConnection()).ReloadTypesAsync();
         var roles = await RoleSeeder.EnsureRolesAsync(db, [Code]);
