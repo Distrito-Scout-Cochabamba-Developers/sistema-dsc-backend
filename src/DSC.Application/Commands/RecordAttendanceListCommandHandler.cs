@@ -11,42 +11,48 @@ namespace DSC.Application.Commands;
 public class RecordAttendanceListCommandHandler(
     IAttendanceListRepository repository,
     ICurrentUser currentUser,
-    TimeProvider clock
+    TimeProvider clock,
+    IUnitOfWork unitOfWork
 )
 {
     public async Task<AttendanceListDto> HandleAsync(
         long scheduleId,
         RecordAttendanceListDto? request,
         CancellationToken cancellationToken = default
-    )
-    {
-        var schedule = await AttendanceSchedule.FindAuthorizedAsync(
-            scheduleId,
-            repository,
-            currentUser,
+    ) =>
+        await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                await repository.LockProgrammingForScheduleAsync(scheduleId, token);
+                var schedule = await AttendanceSchedule.FindAuthorizedAsync(
+                    scheduleId,
+                    repository,
+                    currentUser,
+                    cancellationToken
+                );
+                var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
+                if (await repository.FindByScheduleAsync(scheduleId, cancellationToken) is not null)
+                    throw new AttendanceAlreadyRecordedException();
+
+                var list = AttendanceList.Record(
+                    schedule,
+                    ReadPresence(request),
+                    userId,
+                    clock.GetUtcNow().UtcDateTime,
+                    clock.GetBoliviaToday()
+                );
+                repository.Add(list);
+                await repository.SaveAndRecalculateAsync(
+                    schedule.TrainingModuleSessionId,
+                    clock.GetUtcNow().UtcDateTime,
+                    cancellationToken
+                );
+
+                var recorded = await repository.FindByScheduleAsync(scheduleId, cancellationToken);
+                return AttendanceSchedule.ToDto(schedule, recorded, currentUser, clock);
+            },
             cancellationToken
         );
-        var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
-        if (await repository.FindByScheduleAsync(scheduleId, cancellationToken) is not null)
-            throw new AttendanceAlreadyRecordedException();
-
-        var list = AttendanceList.Record(
-            schedule,
-            ReadPresence(request),
-            userId,
-            clock.GetUtcNow().UtcDateTime,
-            clock.GetBoliviaToday()
-        );
-        repository.Add(list);
-        await repository.SaveAndRecalculateAsync(
-            schedule.TrainingModuleSessionId,
-            clock.GetUtcNow().UtcDateTime,
-            cancellationToken
-        );
-
-        var recorded = await repository.FindByScheduleAsync(scheduleId, cancellationToken);
-        return AttendanceSchedule.ToDto(schedule, recorded, currentUser, clock);
-    }
 
     private static List<(long EnrollmentId, bool Present)> ReadPresence(
         RecordAttendanceListDto? request

@@ -18,6 +18,8 @@ public record SessionEnrollmentRequest(
 
 public interface ITrainingModuleSessionRepository
 {
+    Task LockProgrammingAsync(long id, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
     Task<IReadOnlyList<TrainingModuleSession>> ListForCalendarAsync(
         DateOnly? from,
         DateOnly? to,

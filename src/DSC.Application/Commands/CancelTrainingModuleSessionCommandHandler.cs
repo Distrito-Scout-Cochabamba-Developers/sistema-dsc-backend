@@ -11,7 +11,8 @@ public record class CancelTrainingModuleSessionCommand(long SessionId, string? R
 public class CancelTrainingModuleSessionCommandHandler(
     ITrainingModuleSessionRepository sessionRepository,
     ICurrentUser? currentUser = null,
-    TimeProvider? timeProvider = null
+    TimeProvider? timeProvider = null,
+    IUnitOfWork? unitOfWork = null
 )
 {
     public const int MaxReasonLength = 255;
@@ -19,6 +20,23 @@ public class CancelTrainingModuleSessionCommandHandler(
     public async Task<AdminModuleSessionDto> HandleAsync(
         CancelTrainingModuleSessionCommand command,
         CancellationToken cancellationToken = default
+    )
+    {
+        if (unitOfWork is not null)
+            return await unitOfWork.ExecuteInTransactionAsync(
+                async token =>
+                {
+                    await sessionRepository.LockProgrammingAsync(command.SessionId, token);
+                    return await CancelAsync(command, token);
+                },
+                cancellationToken
+            );
+        return await CancelAsync(command, cancellationToken);
+    }
+
+    private async Task<AdminModuleSessionDto> CancelAsync(
+        CancelTrainingModuleSessionCommand command,
+        CancellationToken cancellationToken
     )
     {
         var trimmedReason = string.IsNullOrWhiteSpace(command.Reason)

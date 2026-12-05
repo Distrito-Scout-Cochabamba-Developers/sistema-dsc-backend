@@ -1,4 +1,5 @@
 using DSC.Application.DTOs;
+using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
@@ -13,12 +14,30 @@ public record class UpdateTrainingModuleSessionCommand(
 
 public class UpdateTrainingModuleSessionCommandHandler(
     ITrainingModuleSessionRepository sessionRepository,
-    TimeProvider? timeProvider = null
+    TimeProvider? timeProvider = null,
+    IUnitOfWork? unitOfWork = null
 )
 {
     public async Task<AdminModuleSessionDto> HandleAsync(
         UpdateTrainingModuleSessionCommand command,
         CancellationToken cancellationToken = default
+    )
+    {
+        if (unitOfWork is not null)
+            return await unitOfWork.ExecuteInTransactionAsync(
+                async token =>
+                {
+                    await sessionRepository.LockProgrammingAsync(command.SessionId, token);
+                    return await UpdateAsync(command, token);
+                },
+                cancellationToken
+            );
+        return await UpdateAsync(command, cancellationToken);
+    }
+
+    private async Task<AdminModuleSessionDto> UpdateAsync(
+        UpdateTrainingModuleSessionCommand command,
+        CancellationToken cancellationToken
     )
     {
         var clock = timeProvider ?? TimeProvider.System;
@@ -146,12 +165,18 @@ public class UpdateTrainingModuleSessionCommandHandler(
             );
         }
 
-        var changesScheduleStructure = matchedSchedules.Count != session.Schedules.Count
-            || matchedSchedules.Any(item => item.Existing is null
+        var changesScheduleStructure =
+            matchedSchedules.Count != session.Schedules.Count
+            || matchedSchedules.Any(item =>
+                item.Existing is null
                 || item.Existing.SessionDate != item.Dto.SessionDate
                 || item.Existing.StartTime != item.Dto.StartTime
-                || item.Existing.EndTime != item.Dto.EndTime);
-        if (changesScheduleStructure && await sessionRepository.HasRecordedAttendanceAsync(session.Id, cancellationToken))
+                || item.Existing.EndTime != item.Dto.EndTime
+            );
+        if (
+            changesScheduleStructure
+            && await sessionRepository.HasRecordedAttendanceAsync(session.Id, cancellationToken)
+        )
             throw new InvalidOperationException(
                 "No se pueden agregar, quitar ni cambiar fechas u horarios de sesiones con asistencia anotada."
             );

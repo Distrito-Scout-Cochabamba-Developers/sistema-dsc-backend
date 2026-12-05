@@ -10,6 +10,17 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 
 public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceListRepository
 {
+    public async Task LockProgrammingForScheduleAsync(
+        long scheduleId,
+        CancellationToken cancellationToken
+    )
+    {
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT s.id FROM training_module_session s JOIN training_module_schedule b ON b.training_module_session_id = s.id WHERE b.id = {scheduleId} FOR UPDATE OF s",
+            cancellationToken
+        );
+    }
+
     public async Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(
         long scheduleId,
         CancellationToken cancellationToken
@@ -149,6 +160,17 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         CancellationToken cancellationToken
     )
     {
+        if (dbContext.Database.CurrentTransaction is not null)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock({programmingId})",
+                cancellationToken
+            );
+            await SaveChangesAsync(cancellationToken);
+            await RecalculateApprovalsAsync(programmingId, evaluatedAt, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return;
+        }
         await dbContext
             .Database.CreateExecutionStrategy()
             .ExecuteAsync(async () =>

@@ -11,6 +11,15 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
     : ITrainingModuleSessionRepository
 {
+    public async Task LockProgrammingAsync(long id, CancellationToken cancellationToken = default)
+    {
+        if (dbContext.Database.IsRelational())
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM training_module_session WHERE id = {id} FOR UPDATE",
+                cancellationToken
+            );
+    }
+
     public async Task<IReadOnlyList<TrainingModuleSession>> ListForCalendarAsync(
         DateOnly? from,
         DateOnly? to,
@@ -252,9 +261,13 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
     public void RemoveSchedule(TrainingModuleSchedule schedule) =>
         dbContext.TrainingModuleSchedules.Remove(schedule);
 
-    public Task<bool> HasRecordedAttendanceAsync(long sessionId, CancellationToken cancellationToken) =>
+    public Task<bool> HasRecordedAttendanceAsync(
+        long sessionId,
+        CancellationToken cancellationToken
+    ) =>
         dbContext.AttendanceLists.AnyAsync(
-            list => list.Schedule.TrainingModuleSessionId == sessionId, cancellationToken
+            list => list.Schedule.TrainingModuleSessionId == sessionId,
+            cancellationToken
         );
 
     public void RemoveInstructor(TrainingModuleInstructor instructor) =>
@@ -313,6 +326,11 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             await GetByIdForCalendarAsync(request.SessionId, cancellationToken)
             ?? throw new KeyNotFoundException(
                 $"No se encontró ninguna programación con el id '{request.SessionId}'."
+            );
+
+        if (await HasRecordedAttendanceAsync(request.SessionId, cancellationToken))
+            throw new InvalidOperationException(
+                "No se permiten inscripciones cuando ya se anotó asistencia en la programación."
             );
 
         session.EnsureCanEnroll(request.PersonId);
