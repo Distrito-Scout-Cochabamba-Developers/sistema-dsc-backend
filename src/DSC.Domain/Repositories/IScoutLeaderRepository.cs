@@ -20,6 +20,7 @@ public interface IScoutLeaderRepository
         CancellationToken cancellationToken
     );
     Task<Person?> GetByIdAsync(long id, CancellationToken cancellationToken);
+    Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken);
     Task AddAsync(Person person, CancellationToken cancellationToken);
     Task UpdateAsync(Person person, CancellationToken cancellationToken);
 

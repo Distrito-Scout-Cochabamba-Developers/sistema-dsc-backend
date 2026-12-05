@@ -10,18 +10,18 @@ namespace DSC.Domain.Entities;
 /// </summary>
 public class ScoutLeaderTrainingLevel
 {
-    public long Id { get; set; }
-    public long PersonId { get; set; }
-    public TrainingLevelId TrainingLevelId { get; set; }
-    public TrainingLevelOrigin Origin { get; set; }
-    public DateOnly GrantedOn { get; set; }
-    public long GrantedByUserId { get; set; }
-    public DateTime GrantedAt { get; set; }
-    public long? CertificateFileId { get; set; }
-    public string? Notes { get; set; }
-    public string? WithdrawalReason { get; set; }
-    public long? WithdrawnByUserId { get; set; }
-    public DateTime? WithdrawnAt { get; set; }
+    public long Id { get; private set; }
+    public long PersonId { get; private set; }
+    public TrainingLevelId TrainingLevelId { get; private set; }
+    public TrainingLevelOrigin Origin { get; private set; }
+    public DateOnly GrantedOn { get; private set; }
+    public long GrantedByUserId { get; private set; }
+    public DateTime GrantedAt { get; private set; }
+    public long? CertificateFileId { get; private set; }
+    public string? Notes { get; private set; }
+    public string? WithdrawalReason { get; private set; }
+    public long? WithdrawnByUserId { get; private set; }
+    public DateTime? WithdrawnAt { get; private set; }
 
     public bool IsCurrent => WithdrawnAt is null;
 
@@ -31,6 +31,8 @@ public class ScoutLeaderTrainingLevel
     public User GrantedByUser { get; set; } = null!;
     public FileAsset? CertificateFile { get; set; }
     public User? WithdrawnByUser { get; set; }
+
+    private ScoutLeaderTrainingLevel() { }
 
     /// <param name="today">Fecha actual en Bolivia.</param>
     /// <param name="personLevels">Niveles otorgados existentes de la misma persona.</param>

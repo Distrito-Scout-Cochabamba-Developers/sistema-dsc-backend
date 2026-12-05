@@ -9,18 +9,8 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 
 public class PriorModuleRecordRepository(ScoutDbContext dbContext) : IPriorModuleRecordRepository
 {
-    public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
-        dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
-
     public Task<bool> ModuleExistsAsync(long moduleId, CancellationToken cancellationToken) =>
         dbContext.TrainingModules.AnyAsync(x => x.Id == moduleId, cancellationToken);
-
-    public Task<Person?> FindUserPersonAsync(long userId, CancellationToken cancellationToken) =>
-        dbContext
-            .Users.AsNoTracking()
-            .Where(x => x.Id == userId)
-            .Select(x => x.Person)
-            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task AddAsync(PriorModuleRecord record, CancellationToken cancellationToken)
     {

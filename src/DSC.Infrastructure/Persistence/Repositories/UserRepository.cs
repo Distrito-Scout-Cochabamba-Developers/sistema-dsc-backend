@@ -34,4 +34,11 @@ public class UserRepository(ScoutDbContext dbContext) : IUserRepository
             .Users.Where(user => user.Id == userId)
             .Select(user => (long?)user.PersonId)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<Person?> FindPersonAsync(long userId, CancellationToken cancellationToken) =>
+        dbContext
+            .Users.AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.Person)
+            .FirstOrDefaultAsync(cancellationToken);
 }

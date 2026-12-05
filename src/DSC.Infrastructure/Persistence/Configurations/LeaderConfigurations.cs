@@ -33,7 +33,7 @@ public class ScoutLeaderTrainingLevelConfiguration
             {
                 table.HasCheckConstraint(
                     "ck_scout_leader_training_level_origin",
-                    "origin IN ('MANUAL_REGISTRATION','LEVEL_CONFIRMATION')"
+                    $"origin IN ('{TrainingOriginCodes.ManualRegistration}','{TrainingOriginCodes.LevelConfirmation}')"
                 );
                 table.HasCheckConstraint(
                     "ck_scout_leader_training_level_withdrawal",
@@ -50,14 +50,8 @@ public class ScoutLeaderTrainingLevelConfiguration
             .Property(x => x.Origin)
             .HasColumnName("origin")
             .HasConversion(
-                value =>
-                    value == TrainingLevelOrigin.LevelConfirmation
-                        ? "LEVEL_CONFIRMATION"
-                        : "MANUAL_REGISTRATION",
-                value =>
-                    value == "LEVEL_CONFIRMATION"
-                        ? TrainingLevelOrigin.LevelConfirmation
-                        : TrainingLevelOrigin.ManualRegistration
+                value => value.ToCode(),
+                value => TrainingOriginCodes.ToTrainingLevelOrigin(value)
             )
             .HasMaxLength(30)
             .IsRequired();

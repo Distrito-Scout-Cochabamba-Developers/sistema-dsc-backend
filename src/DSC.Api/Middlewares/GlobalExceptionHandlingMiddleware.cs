@@ -1,4 +1,5 @@
 using System.Net;
+using DSC.Application.Queries;
 using DSC.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 

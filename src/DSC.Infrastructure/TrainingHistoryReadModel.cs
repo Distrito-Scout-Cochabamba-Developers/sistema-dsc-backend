@@ -33,8 +33,7 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
             .Select(approval => new
             {
                 ModuleId = approval.Enrollment.Session.TrainingModuleId,
-                approval.Approved,
-                approval.ApprovalDate,
+                ApprovalDate = approval.Approved ? approval.ApprovalDate : null,
             })
             .ToListAsync(cancellationToken);
         var records = await db
@@ -59,20 +58,13 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         return
         [
             .. approvals.Select(approval =>
-                Row(
-                    catalog[approval.ModuleId],
-                    approval.Approved,
-                    approval.ApprovalDate,
-                    null,
-                    null
-                )
+                Row(catalog[approval.ModuleId], approval.ApprovalDate, null, null)
             ),
             .. records.Select(record =>
                 Row(
                     catalog[record.ModuleId],
-                    true,
                     record.ApprovalDate,
-                    new PersonRefDto(record.Registrar.Id, record.Registrar.FullName),
+                    PersonRefDto.From(record.Registrar),
                     record.CertificateFileId
                 )
             ),
@@ -140,7 +132,6 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
 
     private static TrainingHistoryModuleRow Row(
         ModuleInfo module,
-        bool approved,
         DateOnly? approvalDate,
         PersonRefDto? registeredBy,
         long? certificateFileId
@@ -150,7 +141,6 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
             module.Name,
             module.LineCodes,
             module.MandatoryForLevelCodes,
-            approved,
             approvalDate,
             registeredBy,
             certificateFileId

@@ -1,6 +1,7 @@
 using DSC.Application.Authorization;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Services;
 
@@ -14,13 +15,10 @@ public class GetTrainingHistoryQueryHandler(
     TimeProvider clock
 )
 {
-    /// <exception cref="LeaderNotFoundException">404 si la sesión no tiene dirigente asociado.</exception>
     public Task<TrainingHistoryDto> HandleMineAsync(
         CancellationToken cancellationToken = default
     ) => BuildAsync(currentUser.PersonId ?? throw new LeaderNotFoundException(), cancellationToken);
 
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public Task<TrainingHistoryDto> HandleAsync(
         long personId,
         CancellationToken cancellationToken = default
@@ -63,22 +61,22 @@ public class GetTrainingHistoryQueryHandler(
     private static TrainingHistoryModuleDto ToDto(TrainingHistoryModuleRow row, DateOnly asOf)
     {
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
-        var approvalDate = row.Approved ? row.ApprovalDate : null;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
-            row.ModuleId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             row.ModuleName,
             row.LineCodes,
-            mandatory ? "MANDATORY" : "VOLUNTARY",
+            mandatory ? TrainingModuleKindCodes.Mandatory : TrainingModuleKindCodes.Voluntary,
             row.MandatoryForLevelCodes,
             row.Approved,
-            approvalDate,
+            row.ApprovalDate,
             PresentableModuleEvaluator.IsPresentable(
-                new PresentableModuleCandidate(approvalDate, [], mandatory, []),
+                new PresentableModuleCandidate(row.ApprovalDate, [], mandatory, []),
                 asOf
             ),
             null,
-            row.RegisteredBy is null ? "SYSTEM" : "MANUAL_REGISTRATION",
+            row.RegisteredBy is null
+                ? TrainingOriginCodes.System
+                : TrainingOriginCodes.ManualRegistration,
             row.RegisteredBy,
             row.CertificateFileId
         );

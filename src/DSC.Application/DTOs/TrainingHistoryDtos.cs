@@ -22,7 +22,6 @@ public record class UsedInLevelDto(string LevelCode, DateOnly ConfirmedOn);
 
 public record class TrainingHistoryModuleDto(
     long ModuleId,
-    string ModuleCode,
     string ModuleName,
     IReadOnlyList<string> LineCodes,
     string Kind,

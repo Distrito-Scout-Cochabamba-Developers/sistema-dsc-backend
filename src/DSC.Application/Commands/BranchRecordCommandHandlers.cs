@@ -4,6 +4,7 @@ using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.Services;
 
 namespace DSC.Application.Commands;
 

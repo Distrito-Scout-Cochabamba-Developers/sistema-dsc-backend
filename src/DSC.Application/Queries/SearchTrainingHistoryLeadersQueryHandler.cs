@@ -7,6 +7,11 @@ namespace DSC.Application.Queries;
 
 public record class SearchTrainingHistoryLeadersQuery(string? Search, int? Limit);
 
+public sealed class LeaderSearchTooShortException(int minLength)
+    : RequestValidationException(
+        $"La búsqueda de dirigentes requiere al menos {minLength} caracteres."
+    );
+
 public class SearchTrainingHistoryLeadersQueryHandler(
     ILeaderSearchQuery leaders,
     ICurrentUser currentUser

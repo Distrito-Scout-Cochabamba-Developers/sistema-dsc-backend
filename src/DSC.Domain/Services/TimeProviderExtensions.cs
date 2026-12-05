@@ -1,6 +1,6 @@
 using DSC.Domain.Entities;
 
-namespace DSC.Application;
+namespace DSC.Domain.Services;
 
 public static class TimeProviderExtensions
 {

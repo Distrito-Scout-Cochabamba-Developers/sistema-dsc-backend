@@ -16,4 +16,6 @@ public interface IUserRepository
     );
 
     Task<long?> FindPersonIdAsync(long userId, CancellationToken cancellationToken);
+
+    Task<Person?> FindPersonAsync(long userId, CancellationToken cancellationToken);
 }

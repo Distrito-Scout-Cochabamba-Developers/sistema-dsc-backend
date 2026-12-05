@@ -3,20 +3,22 @@ using DSC.Application.DTOs;
 using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.Services;
 
 namespace DSC.Application.Commands;
 
 public class RegisterPriorModuleCommandHandler(
     IPriorModuleRecordRepository repository,
+    IScoutLeaderRepository leaders,
+    IUserRepository users,
     IFileStorage files,
     ICurrentUser currentUser,
     TimeProvider clock
 )
 {
-    public const string ManualRegistrationOrigin = "MANUAL_REGISTRATION";
-
     public async Task<PriorModuleRecordDto> HandleAsync(
         long personId,
         RegisterPriorModuleDto? request,
@@ -26,7 +28,7 @@ public class RegisterPriorModuleCommandHandler(
         if (!PriorModuleRegistrationRoles.All.Any(currentUser.IsInRole))
             throw new ResourceAccessDeniedException();
         var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
-        if (!await repository.LeaderExistsAsync(personId, cancellationToken))
+        if (!await leaders.LeaderExistsAsync(personId, cancellationToken))
             throw new LeaderNotFoundException();
         if (request?.CertificateFileId is not { } certificateId)
             throw new PriorModuleCertificateRequiredException();
@@ -34,13 +36,16 @@ public class RegisterPriorModuleCommandHandler(
             throw new RequestValidationException(
                 "El módulo y la fecha de aprobación son obligatorios."
             );
-        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
-        if (notes?.Length > PriorModuleRecord.NotesMaxLength)
-            throw new RequestValidationException(
-                $"Las notas admiten hasta {PriorModuleRecord.NotesMaxLength} caracteres."
-            );
-        if (approvalDate > clock.GetBoliviaToday())
-            throw new ApprovalDateInFutureException();
+        var record = PriorModuleRecord.Register(
+            personId,
+            moduleId,
+            approvalDate,
+            certificateId,
+            request.Notes,
+            userId,
+            clock.GetUtcNow().UtcDateTime,
+            clock.GetBoliviaToday()
+        );
         if (!await repository.ModuleExistsAsync(moduleId, cancellationToken))
             throw new PriorModuleNotFoundException();
         var certificate = await files.FindAsync(certificateId, cancellationToken);
@@ -51,27 +56,17 @@ public class RegisterPriorModuleCommandHandler(
         )
             throw new InvalidPriorModuleCertificateException();
         var registrar =
-            await repository.FindUserPersonAsync(userId, cancellationToken)
+            await users.FindPersonAsync(userId, cancellationToken)
             ?? throw new ResourceAccessDeniedException();
 
-        var record = new PriorModuleRecord
-        {
-            PersonId = personId,
-            TrainingModuleId = moduleId,
-            ApprovalDate = approvalDate,
-            CertificateFileId = certificateId,
-            Notes = notes,
-            RegisteredByUserId = userId,
-            RegisteredAt = clock.GetUtcNow().UtcDateTime,
-        };
         await repository.AddAsync(record, cancellationToken);
         return new PriorModuleRecordDto(
             record.Id,
             record.PersonId,
             record.TrainingModuleId,
             record.ApprovalDate,
-            ManualRegistrationOrigin,
-            new PersonRefDto(registrar.Id, registrar.FullName),
+            TrainingOriginCodes.ManualRegistration,
+            PersonRefDto.From(registrar),
             record.RegisteredAt,
             record.CertificateFileId
         );

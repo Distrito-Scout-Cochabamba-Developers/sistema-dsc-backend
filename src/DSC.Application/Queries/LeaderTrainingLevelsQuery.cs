@@ -1,4 +1,3 @@
-using DSC.Application.Authorization;
 using DSC.Application.DTOs;
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
@@ -12,15 +11,16 @@ namespace DSC.Application.Queries;
 /// Niveles otorgados de un dirigente y su elegibilidad como Asesor Personal de Formación, sin
 /// autorización: quien la reutilice (historial, elección de asesor, Comisión Revisora) valida el acceso.
 /// </summary>
-public class LeaderTrainingLevelsQuery(ILeaderTrainingLevelRepository repository)
+public class LeaderTrainingLevelsQuery(
+    ILeaderTrainingLevelRepository repository,
+    IScoutLeaderRepository leaders
+)
 {
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public async Task<IReadOnlyList<LeaderTrainingLevelDto>> ListAsync(
         long personId,
         CancellationToken cancellationToken = default
     ) => (await LoadAsync(personId, cancellationToken)).Select(ToDto).ToArray();
 
-    /// <exception cref="LeaderNotFoundException">404</exception>
     public async Task<TrainingAdvisorEligibilityDto> GetAdvisorEligibilityAsync(
         long personId,
         CancellationToken cancellationToken = default
@@ -37,7 +37,7 @@ public class LeaderTrainingLevelsQuery(ILeaderTrainingLevelRepository repository
         CancellationToken cancellationToken
     )
     {
-        if (!await repository.LeaderExistsAsync(personId, cancellationToken))
+        if (!await leaders.LeaderExistsAsync(personId, cancellationToken))
             throw new LeaderNotFoundException();
         return await repository.ListByPersonAsync(personId, cancellationToken);
     }
@@ -48,52 +48,16 @@ public class LeaderTrainingLevelsQuery(ILeaderTrainingLevelRepository repository
             level.TrainingLevel.Name,
             level.TrainingLevel.TrainingLine.Code,
             level.GrantedOn,
-            level.Origin == TrainingLevelOrigin.LevelConfirmation
-                ? "LEVEL_CONFIRMATION"
-                : "MANUAL_REGISTRATION",
-            PersonRef(level.GrantedByUser),
+            level.Origin.ToCode(),
+            PersonRefDto.From(level.GrantedByUser.Person),
             level.CertificateFileId,
             level.IsCurrent,
             level is { WithdrawnAt: { } withdrawnAt, WithdrawnByUser: { } withdrawnBy }
                 ? new TrainingLevelWithdrawalDto(
                     level.WithdrawalReason!,
                     withdrawnAt,
-                    PersonRef(withdrawnBy)
+                    PersonRefDto.From(withdrawnBy.Person)
                 )
                 : null
         );
-
-    private static PersonRefDto PersonRef(User user) => new(user.Person.Id, user.Person.FullName);
-}
-
-public class GetLeaderTrainingLevelsQueryHandler(
-    IResourceAccessGuard guard,
-    LeaderTrainingLevelsQuery query
-)
-{
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
-    public Task<IReadOnlyList<LeaderTrainingLevelDto>> HandleAsync(
-        long personId,
-        CancellationToken cancellationToken = default
-    )
-    {
-        guard.EnsureCanAccess(personId, [.. TrainingHistoryReadRoles.All]);
-        return query.ListAsync(personId, cancellationToken);
-    }
-}
-
-public class GetTrainingAdvisorEligibilityQueryHandler(
-    IResourceAccessGuard guard,
-    LeaderTrainingLevelsQuery query
-)
-{
-    /// <exception cref="ResourceAccessDeniedException">403, antes de comprobar existencia.</exception>
-    public Task<TrainingAdvisorEligibilityDto> HandleAsync(
-        long personId,
-        CancellationToken cancellationToken = default
-    )
-    {
-        guard.EnsureCanAccess(personId, [.. TrainingHistoryReadRoles.All]);
-        return query.GetAdvisorEligibilityAsync(personId, cancellationToken);
-    }
 }
