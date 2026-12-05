@@ -6,7 +6,8 @@
   "scripts": {
     "prepare": "husky",
     "format": "dotnet csharpier format .",
-    "format:check": "dotnet csharpier check ."
+    "format:check": "dotnet csharpier check .",
+    "db:reset": "dotnet run --project tools/DSC.Seeder -- --reset"
   },
   "lint-staged": {
     "*.cs": [

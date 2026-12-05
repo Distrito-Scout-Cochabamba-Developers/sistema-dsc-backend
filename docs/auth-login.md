@@ -284,6 +284,14 @@ dotnet run --project tools/DSC.Seeder -- --reset-all-passwords
 
 Este flag es destructivo: reemplaza la contraseña de todas las cuentas existentes. Sin el flag, una ejecución normal no toca contraseñas.
 
+Para empezar desde cero (borrar la base, aplicar todas las migraciones y volver a cargar usuarios y catálogos) en un solo paso:
+
+```powershell
+npm run db:reset
+```
+
+`--reset` borra **todos** los datos. Solo acepta bases en `localhost`, `127.0.0.1` o `::1`, y aborta con cualquier otro host. Detener la API antes de ejecutarlo: con conexiones abiertas PostgreSQL no permite borrar la base. La contraseña se pide antes de borrar nada.
+
 La cadena de conexión se toma de `DATABASE_URL` o `ConnectionStrings__DefaultConnection`, incluyendo el archivo `.env`.
 
 ### Casos de prueba en Postman

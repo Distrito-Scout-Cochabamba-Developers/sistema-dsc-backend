@@ -13,6 +13,9 @@ var seedDate = ResolveSeedDate(args);
 var resetAllPasswords = args.Any(argument =>
     string.Equals(argument, "--reset-all-passwords", StringComparison.OrdinalIgnoreCase)
 );
+var resetDatabase = args.Any(argument =>
+    string.Equals(argument, "--reset", StringComparison.OrdinalIgnoreCase)
+);
 var password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") ?? ReadPassword();
 var manifestPath = Path.Combine(AppContext.BaseDirectory, "dev-users.json");
 
@@ -49,6 +52,20 @@ await using var provider = services.BuildServiceProvider();
 using var scope = provider.CreateScope();
 var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
 var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+if (resetDatabase)
+{
+    try
+    {
+        DSC.Seeder.DatabaseReset.EnsureLocal(connectionString);
+        await DSC.Seeder.DatabaseReset.ResetAsync(db);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Reinicio abortado: {ex.Message}");
+        return 1;
+    }
+}
 
 var activePersonStatus = await db.PersonStatuses.SingleOrDefaultAsync(x => x.Code == "ACTIVE");
 if (activePersonStatus is null)
