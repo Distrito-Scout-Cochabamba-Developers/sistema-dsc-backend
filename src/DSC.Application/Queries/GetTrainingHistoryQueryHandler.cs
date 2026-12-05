@@ -61,7 +61,6 @@ public class GetTrainingHistoryQueryHandler(
     private static TrainingHistoryModuleDto ToDto(TrainingHistoryModuleRow row, DateOnly asOf)
     {
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
-        var approvalDate = row.Approved ? row.ApprovalDate : null;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
             row.ModuleId.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -70,9 +69,9 @@ public class GetTrainingHistoryQueryHandler(
             mandatory ? TrainingModuleKindCodes.Mandatory : TrainingModuleKindCodes.Voluntary,
             row.MandatoryForLevelCodes,
             row.Approved,
-            approvalDate,
+            row.ApprovalDate,
             PresentableModuleEvaluator.IsPresentable(
-                new PresentableModuleCandidate(approvalDate, [], mandatory, []),
+                new PresentableModuleCandidate(row.ApprovalDate, [], mandatory, []),
                 asOf
             ),
             null,

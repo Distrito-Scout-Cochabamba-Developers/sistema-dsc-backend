@@ -20,8 +20,10 @@ public sealed record TrainingHistoryModuleRow(
     string ModuleName,
     IReadOnlyList<string> LineCodes,
     IReadOnlyList<string> MandatoryForLevelCodes,
-    bool Approved,
     DateOnly? ApprovalDate,
     PersonRefDto? RegisteredBy,
     long? CertificateFileId
-);
+)
+{
+    public bool Approved => ApprovalDate is not null;
+}
