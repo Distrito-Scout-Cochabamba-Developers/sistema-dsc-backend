@@ -58,6 +58,9 @@ public static class DependencyInjection
         services.AddSingleton(sp =>
             PriorModuleCertificate.Purpose(sp.GetRequiredService<IServiceScopeFactory>())
         );
+        services.AddScoped<LeaderTrainingLevelsQuery>();
+        services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
+        services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
