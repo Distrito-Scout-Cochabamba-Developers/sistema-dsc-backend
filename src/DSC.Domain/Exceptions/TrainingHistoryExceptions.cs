@@ -23,6 +23,3 @@ public sealed class DuplicatePriorModuleException()
     : InvalidOperationException(
         "El dirigente ya tiene registrado ese módulo previo con la misma fecha de aprobación."
     );
-
-public sealed class LeaderSearchTooShortException(int minLength)
-    : DomainException($"La búsqueda de dirigentes requiere al menos {minLength} caracteres.");
