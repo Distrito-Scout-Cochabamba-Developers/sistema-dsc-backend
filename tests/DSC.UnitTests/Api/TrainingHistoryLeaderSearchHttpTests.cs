@@ -267,13 +267,19 @@ public sealed class TrainingHistoryLeaderSearchHttpTests(RequirementsPostgres po
 
         var results = await SearchOkAsync("PEÑA");
 
-        Assert.Equal(
-            [JosePena, JosefinaPena],
-            results.Select(result => result.PersonId).Order().ToArray()
-        );
-        var jose = results.Single(result => result.PersonId == JosePena);
+        var jose = Assert.Single(results);
+        Assert.Equal(JosePena, jose.PersonId);
         Assert.Equal("José Peña Quiroga", jose.FullName);
         Assert.Null(jose.GroupName);
+    }
+
+    [Fact]
+    public async Task EnyeAndNAreDifferentLetters()
+    {
+        Authenticate(Sara);
+
+        Assert.Equal(JosefinaPena, Assert.Single(await SearchOkAsync("pena")).PersonId);
+        Assert.Equal(JosePena, Assert.Single(await SearchOkAsync("peña")).PersonId);
     }
 
     [Fact]
@@ -281,7 +287,7 @@ public sealed class TrainingHistoryLeaderSearchHttpTests(RequirementsPostgres po
     {
         Authenticate(Carla);
 
-        var results = await SearchOkAsync("jose pena q");
+        var results = await SearchOkAsync("jose peña q");
 
         Assert.Equal(JosePena, Assert.Single(results).PersonId);
     }
@@ -291,7 +297,7 @@ public sealed class TrainingHistoryLeaderSearchHttpTests(RequirementsPostgres po
     {
         Authenticate(Rita);
 
-        Assert.Single(await SearchOkAsync("pena", limit: 1));
+        Assert.Single(await SearchOkAsync("jos", limit: 1));
     }
 
     [Fact]
