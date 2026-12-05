@@ -1,0 +1,31 @@
+using DSC.Domain.Entities;
+using DSC.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace DSC.Infrastructure.Persistence.Repositories;
+
+public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
+    : ILeaderTrainingLevelRepository
+{
+    public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
+        dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
+
+    public async Task<IReadOnlyList<ScoutLeaderTrainingLevel>> ListByPersonAsync(
+        long personId,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .ScoutLeaderTrainingLevels.AsNoTracking()
+            .Where(x => x.PersonId == personId)
+            .Include(x => x.TrainingLevel)
+                .ThenInclude(level => level.TrainingLine)
+            .Include(x => x.GrantedByUser)
+                .ThenInclude(user => user.Person)
+            .Include(x => x.WithdrawnByUser)
+                .ThenInclude(user => user!.Person)
+            .OrderBy(x => x.WithdrawnAt != null)
+            .ThenByDescending(x => x.GrantedOn)
+            .ThenBy(x => x.Id)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+}
