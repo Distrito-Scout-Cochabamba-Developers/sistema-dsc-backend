@@ -13,7 +13,11 @@ public class BranchHistoryRepository(ScoutDbContext dbContext) : IBranchHistoryR
     public async Task<IReadOnlyList<ScoutAffiliation>> ListByPersonAsync(
         long personId,
         CancellationToken cancellationToken
-    ) => await WithCatalogs().Where(x => x.PersonId == personId).ToListAsync(cancellationToken);
+    ) =>
+        await WithCatalogs()
+            .AsNoTracking()
+            .Where(x => x.PersonId == personId)
+            .ToListAsync(cancellationToken);
 
     public Task<ScoutAffiliation?> FindAsync(long id, CancellationToken cancellationToken) =>
         WithCatalogs().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

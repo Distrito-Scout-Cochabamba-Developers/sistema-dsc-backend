@@ -215,6 +215,26 @@ public class BranchHistoryHttpTests(RequirementsPostgres postgres) : BranchHisto
     }
 
     [Fact]
+    public async Task Close_AnAlreadyClosedRecord_Gets409AlreadyClosed()
+    {
+        Authenticate(ana);
+        var record = await CreateAsync(Write(startDate: "2020-03-01", endDate: "2021-03-01"));
+
+        using var response = await client.PostAsJsonAsync(
+            $"{HistoryPath}/{record.Id}/close",
+            new { endDate = "2022-03-01" }
+        );
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "urn:dsc:branch-history:already-closed"
+        );
+        var history = await client.GetFromJsonAsync<HistoryItem>(HistoryPath);
+        Assert.Equal("2021-03-01", history!.Records.Single().EndDate);
+    }
+
+    [Fact]
     public async Task Close_WithoutEndDate_Gets400()
     {
         Authenticate(ana);

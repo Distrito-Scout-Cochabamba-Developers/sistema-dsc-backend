@@ -166,8 +166,8 @@ Función del dirigente dentro de su rama, tomada del catálogo con una aclaraci�
 _Avoid_: Rol (los roles son permisos del sistema), cargo en texto libre.
 
 **Historial de rama**:
-Registros de un dirigente, cada uno con grupo scout, rama, cargo, fecha de inicio y fecha de fin opcional (sin fin = vigente). Ninguna fecha puede ser futura y el fin no es anterior al inicio. Solo el propio dirigente lo registra y corrige; los registros no se eliminan.
-_Avoid_: Afiliación, trayectoria.
+Registros de un dirigente, cada uno con grupo scout, rama, cargo, fecha de inicio y fecha de fin opcional (sin fin = vigente). Ninguna fecha puede ser futura y el fin no es anterior al inicio. Solo el propio dirigente lo registra y corrige; los registros no se eliminan. En el código, cada registro es la entidad `ScoutAffiliation` (tabla `scout_affiliation`).
+_Avoid_: Trayectoria.
 
 **Rama actual**:
 Rama del único registro principal vigente del historial de un dirigente; puede haber otros vigentes no principales. Los registros cerrados son las ramas que lideró.

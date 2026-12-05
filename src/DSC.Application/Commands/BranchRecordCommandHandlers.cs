@@ -31,7 +31,7 @@ public class CreateBranchRecordCommandHandler(
             input.StartDate,
             input.EndDate,
             input.IsPrimary,
-            BoliviaToday.From(clock),
+            clock.GetBoliviaToday(),
             history
         );
         input.AttachTo(record);
@@ -65,7 +65,7 @@ public class UpdateBranchRecordCommandHandler(
             input.StartDate,
             input.EndDate,
             input.IsPrimary,
-            BoliviaToday.From(clock),
+            clock.GetBoliviaToday(),
             history
         );
         input.AttachTo(record);
@@ -91,7 +91,7 @@ public class CloseBranchRecordCommandHandler(
         if (request?.EndDate is not { } endDate)
             throw new RequestValidationException("La fecha de fin es obligatoria.");
 
-        record.Close(endDate, BoliviaToday.From(clock));
+        record.Close(endDate, clock.GetBoliviaToday());
         await repository.SaveChangesAsync(cancellationToken);
         return BranchRecordDto.From(record);
     }
@@ -114,14 +114,6 @@ internal static class OwnRecord
         access.EnsureCanAccess(record.PersonId);
         return record;
     }
-}
-
-internal static class BoliviaToday
-{
-    public static DateOnly From(TimeProvider clock) =>
-        DateOnly.FromDateTime(
-            clock.GetUtcNow().ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
-        );
 }
 
 internal sealed record BranchRecordInput(

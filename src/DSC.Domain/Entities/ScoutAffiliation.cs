@@ -91,6 +91,8 @@ public class ScoutAffiliation
     /// <param name="today">Fecha actual en Bolivia.</param>
     public void Close(DateOnly endDate, DateOnly today)
     {
+        if (!IsCurrent)
+            throw new BranchRecordAlreadyClosedException();
         EnsureValidDates(ValidFrom, endDate, today);
         ValidUntil = endDate;
     }

@@ -21,10 +21,7 @@ public class SearchInternalInstructorsQueryHandler(
         CancellationToken cancellationToken = default
     )
     {
-        var clock = timeProvider ?? TimeProvider.System;
-        var todayBolivia = DateOnly.FromDateTime(
-            clock.GetUtcNow().ToOffset(CalendarSessionMapping.BoliviaOffset).DateTime
-        );
+        var todayBolivia = (timeProvider ?? TimeProvider.System).GetBoliviaToday();
         var limit = Math.Clamp(query.Limit, 1, 50);
         var users = await sessionRepository.SearchActiveInstructorCandidatesAsync(
             query.Search,

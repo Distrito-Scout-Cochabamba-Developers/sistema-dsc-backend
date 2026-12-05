@@ -167,6 +167,7 @@ public class GlobalExceptionHandlingMiddleware(
                 InvalidBranchRecordDatesException => "urn:dsc:branch-history:invalid-dates",
                 CurrentPrimaryBranchExistsException =>
                     "urn:dsc:branch-history:current-primary-exists",
+                BranchRecordAlreadyClosedException => "urn:dsc:branch-history:already-closed",
                 _ => null,
             },
             Title = title,

@@ -21,6 +21,11 @@ public class BranchHistoryProblemsMiddlewareTests
                 StatusCodes.Status409Conflict,
                 "urn:dsc:branch-history:current-primary-exists"
             },
+            {
+                new BranchRecordAlreadyClosedException(),
+                StatusCodes.Status409Conflict,
+                "urn:dsc:branch-history:already-closed"
+            },
         };
 
     [Theory]
