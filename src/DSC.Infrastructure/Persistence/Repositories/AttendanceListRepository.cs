@@ -81,6 +81,68 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
 
     public void Add(AttendanceList list) => dbContext.AttendanceLists.Add(list);
 
+    public async Task CorrectAsync(
+        long programmingId,
+        long scheduleId,
+        IReadOnlyList<(long EnrollmentId, bool Present)> entries,
+        string? reason,
+        long userId,
+        DateTime correctedAt,
+        CancellationToken cancellationToken
+    )
+    {
+        await dbContext
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
+            {
+                await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                    cancellationToken
+                );
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock({programmingId})",
+                    cancellationToken
+                );
+                var list =
+                    await dbContext
+                        .AttendanceLists.Include(x => x.Entries)
+                        .SingleOrDefaultAsync(
+                            x => x.TrainingModuleScheduleId == scheduleId,
+                            cancellationToken
+                        )
+                    ?? throw new AttendanceNotRecordedException();
+                var byEnrollment = list.Entries.ToDictionary(x => x.TrainingModuleEnrollmentId);
+                if (entries.Any(x => !byEnrollment.ContainsKey(x.EnrollmentId)))
+                    throw new InvalidAttendanceEntriesException(
+                        "La inscripción no pertenece a la lista."
+                    );
+                var changed = entries
+                    .Where(x => byEnrollment[x.EnrollmentId].Present != x.Present)
+                    .ToList();
+                if (changed.Count == 0)
+                    throw new NoAttendanceChangesException();
+                foreach (var entry in changed)
+                {
+                    var existing = byEnrollment[entry.EnrollmentId];
+                    dbContext.AttendanceCorrections.Add(
+                        new AttendanceCorrection
+                        {
+                            AttendanceListEntryId = existing.Id,
+                            PreviousPresent = existing.Present,
+                            NewPresent = entry.Present,
+                            CorrectedByUserId = userId,
+                            CorrectedAt = correctedAt,
+                            Reason = reason,
+                        }
+                    );
+                    existing.Present = entry.Present;
+                }
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await RecalculateApprovalsAsync(programmingId, correctedAt, cancellationToken);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            });
+    }
+
     public async Task SaveAndRecalculateAsync(
         long programmingId,
         DateTime evaluatedAt,

@@ -36,6 +36,16 @@ public interface IAttendanceListRepository
 
     void Add(AttendanceList list);
 
+    Task CorrectAsync(
+        long programmingId,
+        long scheduleId,
+        IReadOnlyList<(long EnrollmentId, bool Present)> entries,
+        string? reason,
+        long userId,
+        DateTime correctedAt,
+        CancellationToken cancellationToken
+    );
+
     Task SaveAndRecalculateAsync(
         long programmingId,
         DateTime evaluatedAt,
