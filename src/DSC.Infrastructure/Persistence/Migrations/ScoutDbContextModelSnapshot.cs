@@ -796,6 +796,61 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("person_status", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.PriorModuleRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly>("ApprovalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("approval_date");
+
+                    b.Property<long>("CertificateFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("certificate_file_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<long>("RegisteredByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("registered_by_user_id");
+
+                    b.Property<long>("TrainingModuleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CertificateFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_prior_module_record_certificate");
+
+                    b.HasIndex("RegisteredByUserId");
+
+                    b.HasIndex("TrainingModuleId");
+
+                    b.HasIndex("PersonId", "TrainingModuleId", "ApprovalDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_prior_module_record_person_module_date");
+
+                    b.ToTable("prior_module_record", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Role", b =>
                 {
                     b.Property<short>("Id")
@@ -2260,6 +2315,41 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("ContactPurposeType");
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.PriorModuleRecord", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.FileAsset", "CertificateFile")
+                        .WithMany()
+                        .HasForeignKey("CertificateFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.ScoutLeader", "ScoutLeader")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.User", "RegisteredByUser")
+                        .WithMany()
+                        .HasForeignKey("RegisteredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModule", "TrainingModule")
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CertificateFile");
+
+                    b.Navigation("RegisteredByUser");
+
+                    b.Navigation("ScoutLeader");
+
+                    b.Navigation("TrainingModule");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ScoutAffiliation", b =>

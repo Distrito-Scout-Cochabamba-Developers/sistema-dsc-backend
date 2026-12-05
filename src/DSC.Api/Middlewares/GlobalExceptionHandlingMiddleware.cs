@@ -174,6 +174,16 @@ public class GlobalExceptionHandlingMiddleware(
                 AttendanceSessionNotStartedException => "urn:dsc:attendance:session-not-started",
                 AttendanceAlreadyRecordedException => "urn:dsc:attendance:already-recorded",
                 AttendanceNotRecordedException => "urn:dsc:attendance:not-recorded",
+                LeaderNotFoundException => "urn:dsc:training-history:leader-not-found",
+                PriorModuleCertificateRequiredException =>
+                    "urn:dsc:training-history:certificate-required",
+                InvalidPriorModuleCertificateException =>
+                    "urn:dsc:training-history:invalid-certificate",
+                PriorModuleCertificateAlreadyUsedException =>
+                    "urn:dsc:training-history:certificate-already-used",
+                ApprovalDateInFutureException => "urn:dsc:training-history:approval-date-in-future",
+                PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
+                DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
                 _ => null,
             },
             Title = title,
