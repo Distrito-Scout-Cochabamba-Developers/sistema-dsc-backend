@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Módulo aprobado (#224)
+
+`20261205051553_AddModuleApproval` crea `module_approval`, una evaluación por inscripción, con estado, fecha de aprobación nullable y fecha de evaluación UTC. La inscripción es única y su FK es `RESTRICT`; un CHECK exige fecha solo para aprobaciones. Es aditiva. Rollback: elimina las evaluaciones, por lo que deben respaldarse antes.
+
 ## Correcciones de asistencia (#234)
 
 `20261205045733_AddAttendanceCorrection` crea `attendance_correction`: entrada y usuario con FK `RESTRICT`, valores anterior y nuevo, fecha UTC y motivo opcional de hasta 255 caracteres. El índice compuesto por entrada y fecha facilita la consulta del historial. Es aditiva; revertirla elimina el historial de correcciones, por lo que debe respaldarse antes.
