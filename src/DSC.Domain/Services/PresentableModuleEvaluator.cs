@@ -1,4 +1,3 @@
-using DSC.Domain.Entities;
 using DSC.Domain.ValueObjects;
 
 namespace DSC.Domain.Services;
@@ -18,14 +17,14 @@ public static class PresentableModuleEvaluator
         IsWithinAge(module, asOf) && (module.Mandatory || module.UsedInLevels.Count == 0);
 
     public static bool IsPresentable(PresentableModuleCandidate module, TimeProvider clock) =>
-        IsPresentable(module, BoliviaToday(clock));
+        IsPresentable(module, clock.GetBoliviaToday());
 
     public static bool IsPresentableForLevel(
         PresentableModuleCandidate module,
         TrainingLevelId levelId,
         TrainingLineId levelLineId,
         TimeProvider clock
-    ) => IsPresentableForLevel(module, levelId, levelLineId, BoliviaToday(clock));
+    ) => IsPresentableForLevel(module, levelId, levelLineId, clock.GetBoliviaToday());
 
     public static bool IsPresentableForLevel(
         PresentableModuleCandidate module,
@@ -41,9 +40,4 @@ public static class PresentableModuleEvaluator
         module.ApprovalDate is { } approvalDate
         && approvalDate >= asOf.AddYears(-MaxAgeYears)
         && approvalDate <= asOf;
-
-    private static DateOnly BoliviaToday(TimeProvider clock) =>
-        DateOnly.FromDateTime(
-            clock.GetUtcNow().ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
-        );
 }

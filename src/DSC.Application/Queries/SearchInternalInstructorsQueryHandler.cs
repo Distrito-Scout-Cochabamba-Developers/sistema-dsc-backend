@@ -1,5 +1,6 @@
 using DSC.Application.DTOs;
 using DSC.Domain.Repositories;
+using DSC.Domain.Services;
 
 namespace DSC.Application.Queries;
 
