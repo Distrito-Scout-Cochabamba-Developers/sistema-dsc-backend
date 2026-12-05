@@ -1,6 +1,7 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.Services;
 using DSC.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -79,6 +80,85 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         ).ToHashSet();
 
     public void Add(AttendanceList list) => dbContext.AttendanceLists.Add(list);
+
+    public async Task SaveAndRecalculateAsync(
+        long programmingId,
+        DateTime evaluatedAt,
+        CancellationToken cancellationToken
+    )
+    {
+        await dbContext
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
+            {
+                await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                    cancellationToken
+                );
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock({programmingId})",
+                    cancellationToken
+                );
+                await SaveChangesAsync(cancellationToken);
+                await RecalculateApprovalsAsync(programmingId, evaluatedAt, cancellationToken);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            });
+    }
+
+    public async Task RecalculateApprovalsAsync(
+        long programmingId,
+        DateTime evaluatedAt,
+        CancellationToken cancellationToken
+    )
+    {
+        var schedules = await dbContext
+            .TrainingModuleSchedules.Where(s =>
+                s.TrainingModuleSessionId == programmingId
+                && s.Session.Status.Code.ToUpper() != "CANCELLED"
+            )
+            .OrderBy(s => s.SessionDate)
+            .ThenBy(s => s.EndTime)
+            .ThenBy(s => s.Id)
+            .Select(s => new { s.Id, s.SessionDate })
+            .ToListAsync(cancellationToken);
+        if (schedules.Count == 0)
+            return;
+        var ids = schedules.Select(s => s.Id).ToArray();
+        var lists = await dbContext
+            .AttendanceLists.Where(l => ids.Contains(l.TrainingModuleScheduleId))
+            .Include(l => l.Entries)
+            .ToListAsync(cancellationToken);
+        if (!lists.Any(l => l.TrainingModuleScheduleId == schedules[^1].Id))
+            return;
+        var enrollments = await dbContext
+            .TrainingModuleEnrollments.Where(e => e.TrainingModuleSessionId == programmingId)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+        var approvals = await dbContext
+            .ModuleApprovals.Where(a => enrollments.Contains(a.TrainingModuleEnrollmentId))
+            .ToDictionaryAsync(a => a.TrainingModuleEnrollmentId, cancellationToken);
+        foreach (var enrollmentId in enrollments)
+        {
+            var result = ModuleApprovalEvaluator.Evaluate(
+                schedules.Select(s => new SessionAttendance(
+                    s.SessionDate,
+                    false,
+                    lists
+                        .FirstOrDefault(l => l.TrainingModuleScheduleId == s.Id)
+                        ?.Entries.FirstOrDefault(e => e.TrainingModuleEnrollmentId == enrollmentId)
+                        ?.Present
+                ))
+            )!;
+            if (!approvals.TryGetValue(enrollmentId, out var approval))
+            {
+                approval = new ModuleApproval { TrainingModuleEnrollmentId = enrollmentId };
+                dbContext.ModuleApprovals.Add(approval);
+            }
+            approval.Approved = result.Approved;
+            approval.ApprovalDate = result.ApprovalDate;
+            approval.EvaluatedAt = evaluatedAt;
+        }
+    }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {

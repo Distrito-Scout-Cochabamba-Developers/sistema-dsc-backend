@@ -38,7 +38,11 @@ public class RecordAttendanceListCommandHandler(
             clock.GetBoliviaToday()
         );
         repository.Add(list);
-        await repository.SaveChangesAsync(cancellationToken);
+        await repository.SaveAndRecalculateAsync(
+            schedule.TrainingModuleSessionId,
+            clock.GetUtcNow().UtcDateTime,
+            cancellationToken
+        );
 
         var recorded = await repository.FindByScheduleAsync(scheduleId, cancellationToken);
         return AttendanceSchedule.ToDto(schedule, recorded, currentUser, clock);
