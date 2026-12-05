@@ -170,6 +170,28 @@ public class UseCaseRolesHttpTests : IAsyncLifetime
 
         Assert.Equal(expected, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData("DISTRICT_TRAINING_MANAGER", HttpStatusCode.OK)]
+    [InlineData("ADULT_RESOURCES_COORDINATOR", HttpStatusCode.Forbidden)]
+    [InlineData("DISTRICT_SECRETARY", HttpStatusCode.Forbidden)]
+    [InlineData("ADMIN", HttpStatusCode.Forbidden)]
+    [InlineData("SCOUT_LEADER", HttpStatusCode.Forbidden)]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    public async Task PriorModuleRegistration_IsRestrictedToTrainingManager(
+        string? role,
+        HttpStatusCode expected
+    )
+    {
+        if (role is not null)
+            Authenticate(role);
+
+        using var response = await client.GetAsync(
+            "/authorization-probe/prior-module-registration"
+        );
+
+        Assert.Equal(expected, response.StatusCode);
+    }
 }
 
 [ApiController]
@@ -187,6 +209,10 @@ public class UseCaseRolesProbeController : ControllerBase
     [HttpGet("attendance-correction")]
     [Authorize(Roles = AttendanceCorrectionRoles.PolicyRoles)]
     public IActionResult AttendanceCorrection() => Ok();
+
+    [HttpGet("prior-module-registration")]
+    [Authorize(Roles = PriorModuleRegistrationRoles.PolicyRoles)]
+    public IActionResult PriorModuleRegistration() => Ok();
 
     [HttpGet("booklet-supervision")]
     [Authorize(Roles = BookletSupervisionRoles.PolicyRoles)]

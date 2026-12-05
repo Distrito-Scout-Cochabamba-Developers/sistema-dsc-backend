@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Módulo previo al sistema (#227)
+
+`20261205152234_AddPriorModuleRecord` crea `prior_module_record`: dirigente (`scout_leader.person_id`), módulo, fecha de aprobación, certificado (`file`), notas opcionales de hasta 500 caracteres, usuario que lo registró y fecha UTC del registro. Todas las FK son `RESTRICT`. El índice único `ux_prior_module_record_certificate` impide reutilizar un certificado y `ux_prior_module_record_person_module_date` impide registrar dos veces el mismo módulo con la misma fecha para un dirigente. Es aditiva. Rollback: elimina los registros manuales, por lo que deben respaldarse antes.
+
 ## Módulo aprobado (#224)
 
 `20261205051553_AddModuleApproval` crea `module_approval`, una evaluación por inscripción, con estado, fecha de aprobación nullable y fecha de evaluación UTC. La inscripción es única y su FK es `RESTRICT`; un CHECK exige fecha solo para aprobaciones. Es aditiva. Rollback: elimina las evaluaciones, por lo que deben respaldarse antes.
