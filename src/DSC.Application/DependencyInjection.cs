@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<BookletDtoFactory>();
         services.AddScoped<GetMyBookletsQueryHandler>();
         services.AddScoped<GetBookletQueryHandler>();
+        services.AddScoped<GetBookletTrackingQueryHandler>();
+        services.AddScoped<GetBookletDetailQueryHandler>();
         services.AddScoped<StartBookletCommandHandler>();
         services.AddScoped<AdvisoryRequester>();
         services.AddScoped<RequestAdvisoryCommandHandler>();

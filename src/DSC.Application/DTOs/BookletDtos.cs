@@ -1,5 +1,6 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
+using DSC.Domain.Services;
 
 namespace DSC.Application.DTOs;
 
@@ -59,7 +60,41 @@ public record class BookletKeyDatesDto(
     KeyDateDto CycleEnd,
     KeyDateDto SecondSubmission,
     KeyDateDto ThirdSubmission
-);
+)
+{
+    public static BookletKeyDatesDto From(
+        KeyDates dates,
+        DateOnly? secondSubmissionFirstOn,
+        DateOnly? thirdSubmissionFirstOn,
+        DateOnly today,
+        int dueSoonDays
+    )
+    {
+        return new BookletKeyDatesDto(
+            dates.StartDate,
+            ToDto(KeyDateProgress.ForCycleEnd(dates.CycleEnd, today, dueSoonDays)),
+            ToDto(
+                KeyDateProgress.ForSubmission(
+                    dates.SecondSubmission,
+                    secondSubmissionFirstOn,
+                    today,
+                    dueSoonDays
+                )
+            ),
+            ToDto(
+                KeyDateProgress.ForSubmission(
+                    dates.ThirdSubmission,
+                    thirdSubmissionFirstOn,
+                    today,
+                    dueSoonDays
+                )
+            )
+        );
+
+        static KeyDateDto ToDto(KeyDateProgress progress) =>
+            new(progress.Date, progress.Status.ToCode(), progress.IsOverdue);
+    }
+}
 
 /// <param name="RoversDeadlineMeeting">Solo cuando aún no se conoce la rama.</param>
 public record class DeadlineRulesDto(

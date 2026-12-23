@@ -1,3 +1,4 @@
+using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Queries;
@@ -12,10 +13,51 @@ namespace DSC.Api.Controllers;
 public class BookletsController(
     GetMyBookletsQueryHandler mineHandler,
     GetBookletQueryHandler getHandler,
+    GetBookletTrackingQueryHandler trackingHandler,
+    GetBookletDetailQueryHandler detailHandler,
     StartBookletCommandHandler startHandler,
     RequestAdvisoryCommandHandler requestAdvisoryHandler
 ) : ControllerBase
 {
+    [HttpGet("v1/booklets/tracking")]
+    [Authorize(Roles = BookletSupervisionRoles.PolicyRoles)]
+    [EndpointSummary("Lista todos los cuadernillos para seguimiento con filtros y alertas")]
+    [EndpointDescription(
+        "Solo DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Admite filtros opcionales combinables; "
+            + "`options` devuelve las opciones disponibles en todos los cuadernillos sin aplicar filtros."
+    )]
+    [ProducesResponseType(typeof(BookletTrackingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BookletTrackingDto>> GetTracking(
+        [FromQuery] string? status,
+        [FromQuery] string? levelCode,
+        [FromQuery] string? branchCode,
+        [FromQuery] long? scoutGroupId,
+        [FromQuery] long? advisorPersonId,
+        [FromQuery] long? reviewerPersonId,
+        [FromQuery] string? alert,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(
+            await trackingHandler.HandleAsync(
+                new BookletTrackingQueryRequest(
+                    status,
+                    levelCode,
+                    branchCode,
+                    scoutGroupId,
+                    advisorPersonId,
+                    reviewerPersonId,
+                    alert
+                ),
+                cancellationToken
+            )
+        );
+    }
+
     [HttpGet("v1/me/booklets")]
     [EndpointSummary("Obtiene mis cuadernillos y si puedo iniciar otro")]
     [EndpointDescription(
@@ -69,6 +111,26 @@ public class BookletsController(
     {
         Response.Headers.CacheControl = "no-store";
         return Ok(await getHandler.HandleAsync(id, cancellationToken));
+    }
+
+    [HttpGet("v1/booklets/{id:long}/detail")]
+    [Authorize(Roles = BookletSupervisionRoles.PolicyRoles)]
+    [EndpointSummary("Obtiene el detalle completo de un cuadernillo para supervisión")]
+    [EndpointDescription(
+        "Solo DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Incluye cuadernillo, envíos con observaciones, "
+            + "vínculos de asesoría y asignaciones de revisor con su historial."
+    )]
+    [ProducesResponseType(typeof(BookletDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<BookletDetailDto>> GetDetail(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await detailHandler.HandleAsync(id, cancellationToken));
     }
 
     [HttpPost("v1/booklets/{id:long}/advisories")]
