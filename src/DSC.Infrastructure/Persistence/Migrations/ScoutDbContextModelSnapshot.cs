@@ -851,6 +851,95 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("prior_module_record", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime>("InvitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invited_at");
+
+                    b.Property<long>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex(new[] { "PersonId" }, "ux_review_commission_membership_open")
+                        .IsUnique()
+                        .HasFilter("status IN ('PENDING','ACCEPTED')");
+
+                    b.ToTable("review_commission_membership", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_commission_membership_expiry", "expires_at > invited_at");
+
+                            t.HasCheckConstraint("ck_review_commission_membership_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembershipChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long?>("ChangedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<long>("MembershipId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("membership_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("MembershipId");
+
+                    b.ToTable("review_commission_membership_change", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_commission_membership_change_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+
+                            t.HasCheckConstraint("ck_review_commission_membership_change_user", "(changed_by_user_id IS NULL) = (status = 'EXPIRED')");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Role", b =>
                 {
                     b.Property<short>("Id")
@@ -2352,6 +2441,33 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("TrainingModule");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.ScoutLeader", "ScoutLeader")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ScoutLeader");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembershipChange", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.User", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.ReviewCommissionMembership", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ScoutAffiliation", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.Branch", "Branch")
@@ -2928,6 +3044,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.PersonStatus", b =>
                 {
                     b.Navigation("Persons");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Role", b =>

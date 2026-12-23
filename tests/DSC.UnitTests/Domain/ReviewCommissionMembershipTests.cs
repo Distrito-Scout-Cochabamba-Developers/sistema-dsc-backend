@@ -1,0 +1,267 @@
+using DSC.Domain.Entities;
+using DSC.Domain.Enums;
+using DSC.Domain.Exceptions;
+
+namespace DSC.UnitTests.Domain;
+
+public class ReviewCommissionMembershipTests
+{
+    private const long InviteePersonId = 42;
+    private const long InviteeUserId = 43;
+    private const long ManagerUserId = 7;
+    private static readonly TimeSpan Validity = TimeSpan.FromDays(7);
+    private static readonly DateTime Now = new(2027, 1, 10, 14, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void AnInvitationStaysPendingForItsValidity()
+    {
+        var membership = Invite();
+
+        Assert.Equal(InviteePersonId, membership.PersonId);
+        Assert.Equal(ReviewCommissionMembershipStatus.Pending, membership.Status);
+        Assert.False(membership.IsMember);
+        Assert.Equal(Now, membership.InvitedAt);
+        Assert.Equal(Now.AddDays(7), membership.ExpiresAt);
+        AssertChange(membership, ReviewCommissionMembershipStatus.Pending, ManagerUserId, Now);
+    }
+
+    [Theory]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    [InlineData("IM III")]
+    public void ALeaderMissingALevelCannotBeInvited(string heldLevel)
+    {
+        Assert.Throws<ReviewCommissionInviteeNotEligibleException>(() =>
+            Invite(levels: [Granted(heldLevel)])
+        );
+    }
+
+    [Fact]
+    public void AcceptingMakesTheInviteeAMember()
+    {
+        var membership = Invite();
+
+        membership.Accept(InviteePersonId, InviteeUserId, Now.AddDays(1));
+
+        Assert.True(membership.IsMember);
+        Assert.Equal(ReviewCommissionMembershipStatus.Accepted, membership.Status);
+        AssertChange(
+            membership,
+            ReviewCommissionMembershipStatus.Accepted,
+            InviteeUserId,
+            Now.AddDays(1)
+        );
+        Assert.Equal(2, membership.Changes.Count);
+    }
+
+    [Fact]
+    public void RejectingClosesTheInvitation()
+    {
+        var membership = Invite();
+
+        membership.Reject(InviteePersonId, InviteeUserId, Now.AddDays(1));
+
+        Assert.False(membership.IsMember);
+        AssertChange(
+            membership,
+            ReviewCommissionMembershipStatus.Rejected,
+            InviteeUserId,
+            Now.AddDays(1)
+        );
+    }
+
+    [Fact]
+    public void OnlyTheInviteeResponds()
+    {
+        var membership = Invite();
+
+        Assert.Throws<ResourceAccessDeniedException>(() =>
+            membership.Accept(99, ManagerUserId, Now)
+        );
+        Assert.Throws<ResourceAccessDeniedException>(() =>
+            membership.Reject(99, ManagerUserId, Now)
+        );
+        Assert.Equal(ReviewCommissionMembershipStatus.Pending, membership.Status);
+        Assert.Single(membership.Changes);
+    }
+
+    [Fact]
+    public void AnInvitationIsAnsweredOnce()
+    {
+        var membership = Accepted();
+
+        Assert.Throws<ReviewCommissionInvitationAlreadyAnsweredException>(() =>
+            membership.Reject(InviteePersonId, InviteeUserId, Now)
+        );
+        Assert.True(membership.IsMember);
+    }
+
+    [Fact]
+    public void AnOverdueInvitationCannotBeAnsweredEvenBeforeTheDailyProcess()
+    {
+        var membership = Invite();
+
+        Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
+            membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt)
+        );
+        Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
+            membership.Reject(InviteePersonId, InviteeUserId, membership.ExpiresAt)
+        );
+        membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt.AddSeconds(-1));
+        Assert.True(membership.IsMember);
+    }
+
+    [Fact]
+    public void ExpiringIsRecordedWithoutAUser()
+    {
+        var membership = Invite();
+
+        Assert.False(membership.TryExpire(membership.ExpiresAt.AddSeconds(-1)));
+        Assert.True(membership.TryExpire(membership.ExpiresAt));
+        Assert.False(membership.TryExpire(membership.ExpiresAt));
+
+        Assert.False(membership.IsMember);
+        AssertChange(
+            membership,
+            ReviewCommissionMembershipStatus.Expired,
+            null,
+            membership.ExpiresAt
+        );
+        Assert.Equal(2, membership.Changes.Count);
+        Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
+            membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt)
+        );
+    }
+
+    [Fact]
+    public void AnAnsweredInvitationNeverExpires()
+    {
+        Assert.False(Accepted().TryExpire(Now.AddYears(1)));
+    }
+
+    [Theory]
+    [InlineData("  Cambio de distrito  ", "Cambio de distrito")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void RemovingAMemberKeepsWhoWhenAndTheOptionalReason(string? reason, string? stored)
+    {
+        var membership = Accepted();
+
+        membership.Remove(ManagerUserId, reason, Now.AddDays(30));
+
+        Assert.False(membership.IsMember);
+        AssertChange(
+            membership,
+            ReviewCommissionMembershipStatus.Removed,
+            ManagerUserId,
+            Now.AddDays(30)
+        );
+        Assert.Equal(stored, membership.Changes.Last().Reason);
+    }
+
+    [Fact]
+    public void OnlyMembersCanBeRemoved()
+    {
+        Assert.Throws<NotAReviewCommissionMemberException>(() =>
+            Invite().Remove(ManagerUserId, null, Now)
+        );
+    }
+
+    [Fact]
+    public void TheRemovalReasonHasALimit()
+    {
+        var membership = Accepted();
+
+        Assert.Throws<RequestValidationException>(() =>
+            membership.Remove(ManagerUserId, new string('x', 256), Now)
+        );
+        Assert.True(membership.IsMember);
+    }
+
+    [Fact]
+    public void SomeoneInvitedOrMemberCannotBeInvitedAgain()
+    {
+        Assert.Throws<AlreadyInReviewCommissionException>(() => Invite(history: [Invite()]));
+        Assert.Throws<AlreadyInReviewCommissionException>(() => Invite(history: [Accepted()]));
+    }
+
+    [Fact]
+    public void AfterRejectionRemovalOrExpiryTheLeaderCanBeInvitedAgain()
+    {
+        var rejected = Invite();
+        rejected.Reject(InviteePersonId, InviteeUserId, Now);
+        var removed = Accepted();
+        removed.Remove(ManagerUserId, null, Now);
+        var expired = Invite();
+        expired.TryExpire(expired.ExpiresAt);
+
+        Assert.Equal(
+            ReviewCommissionMembershipStatus.Pending,
+            Invite(history: [rejected, removed, expired]).Status
+        );
+    }
+
+    [Fact]
+    public void InvitingAgainExpiresAnOverdueInvitationFirst()
+    {
+        var overdue = Invite();
+
+        var renewed = Invite(history: [overdue], now: overdue.ExpiresAt);
+
+        Assert.Equal(ReviewCommissionMembershipStatus.Expired, overdue.Status);
+        Assert.Equal(ReviewCommissionMembershipStatus.Pending, renewed.Status);
+    }
+
+    private static ReviewCommissionMembership Invite(
+        IEnumerable<ScoutLeaderTrainingLevel>? levels = null,
+        IEnumerable<ReviewCommissionMembership>? history = null,
+        DateTime? now = null
+    ) =>
+        ReviewCommissionMembership.Invite(
+            InviteePersonId,
+            levels ?? [Granted("ASESOR_PERSONAL_FORMACION"), Granted("IM III")],
+            history ?? [],
+            ManagerUserId,
+            now ?? Now,
+            Validity
+        );
+
+    private static ReviewCommissionMembership Accepted()
+    {
+        var membership = Invite();
+        membership.Accept(InviteePersonId, InviteeUserId, Now);
+        return membership;
+    }
+
+    private static void AssertChange(
+        ReviewCommissionMembership membership,
+        string status,
+        long? userId,
+        DateTime changedAt
+    )
+    {
+        var change = membership.Changes.Last();
+        Assert.Equal(membership.Status, change.Status);
+        Assert.Equal(
+            (status, userId, changedAt),
+            (change.Status, change.ChangedByUserId, change.ChangedAt)
+        );
+    }
+
+    private static ScoutLeaderTrainingLevel Granted(string code)
+    {
+        var level = ScoutLeaderTrainingLevel.Grant(
+            InviteePersonId,
+            1,
+            TrainingLevelOrigin.ManualRegistration,
+            new DateOnly(2025, 1, 1),
+            ManagerUserId,
+            Now,
+            null,
+            null,
+            new DateOnly(2027, 1, 10),
+            []
+        );
+        level.TrainingLevel = new TrainingLevel(1, code, code, new TrainingLine(1, "PJ", "PJ"));
+        return level;
+    }
+}
