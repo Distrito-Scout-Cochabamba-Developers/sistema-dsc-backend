@@ -117,6 +117,39 @@ public class BookletStartHttpTests(RequirementsPostgres postgres) : BookletHttpH
         await AssertProblemAsync(third, HttpStatusCode.Conflict, "urn:dsc:booklet:already-active");
     }
 
+    [Fact]
+    public async Task Start_WaitsForAnotherStartOfTheSameLeaderEvenIfTheLevelChangedMeanwhile()
+    {
+        // Un inicio previo calienta el host: en frío tardaría más que la espera y ocultaría la carrera.
+        await StartAsync(beto);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM advisory; DELETE FROM booklet;");
+        await GrantAsync(ana, "IM I-II");
+        await using var other = postgres.Open(db.Database.GetConnectionString()!);
+        await using var firstStart = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM scout_leader WHERE person_id = {ana} FOR UPDATE;
+            INSERT INTO booklet (leader_person_id, training_level_id, status, started_at)
+                SELECT {ana}, id, 'AWAITING_ADVISOR', now() FROM training_level WHERE code = 'IM I-II';
+            """
+        );
+        // El nivel ya es visible, pero el primer inicio sigue sin confirmar.
+        Authenticate(ana);
+        var second = PostStartAsync(new { advisorPersonId = beto });
+        var finishedEarly =
+            await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(2))) == second;
+        await firstStart.CommitAsync();
+
+        using var response = await second;
+        Assert.False(finishedEarly);
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "urn:dsc:booklet:already-active"
+        );
+        Assert.Single((await GetAsync<MyBookletsItem>(MyBooklets)).Booklets);
+    }
+
     [Theory]
     [InlineData(Dora, "urn:dsc:advisory:advisor-not-eligible")]
     [InlineData(Eva, "urn:dsc:advisory:advisor-not-eligible")]

@@ -9,6 +9,7 @@ namespace DSC.Application.Commands;
 
 public class StartBookletCommandHandler(
     IBookletRepository booklets,
+    IScoutLeaderRepository leaders,
     BookletStartQuery startQuery,
     ITrainingLevelRepository levels,
     AdvisoryRequester requester,
@@ -36,6 +37,8 @@ public class StartBookletCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        // El índice único distingue el nivel: sin este bloqueo, dos inicios simultáneos crearían uno de cada nivel.
+        await leaders.LockLeaderAsync(leaderId, cancellationToken);
         var start = await startQuery.EvaluateAsync(
             leaderId,
             await booklets.ListByLeaderAsync(leaderId, cancellationToken),
@@ -55,7 +58,6 @@ public class StartBookletCommandHandler(
         var booklet = Booklet.Start(leaderId, level.Id, now);
         var advisory = Advisory.Request(booklet, advisorId, now);
         booklets.Add(booklet);
-        // El índice único de cuadernillos activos por nivel decide entre dos inicios simultáneos.
         await booklets.SaveChangesAsync(cancellationToken);
 
         await requester.NotifyAsync(advisory.Id, cancellationToken);
