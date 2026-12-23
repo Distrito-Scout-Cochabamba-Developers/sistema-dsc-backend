@@ -1,5 +1,6 @@
 using System.Globalization;
 using DSC.Application.Interfaces;
+using DSC.Domain.Entities;
 using DSC.Domain.Enums;
 using DSC.Domain.Services;
 
@@ -16,14 +17,14 @@ public enum KeyDateKind
 public static class KeyDateNotifications
 {
     public static NotificationMessage ToLeader(
-        BookletKeyDates booklet,
+        Booklet booklet,
         KeyDateKind kind,
         DateOnly date,
         KeyDateReminder reminder
-    ) => Create(booklet, kind, date, reminder, $"tu cuadernillo {booklet.LevelCode}");
+    ) => Create(booklet, kind, date, reminder, $"tu cuadernillo {booklet.TrainingLevel.Code}");
 
     public static NotificationMessage ToAdvisor(
-        BookletKeyDates booklet,
+        Booklet booklet,
         KeyDateKind kind,
         DateOnly date,
         KeyDateReminder reminder
@@ -33,11 +34,11 @@ public static class KeyDateNotifications
             kind,
             date,
             reminder,
-            $"el cuadernillo {booklet.LevelCode} de {booklet.Leader.FullName}"
+            $"el cuadernillo {booklet.TrainingLevel.Code} de {booklet.Leader.FullName}"
         );
 
     private static NotificationMessage Create(
-        BookletKeyDates booklet,
+        Booklet booklet,
         KeyDateKind kind,
         DateOnly date,
         KeyDateReminder reminder,
@@ -69,8 +70,8 @@ public static class KeyDateNotifications
         return new(
             type,
             text,
-            $"/formacion/cuadernillo/{booklet.BookletId}/envios",
-            $"booklet:{booklet.BookletId}:key-date:{key}:{suffix}"
+            $"/formacion/cuadernillo/{booklet.Id}/envios",
+            $"booklet:{booklet.Id}:key-date:{key}:{suffix}"
         );
     }
 }
