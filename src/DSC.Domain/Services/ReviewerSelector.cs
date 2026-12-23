@@ -7,7 +7,9 @@ public sealed record ReviewerCandidate(
     long PersonId,
     long? ScoutGroupId,
     IReadOnlyCollection<string> LedBranchCodes,
-    int ActiveReviews
+    int ActiveReviews,
+    string FullName = "",
+    string? ScoutGroup = null
 );
 
 /// <param name="AdvisorPersonId">Asesor Personal de Formación del cuadernillo; nulo si no tiene uno vigente.</param>

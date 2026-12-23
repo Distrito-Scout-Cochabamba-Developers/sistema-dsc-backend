@@ -302,6 +302,19 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("branch_rejected_at");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<long?>("ClosedByPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("closed_by_person_id");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("closure_reason");
+
                     b.Property<DateOnly?>("CycleEndDate")
                         .HasColumnType("date")
                         .HasColumnName("cycle_end_date");
@@ -343,6 +356,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BranchId");
+
+                    b.HasIndex("ClosedByPersonId");
 
                     b.HasIndex("LeaderPersonId");
 
@@ -1176,6 +1191,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Property<long?>("ChangedByPersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("changed_by_person_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2802,6 +2822,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BranchId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DSC.Domain.Entities.Person", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedByPersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DSC.Domain.Entities.Person", "Leader")
                         .WithMany()
                         .HasForeignKey("LeaderPersonId")
@@ -2820,6 +2845,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Branch");
+
+                    b.Navigation("ClosedBy");
 
                     b.Navigation("Leader");
 

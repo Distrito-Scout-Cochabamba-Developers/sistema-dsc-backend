@@ -92,6 +92,9 @@ public static class DependencyInjection
         services.AddScoped<IReviewerAssigner, ReviewerAssigner>();
         services.AddScoped<ListMyReviewAssignmentsQueryHandler>();
         services.AddScoped<AcceptReviewAssignmentCommandHandler>();
+        services.AddScoped<ListReviewerCandidatesQueryHandler>();
+        services.AddScoped<AssignReviewerCommandHandler>();
+        services.AddScoped<MarkBookletNotApprovedCommandHandler>();
         services.AddScoped<RejectReviewAssignmentCommandHandler>();
         foreach (var kind in SubmissionFiles.Kinds)
             services.AddSingleton(sp =>

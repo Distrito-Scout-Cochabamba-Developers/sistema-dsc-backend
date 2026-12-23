@@ -95,6 +95,7 @@ public class ReviewAssignmentChangeConfiguration : IEntityTypeConfiguration<Revi
             .IsRequired();
         builder.Property(x => x.ChangedByPersonId).HasColumnName("changed_by_person_id");
         builder.Property(x => x.ChangedAt).HasColumnName("changed_at").IsRequired();
+        builder.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(255);
 
         builder
             .HasOne<Person>()

@@ -233,11 +233,13 @@ public class BookletAndAdvisoryTests
         Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
         Assert.True(booklet.IsActive);
 
-        booklet.ConfirmLevel();
+        booklet.ConfirmLevel(10, T0.AddDays(1));
+        Assert.Equal(10, booklet.ClosedByPersonId);
+        Assert.Null(booklet.ClosureReason);
         Assert.Equal(BookletStatus.LevelConfirmed, booklet.Status);
         Assert.True(booklet.IsClosed);
 
-        Assert.Throws<BookletClosedException>(() => booklet.MarkNotApproved());
+        Assert.Throws<BookletClosedException>(() => booklet.MarkNotApproved(10, T0, "Cierre"));
         Assert.Throws<BookletClosedException>(() =>
             Advisory.Request(booklet, AdvisorB, T0.AddDays(1))
         );
@@ -248,7 +250,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
 
-        booklet.MarkNotApproved();
+        booklet.MarkNotApproved(10, T0, "Plazo vencido");
 
         Assert.Equal(BookletStatus.NotApproved, booklet.Status);
         Assert.True(booklet.IsClosed);
@@ -280,7 +282,7 @@ public class BookletAndAdvisoryTests
     public void ClosedBookletCannotReportIncorrectBranch()
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
-        booklet.MarkNotApproved();
+        booklet.MarkNotApproved(10, T0, "Plazo vencido");
 
         Assert.Throws<BookletClosedException>(() =>
             booklet.ReportIncorrectBranch(branchId: 2, T0.AddDays(1))
