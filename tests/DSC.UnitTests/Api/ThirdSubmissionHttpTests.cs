@@ -9,6 +9,8 @@ namespace DSC.UnitTests.Api;
 public class ThirdSubmissionHttpTests(RequirementsPostgres postgres)
     : ThirdSubmissionHttpHost(postgres)
 {
+    private sealed record DetailItem(SubmissionItem[] Submissions);
+
     [Fact]
     public async Task Scenario1_TheReviewerSeesTheMetCheckAndTheUsualNoticesAndFiles()
     {
@@ -33,6 +35,12 @@ public class ThirdSubmissionHttpTests(RequirementsPostgres postgres)
         Assert.Equal(("2027-03-06", "IM I-II"), (check.AsOf, check.LevelCode));
         using var file = await client.GetAsync($"/api/v1/files/{third.Files[0].FileId}");
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Authenticate(Eva, TrainingManager);
+        var detail = await GetAsync<DetailItem>($"{Booklets}/{booklet.Id}/detail");
+        Assert.Equal(
+            IdsOf(check),
+            IdsOf(detail.Submissions.Single(s => s.Number == 3).ModuleCheck)
+        );
     }
 
     [Fact]
