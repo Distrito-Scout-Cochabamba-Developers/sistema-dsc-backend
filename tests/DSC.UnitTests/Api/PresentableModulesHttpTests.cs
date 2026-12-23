@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 
@@ -137,7 +138,12 @@ public class PresentableModulesHttpTests(RequirementsPostgres postgres)
         await ThirdAsync(first.Id, 2, Legal, Equipos);
         await AssertPresentableAsync(second.Id, Legal, Tierra);
 
-        await SetBookletStatusAsync(first.Id, "NOT_APPROVED");
+        Authenticate(Eva, TrainingManager, GrantingUser);
+        using var closed = await client.PostAsJsonAsync(
+            $"{Booklets}/{first.Id}/not-approved",
+            new { reason = "La práctica no concluyó." }
+        );
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
         await AssertPresentableAsync(second.Id, Legal, Tierra, Equipos);
     }
 }

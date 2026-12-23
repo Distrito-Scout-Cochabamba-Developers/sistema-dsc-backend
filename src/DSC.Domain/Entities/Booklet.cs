@@ -15,6 +15,24 @@ public class Booklet
     public TrainingLevelId TrainingLevelId { get; private set; }
     public BookletStatus Status { get; private set; }
     public DateTime StartedAt { get; private set; }
+    public DateTime? ClosedAt { get; private set; }
+    public long? ClosedByPersonId { get; private set; }
+    public Person? ClosedBy { get; private set; }
+    public string? ClosureReason { get; private set; }
+
+    public long? ClosureAdvisorPersonId =>
+        AcceptedAdvisorPersonId
+        ?? Submissions
+            .OrderByDescending(s => s.Number)
+            .ThenByDescending(s => s.Version)
+            .FirstOrDefault()
+            ?.SubmittedByPersonId
+        ?? Advisories
+            .Where(a => a.Status == AdvisoryStatus.Terminated)
+            .OrderByDescending(a => a.RequestedAt)
+            .ThenByDescending(a => a.Id)
+            .FirstOrDefault()
+            ?.AdvisorPersonId;
     public short? RejectedBranchId { get; private set; }
     public DateTime? BranchRejectedAt { get; private set; }
 
@@ -76,7 +94,7 @@ public class Booklet
     public ReviewAssignment? CurrentReviewAssignment =>
         ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
 
-    /// <summary>Quienes rechazaron revisarlo: no vuelven a ser candidatos.</summary>
+    /// <summary>Quienes rechazaron revisarlo se excluyen de la asignación automática.</summary>
     public IReadOnlyCollection<long> RejectedByPersonIds =>
         [
             .. ReviewAssignments
@@ -164,6 +182,47 @@ public class Booklet
     public bool IsReviewedBy(long personId) =>
         CurrentReviewAssignment?.ReviewerPersonId == personId;
 
+    public bool CanAssignManually(long personId) =>
+        personId != LeaderPersonId
+        && !IsAdvisedBy(personId)
+        && !IsReviewedBy(personId)
+        && !SubmittedByPersonIds.Contains(personId);
+
+    public void EnsureReassignable()
+    {
+        if (
+            IsClosed
+            || Status == BookletStatus.ThirdSubmissionApproved
+            || !Submissions.Any(s => s.Number == 1)
+        )
+            throw new BookletNotReassignableException();
+    }
+
+    public ReviewAssignment AssignManually(
+        long reviewerPersonId,
+        long actorPersonId,
+        DateTime assignedAtUtc,
+        string reason
+    )
+    {
+        EnsureReassignable();
+        if (CurrentReviewAssignment is not null || !CanAssignManually(reviewerPersonId))
+            throw new ReviewerNotEligibleException();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 255)
+            throw new DomainException(
+                "Indica el motivo de la reasignación (hasta 255 caracteres)."
+            );
+        var assignment = ReviewAssignment.Create(
+            this,
+            reviewerPersonId,
+            assignedAtUtc,
+            actorPersonId,
+            reason.Trim()
+        );
+        ReviewAssignments.Add(assignment);
+        return assignment;
+    }
+
     /// <summary>Asigna al revisor de todos los envíos, que debe aceptar o rechazar.</summary>
     public ReviewAssignment AssignReviewer(long reviewerPersonId, DateTime assignedAtUtc)
     {
@@ -171,12 +230,7 @@ public class Booklet
             throw new BookletClosedException();
         if (CurrentReviewAssignment is not null)
             throw new InvalidOperationException("El cuadernillo ya tiene un revisor.");
-        if (
-            reviewerPersonId == LeaderPersonId
-            || IsAdvisedBy(reviewerPersonId)
-            || SubmittedByPersonIds.Contains(reviewerPersonId)
-            || RejectedByPersonIds.Contains(reviewerPersonId)
-        )
+        if (!CanAssignManually(reviewerPersonId) || RejectedByPersonIds.Contains(reviewerPersonId))
             throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");
 
         var assignment = ReviewAssignment.Create(this, reviewerPersonId, assignedAtUtc);
@@ -325,7 +379,7 @@ public class Booklet
         Status = BookletStatus.ThirdSubmissionApproved;
     }
 
-    public void ConfirmLevel()
+    public void ConfirmLevel(long actorPersonId, DateTime closedAtUtc)
     {
         if (IsClosed)
             throw new BookletClosedException();
@@ -334,14 +388,30 @@ public class Booklet
                 "Solo se puede confirmar el nivel tras aprobar el tercer envío."
             );
 
-        Status = BookletStatus.LevelConfirmed;
+        Close(BookletStatus.LevelConfirmed, actorPersonId, closedAtUtc, null);
     }
 
-    public void MarkNotApproved()
+    public void MarkNotApproved(long actorPersonId, DateTime closedAtUtc, string reason)
     {
         if (IsClosed)
             throw new BookletClosedException();
 
-        Status = BookletStatus.NotApproved;
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
+            throw new DomainException("Indica el motivo del cierre (hasta 500 caracteres).");
+        Close(BookletStatus.NotApproved, actorPersonId, closedAtUtc, reason.Trim());
+    }
+
+    private void Close(
+        BookletStatus status,
+        long actorPersonId,
+        DateTime closedAtUtc,
+        string? reason
+    )
+    {
+        ReleaseReviewer(actorPersonId, closedAtUtc);
+        ClosedByPersonId = actorPersonId;
+        ClosedAt = closedAtUtc;
+        ClosureReason = reason;
+        Status = status;
     }
 }

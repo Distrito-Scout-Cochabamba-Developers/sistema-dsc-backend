@@ -74,10 +74,21 @@ public static class BookletStartPolicy
         if (hasImIII)
             return BookletStartEligibility.Blocked(BookletStartBlockedReason.LevelCompleted);
 
-        var active = leaderBooklets.Where(b => b.IsActive).ToArray();
+        // El repositorio entrega los cuadernillos del más reciente al más antiguo.
+        var history = leaderBooklets.ToArray();
+        var active = history.Where(b => b.IsActive).ToArray();
 
         if (active.Any(b => b.LevelCode == WoodBadgeIIILevelCode))
+        {
+            if (
+                !hasImI_II
+                && !active.Any(b => b.LevelCode == WoodBadgeI_IILevelCode)
+                && history.FirstOrDefault(b => b.LevelCode == WoodBadgeI_IILevelCode)?.Status
+                    == BookletStatus.NotApproved
+            )
+                return BookletStartEligibility.Allowed(WoodBadgeI_IILevelCode);
             return BookletStartEligibility.Blocked(BookletStartBlockedReason.BookletActive);
+        }
 
         var activeImI_II = active.FirstOrDefault(b => b.LevelCode == WoodBadgeI_IILevelCode);
         if (activeImI_II is not null)

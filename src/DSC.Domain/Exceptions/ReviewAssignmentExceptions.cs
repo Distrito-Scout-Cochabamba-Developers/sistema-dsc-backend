@@ -1,5 +1,14 @@
 namespace DSC.Domain.Exceptions;
 
+public sealed class ReviewerNotEligibleException()
+    : DomainException("La persona elegida no puede revisar este cuadernillo.");
+
+public sealed class BookletNotReassignableException()
+    : InvalidOperationException("El cuadernillo no admite reasignaciones.");
+
+public sealed class ReviewAssignmentChangedException()
+    : InvalidOperationException("La asignación cambió. Actualiza el cuadernillo.");
+
 /// <summary>404 <c>urn:dsc:review-assignment:not-found</c>.</summary>
 public sealed class ReviewAssignmentNotFoundException()
     : KeyNotFoundException("La asignación de revisor no existe.");

@@ -105,6 +105,7 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
     private IQueryable<Booklet> WithDetails() =>
         dbContext
             .Booklets.Include(x => x.Leader)
+            .Include(x => x.ClosedBy)
             .Include(x => x.TrainingLevel)
             .Include(x => x.RejectedBranch)
             .Include(x => x.Branch)
