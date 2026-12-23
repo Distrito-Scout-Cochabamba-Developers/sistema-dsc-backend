@@ -20,8 +20,12 @@ public class BookletAccess(IResourceAccessGuard guard, ICurrentUser currentUser)
     {
         if (currentUser.PersonId is { } personId && booklet.IsAdvisedBy(personId))
             return;
-        guard.EnsureCanAccess(null, [.. BookletSupervisionRoles.All]);
+        EnsureSupervision();
     }
+
+    /// <exception cref="ResourceAccessDeniedException">403</exception>
+    public void EnsureSupervision() =>
+        guard.EnsureCanAccess(null, [.. BookletSupervisionRoles.All]);
 
     public bool CanRead(Booklet booklet) =>
         guard.CanAccess(booklet.LeaderPersonId, [.. BookletSupervisionRoles.All])

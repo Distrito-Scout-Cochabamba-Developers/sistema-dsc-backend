@@ -65,6 +65,9 @@ public class GetTrainingHistoryQueryHandler(
         DateOnly asOf
     )
     {
+        // El uso es del módulo aprobado, no de los intentos fallidos del mismo módulo.
+        if (!row.Approved)
+            use = null;
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
             row.ModuleId,

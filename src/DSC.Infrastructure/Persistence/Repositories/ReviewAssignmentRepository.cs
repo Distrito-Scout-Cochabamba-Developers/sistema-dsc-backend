@@ -13,7 +13,7 @@ public class ReviewAssignmentRepository(ScoutDbContext dbContext) : IReviewAssig
             .Select(x => (long?)x.BookletId)
             .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<long>> ListActiveBookletIdsAsync(
+    public async Task<IReadOnlyList<long>> ListBookletIdsNeedingReviewerAsync(
         long reviewerPersonId,
         CancellationToken cancellationToken = default
     ) =>
@@ -26,6 +26,7 @@ public class ReviewAssignmentRepository(ScoutDbContext dbContext) : IReviewAssig
                 )
                 && x.Booklet.Status != BookletStatus.LevelConfirmed
                 && x.Booklet.Status != BookletStatus.NotApproved
+                && x.Booklet.Status != BookletStatus.ThirdSubmissionApproved
             )
             .Select(x => x.BookletId)
             .Order()

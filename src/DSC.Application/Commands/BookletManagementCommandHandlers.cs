@@ -11,7 +11,6 @@ namespace DSC.Application.Commands;
 public class AssignReviewerCommandHandler(
     IBookletRepository booklets,
     IReviewCommissionRepository commission,
-    IReviewerCandidateQuery candidates,
     IUnitOfWork unitOfWork,
     ICurrentUser user,
     TimeProvider clock,
@@ -23,15 +22,16 @@ public class AssignReviewerCommandHandler(
         long id,
         AssignReviewerDto request,
         CancellationToken cancellationToken
-    ) =>
-        unitOfWork.ExecuteInTransactionAsync(
+    )
+    {
+        var actor = user.RequireTrainingManager();
+        return unitOfWork.ExecuteInTransactionAsync(
             async ct =>
             {
                 await commission.LockAsync(ct);
                 var booklet =
                     await booklets.FindByIdForUpdateAsync(id, ct)
                     ?? throw new BookletNotFoundException();
-                var actor = user.RequireTrainingManager();
                 booklet.EnsureReassignable();
                 var previous = booklet.CurrentReviewAssignment;
                 if (previous?.Id != request.ExpectedAssignmentId)
@@ -39,7 +39,7 @@ public class AssignReviewerCommandHandler(
                 var reviewer = request.ReviewerPersonId;
                 if (
                     !booklet.CanAssignManually(reviewer)
-                    || !(await candidates.ListAsync(ct)).Any(c => c.PersonId == reviewer)
+                    || !(await commission.ListMemberPersonIdsAsync(ct)).Contains(reviewer)
                 )
                     throw new ReviewerNotEligibleException();
                 var now = clock.GetUtcNow().UtcDateTime;
@@ -65,6 +65,7 @@ public class AssignReviewerCommandHandler(
             },
             cancellationToken
         );
+    }
 }
 
 public class MarkBookletNotApprovedCommandHandler(
@@ -81,19 +82,17 @@ public class MarkBookletNotApprovedCommandHandler(
         long id,
         MarkNotApprovedDto request,
         CancellationToken cancellationToken
-    ) =>
-        unitOfWork.ExecuteInTransactionAsync(
+    )
+    {
+        var actor = user.RequireTrainingManager();
+        return unitOfWork.ExecuteInTransactionAsync(
             async ct =>
             {
                 await commission.LockAsync(ct);
                 var booklet =
                     await booklets.FindByIdForUpdateAsync(id, ct)
                     ?? throw new BookletNotFoundException();
-                booklet.MarkNotApproved(
-                    user.RequireTrainingManager(),
-                    clock.GetUtcNow().UtcDateTime,
-                    request.Reason
-                );
+                booklet.MarkNotApproved(actor, clock.GetUtcNow().UtcDateTime, request.Reason);
                 await booklets.SaveChangesAsync(ct);
                 await notifications.PublishAsync(
                     ReviewAssignmentNotifications.NotApproved(booklet, false),
@@ -110,4 +109,5 @@ public class MarkBookletNotApprovedCommandHandler(
             },
             cancellationToken
         );
+    }
 }

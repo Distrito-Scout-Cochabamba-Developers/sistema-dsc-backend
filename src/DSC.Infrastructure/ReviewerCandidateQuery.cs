@@ -11,6 +11,10 @@ public sealed class ReviewerCandidateQuery(ScoutDbContext db) : IReviewerCandida
 {
     public async Task<IReadOnlyList<ReviewerCandidate>> ListAsync(
         CancellationToken cancellationToken
+    ) => [.. (await ListDetailsAsync(cancellationToken)).Select(x => x.Candidate)];
+
+    public async Task<IReadOnlyList<ReviewerCandidateDetails>> ListDetailsAsync(
+        CancellationToken cancellationToken
     )
     {
         var rows = await db
@@ -29,13 +33,7 @@ public sealed class ReviewerCandidateQuery(ScoutDbContext db) : IReviewerCandida
                             .ScoutAffiliations.Where(a =>
                                 a.PersonId == x.PersonId && a.IsPrimary && a.ValidUntil == null
                             )
-                            .Select(a => a.ScoutGroup.Name)
-                            .FirstOrDefault(),
-                        ScoutGroupId = db
-                            .ScoutAffiliations.Where(a =>
-                                a.PersonId == x.PersonId && a.IsPrimary && a.ValidUntil == null
-                            )
-                            .Select(a => (long?)a.ScoutGroupId)
+                            .Select(a => new { a.ScoutGroupId, a.ScoutGroup.Name })
                             .FirstOrDefault(),
                         LedBranchCodes = db
                             .Branches.Where(b => b.Affiliations.Any(a => a.PersonId == x.PersonId))
@@ -54,13 +52,15 @@ public sealed class ReviewerCandidateQuery(ScoutDbContext db) : IReviewerCandida
             )
             .ToListAsync(cancellationToken);
 
-        return rows.Select(x => new ReviewerCandidate(
-                x.PersonId,
-                x.ScoutGroupId,
-                x.LedBranchCodes,
-                x.ActiveReviews,
+        return rows.Select(x => new ReviewerCandidateDetails(
+                new ReviewerCandidate(
+                    x.PersonId,
+                    x.ScoutGroup?.ScoutGroupId,
+                    x.LedBranchCodes,
+                    x.ActiveReviews
+                ),
                 x.FullName,
-                x.ScoutGroup
+                x.ScoutGroup?.Name
             ))
             .ToArray();
     }

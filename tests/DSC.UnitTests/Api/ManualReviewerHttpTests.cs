@@ -84,6 +84,22 @@ public class ManualReviewerHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
+    public async Task A_manager_without_person_is_forbidden_before_looking_for_the_booklet()
+    {
+        const string forbidden = "urn:dsc:authorization:forbidden";
+        Authenticate(null, TrainingManager);
+
+        using var assign = await Assign(99999, Hugo, null);
+        using var close = await client.PostAsJsonAsync(
+            $"{Booklets}/99999/not-approved",
+            new { reason = "Cierre" }
+        );
+
+        await AssertProblemAsync(assign, HttpStatusCode.Forbidden, forbidden);
+        await AssertProblemAsync(close, HttpStatusCode.Forbidden, forbidden);
+    }
+
+    [Fact]
     public async Task Rejects_current_reviewer_leader_advisor_previous_submitter_and_nonmembers()
     {
         var (booklet, _) = await UnderReviewByHugoAsync();

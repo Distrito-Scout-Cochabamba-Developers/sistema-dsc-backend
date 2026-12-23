@@ -11,7 +11,7 @@ namespace DSC.Application.Queries;
 
 public class GetBookletTrackingQueryHandler(
     IBookletTrackingQuery trackingQuery,
-    ICurrentUser currentUser,
+    BookletAccess access,
     KeyDateRules keyDateRules,
     ReviewCommissionOptions reviewOptions,
     TimeProvider clock
@@ -22,8 +22,7 @@ public class GetBookletTrackingQueryHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (!BookletSupervisionRoles.All.Any(currentUser.IsInRole))
-            throw new ResourceAccessDeniedException();
+        access.EnsureSupervision();
 
         var filter = ParseFilter(request);
         var today = clock.GetBoliviaToday();

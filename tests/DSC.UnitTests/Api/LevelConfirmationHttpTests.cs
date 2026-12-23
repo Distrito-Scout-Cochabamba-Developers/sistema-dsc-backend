@@ -47,9 +47,32 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
 
     private sealed record UseItem(string LevelCode, string ConfirmedOn);
 
-    private sealed record HistoryModule(long ModuleId, bool PresentableToday, UseItem? UsedInLevel);
+    private sealed record HistoryModule(
+        long ModuleId,
+        bool Approved,
+        bool PresentableToday,
+        UseItem? UsedInLevel
+    );
 
     private sealed record History(LevelItem[] Levels, HistoryModule[] Modules);
+
+    private sealed record AssignmentChange(string Status);
+
+    private sealed record DetailAssignment(
+        PersonItem Reviewer,
+        string Status,
+        AssignmentChange[] Changes
+    );
+
+    private sealed record Detail(DetailAssignment[] ReviewAssignments);
+
+    private sealed record TrackedBooklet(long Id, PersonItem? Reviewer);
+
+    private sealed record TrackingOptions(PersonItem[] Reviewers);
+
+    private sealed record Tracking(TrackedBooklet[] Items, TrackingOptions Options);
+
+    private sealed record Candidate(long PersonId, int ActiveReviews);
 
     [Fact]
     public async Task PendingListsOnlyBookletsWithTheThirdApprovedAndTheirCheck()
@@ -102,7 +125,7 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             AsManager();
             var closed = await GetAsync<ClosedBooklet>($"{Booklets}/{id}");
             Assert.Equal("LEVEL_CONFIRMED", closed.Status);
-            Assert.Null(closed.Reviewer);
+            Assert.Equal(Hugo, closed.Reviewer!.PersonId);
             Assert.Equal(
                 ("LEVEL_CONFIRMED", Eva),
                 (closed.Closure!.Status, closed.Closure.ClosedBy.PersonId)
@@ -150,6 +173,48 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             (await HistoryAsync(ana)).Modules,
             m => Assert.True(m is { PresentableToday: true, UsedInLevel: null })
         );
+    }
+
+    [Fact]
+    public async Task TheReviewerOfAConfirmedBookletStaysAcceptedAndVisibleWithoutCountingAsLoad()
+    {
+        var booklet = await ApprovedThirdAsync();
+
+        await ConfirmedAsync(booklet.Id);
+
+        AsManager();
+        var detail = await GetAsync<Detail>($"{Booklets}/{booklet.Id}/detail");
+        var assignment = Assert.Single(detail.ReviewAssignments);
+        Assert.Equal((Hugo, "ACCEPTED"), (assignment.Reviewer.PersonId, assignment.Status));
+        Assert.Equal(["PENDING", "ACCEPTED"], assignment.Changes.Select(c => c.Status));
+        var tracking = await GetAsync<Tracking>($"{Booklets}/tracking?reviewerPersonId={Hugo}");
+        var tracked = Assert.Single(tracking.Items);
+        Assert.Equal((booklet.Id, Hugo), (tracked.Id, tracked.Reviewer!.PersonId));
+        Assert.Equal(Hugo, Assert.Single(tracking.Options.Reviewers).PersonId);
+        Assert.Equal("ACCEPTED", Assert.Single(await AssignmentsAsync(Hugo)).Status);
+
+        var other = Assert.Single(await LoadAsync(Iris, 1));
+        AsManager();
+        var candidates = await GetAsync<Candidate[]>($"{Booklets}/{other}/reviewer-candidates");
+        Assert.Equal(new Candidate(Hugo, 0), Assert.Single(candidates));
+    }
+
+    [Fact]
+    public async Task ANotApprovedAttemptOfAUsedModuleIsNotShownAsUsed()
+    {
+        await FailAsync(Tierra);
+        await ApproveAsync(Recent, Tierra);
+        var booklet = await ApprovedThirdAsync(Tierra);
+
+        await ConfirmedAsync(booklet.Id);
+
+        var attempts = (await HistoryAsync(ana)).Modules;
+        Assert.Equal(2, attempts.Length);
+        Assert.Equal(
+            new UseItem("IM I-II", "2027-03-06"),
+            Assert.Single(attempts, m => m.Approved).UsedInLevel
+        );
+        Assert.Null(Assert.Single(attempts, m => !m.Approved).UsedInLevel);
     }
 
     [Fact]
@@ -361,12 +426,29 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             Assert.Empty((await HistoryAsync(id)).Levels);
     }
 
-    /// <summary>Cuadernillo de Ana con el tercer envío aprobado y esos módulos presentados.</summary>
-    private async Task<BookletItem> ApprovedThirdAsync(params long[] moduleIds)
+    /// <summary>Ana se inscribe en el módulo y falta a su única sesión.</summary>
+    private async Task FailAsync(long moduleId)
     {
-        var booklet = await ReadyForThirdAsync();
-        await ReviewedAsync(await ThirdAsync(booklet.Id, 1, moduleIds), "APPROVED");
-        return await BookletAsync(booklet.Id);
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO training_module_session_status (id, code, name) VALUES (91, 'PLANNED', 'Planificada');
+            INSERT INTO enrollment_source (id, code, name) VALUES (91, 'TEST', 'Prueba');
+            INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
+                VALUES (930, {moduleId}, 91);
+            INSERT INTO training_module_schedule
+                (id, training_module_session_id, part_number, session_date, start_time, end_time)
+                VALUES (931, 930, 1, DATE '2027-02-20', '09:00', '12:00');
+            INSERT INTO training_module_enrollment
+                (id, training_module_session_id, person_id, enrollment_source_id, rover_without_account)
+                VALUES (941, 930, {ana}, 91, false);
+            """
+        );
+        Authenticate(Eva, "DISTRICT_SECRETARY", GrantingUser);
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/sessions/931/attendance-list",
+            new { entries = new[] { new { enrollmentId = 941, present = false } } }
+        );
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     /// <summary>Cuadernillos de otros dirigentes, sin asesor vigente, con el tercer envío de Beto aprobado.</summary>
