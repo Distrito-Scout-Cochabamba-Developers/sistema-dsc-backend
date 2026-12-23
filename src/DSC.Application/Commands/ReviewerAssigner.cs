@@ -26,8 +26,6 @@ public class ReviewerAssigner(
         CancellationToken cancellationToken
     ) => AssignNextAsync(booklet, cancellationToken);
 
-    /// <summary>Reemplaza al revisor vigente, si queda alguno, y asigna al siguiente candidato.</summary>
-    /// <param name="actorPersonId">Quien causó el cambio.</param>
     public async Task ReassignAsync(
         Booklet booklet,
         long? actorPersonId,

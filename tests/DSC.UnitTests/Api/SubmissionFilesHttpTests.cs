@@ -31,6 +31,12 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
             Submissions.Add(submission.Id);
             return Task.CompletedTask;
         }
+
+        public Task ReassignAsync(
+            Booklet booklet,
+            long? actorPersonId,
+            CancellationToken cancellationToken
+        ) => Task.CompletedTask;
     }
 
     protected override void Configure(WebApplicationBuilder builder)

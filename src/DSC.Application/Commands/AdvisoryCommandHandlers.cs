@@ -10,7 +10,7 @@ public class AcceptAdvisoryCommandHandler(
     AdvisoryTransition transition,
     IReviewCommissionRepository commission,
     IBookletRepository booklets,
-    ReviewerAssigner reviewers,
+    IReviewerAssigner reviewers,
     IUnitOfWork unitOfWork
 )
 {

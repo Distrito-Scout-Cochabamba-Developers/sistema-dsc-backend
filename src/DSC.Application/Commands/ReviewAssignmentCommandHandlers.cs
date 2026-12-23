@@ -42,7 +42,7 @@ public class RejectReviewAssignmentCommandHandler(
     IReviewAssignmentRepository assignments,
     IBookletRepository booklets,
     IReviewCommissionRepository commission,
-    ReviewerAssigner reviewers,
+    IReviewerAssigner reviewers,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock

@@ -10,7 +10,7 @@ public class RemoveReviewCommissionMemberCommandHandler(
     IReviewCommissionRepository commission,
     IReviewAssignmentRepository assignments,
     IBookletRepository booklets,
-    ReviewerAssigner reviewers,
+    IReviewerAssigner reviewers,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock
