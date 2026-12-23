@@ -14,7 +14,10 @@ namespace DSC.Api.Controllers;
 public class ReviewCommissionController(
     ListReviewCommissionMembersQueryHandler listMembersHandler,
     ListReviewCommissionCandidatesQueryHandler listCandidatesHandler,
-    InviteToReviewCommissionCommandHandler inviteHandler
+    InviteToReviewCommissionCommandHandler inviteHandler,
+    ListMyReviewCommissionInvitationsQueryHandler listMyInvitationsHandler,
+    AcceptReviewCommissionInvitationCommandHandler acceptHandler,
+    RejectReviewCommissionInvitationCommandHandler rejectHandler
 ) : ControllerBase
 {
     [HttpGet("review-commission/members")]
@@ -77,5 +80,62 @@ public class ReviewCommissionController(
         Response.Headers.CacheControl = "no-store";
         var created = await inviteHandler.HandleAsync(request, cancellationToken);
         return Created("/api/v1/review-commission/members", created);
+    }
+
+    [HttpGet("me/review-commission/invitations")]
+    [EndpointSummary("Lista mis invitaciones pendientes a la Comisión Revisora")]
+    [EndpointDescription(
+        "Requiere JWT con personId. Solo devuelve invitaciones pendientes vigentes."
+    )]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<ReviewCommissionMembershipDto>),
+        StatusCodes.Status200OK
+    )]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<ReviewCommissionMembershipDto>>> ListMyInvitations(
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await listMyInvitationsHandler.HandleAsync(cancellationToken));
+    }
+
+    [HttpPost("review-commission/invitations/{id:long}/accept")]
+    [EndpointSummary("Acepta una invitación a la Comisión Revisora")]
+    [EndpointDescription(
+        "Solo el dirigente invitado. 403 si es otra persona, 404 si no existe, 409 si ya se respondió o venció."
+    )]
+    [ProducesResponseType(typeof(ReviewCommissionMembershipDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReviewCommissionMembershipDto>> Accept(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await acceptHandler.HandleAsync(id, cancellationToken));
+    }
+
+    [HttpPost("review-commission/invitations/{id:long}/reject")]
+    [EndpointSummary("Rechaza una invitación a la Comisión Revisora")]
+    [EndpointDescription(
+        "Solo el dirigente invitado. 403 si es otra persona, 404 si no existe, 409 si ya se respondió o venció."
+    )]
+    [ProducesResponseType(typeof(ReviewCommissionMembershipDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReviewCommissionMembershipDto>> Reject(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await rejectHandler.HandleAsync(id, cancellationToken));
     }
 }

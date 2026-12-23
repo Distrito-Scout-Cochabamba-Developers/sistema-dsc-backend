@@ -73,6 +73,9 @@ public static class DependencyInjection
         services.AddScoped<ListReviewCommissionMembersQueryHandler>();
         services.AddScoped<ListReviewCommissionCandidatesQueryHandler>();
         services.AddScoped<InviteToReviewCommissionCommandHandler>();
+        services.AddScoped<ListMyReviewCommissionInvitationsQueryHandler>();
+        services.AddScoped<AcceptReviewCommissionInvitationCommandHandler>();
+        services.AddScoped<RejectReviewCommissionInvitationCommandHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
