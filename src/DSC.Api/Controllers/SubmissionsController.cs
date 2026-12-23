@@ -101,19 +101,22 @@ public class SubmissionsController(
     [EndpointSummary("Indica que la rama actual del dirigente no es correcta")]
     [EndpointDescription(
         "Solo el asesor con vínculo aceptado, antes del primer envío. Avisa al dirigente y bloquea el envío hasta que cambie "
-            + "su rama actual. Repetirlo sobre la misma rama no vuelve a avisar."
+            + "su rama actual. Repetirlo sobre la misma rama no vuelve a avisar. "
+            + "`branchCode` es la rama que vio el asesor: 409 si la rama actual ya es otra."
     )]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ReportIncorrectBranch(
         [FromRoute] long id,
+        [FromBody] ReportIncorrectBranchRequest request,
         CancellationToken cancellationToken
     )
     {
-        await incorrectBranchHandler.HandleAsync(id, cancellationToken);
+        await incorrectBranchHandler.HandleAsync(id, request, cancellationToken);
         return NoContent();
     }
 }

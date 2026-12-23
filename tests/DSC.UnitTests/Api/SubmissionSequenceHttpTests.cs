@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,7 +79,7 @@ public class SubmissionSequenceHttpTests(RequirementsPostgres postgres)
         // Una segunda rama incorrecta es otro aviso.
         now = now.AddDays(1);
         Authenticate(beto);
-        using (var again = await RejectBranchAsync(booklet.Id))
+        using (var again = await RejectBranchAsync(booklet.Id, "ROVERS"))
             Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         Assert.Equal(
             2,
@@ -89,6 +90,29 @@ public class SubmissionSequenceHttpTests(RequirementsPostgres postgres)
         await SubmittedAsync(booklet.Id, "SCOUTS");
         await SetBranchAsync("ROVERS");
         Assert.False((await BookletAsync(booklet.Id)).BranchUpdatePending);
+    }
+
+    [Fact]
+    public async Task IncorrectBranch_OnADifferentBranchThanTheAdvisorSawChangesNothing()
+    {
+        var booklet = await AdvisedBookletAsync();
+        await SetBranchAsync("ROVERS");
+        Authenticate(beto);
+
+        using var stale = await RejectBranchAsync(booklet.Id, "CUBS");
+        using var missing = await RejectBranchAsync(booklet.Id, null);
+
+        await AssertProblemAsync(
+            stale,
+            HttpStatusCode.Conflict,
+            "urn:dsc:submission:branch-mismatch"
+        );
+        await AssertProblemAsync(missing, HttpStatusCode.BadRequest, null);
+        Assert.False((await BookletAsync(booklet.Id)).BranchUpdatePending);
+        Assert.DoesNotContain(
+            await NotificationsAsync(ana),
+            n => n.Type == "BRANCH_UPDATE_REQUESTED"
+        );
     }
 
     [Fact]
@@ -223,6 +247,8 @@ public class SubmissionSequenceHttpTests(RequirementsPostgres postgres)
         await AssertProblemAsync(unknown, HttpStatusCode.NotFound, "urn:dsc:booklet:not-found");
     }
 
-    private Task<HttpResponseMessage> RejectBranchAsync(long bookletId) =>
-        client.PostAsync($"{Booklets}/{bookletId}/incorrect-branch", null);
+    private Task<HttpResponseMessage> RejectBranchAsync(
+        long bookletId,
+        string? branchCode = "CUBS"
+    ) => client.PostAsJsonAsync($"{Booklets}/{bookletId}/incorrect-branch", new { branchCode });
 }
