@@ -94,6 +94,25 @@ public class SecondSubmissionHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
+    public async Task Scenario4_ALateResendDoesNotMakeAnOnTimeSecondSubmissionOverdue()
+    {
+        var (booklet, first) = await UnderReviewByHugoAsync();
+        await ReviewedAsync(first);
+        now = new(2027, 5, 8, 15, 0, 0, TimeSpan.Zero);
+        await ReviewedAsync(await SubmittedAsync(booklet.Id, number: 2));
+        now = new(2027, 5, 9, 15, 0, 0, TimeSpan.Zero);
+        await SubmittedAsync(booklet.Id, number: 2, version: 2);
+
+        Authenticate(beto);
+        var all = await GetAsync<SubmissionItem[]>($"{Booklets}/{booklet.Id}/submissions");
+        Assert.Equal([false, true], all.Where(s => s.Number == 2).Select(s => s.IsLate));
+        Assert.Equal(
+            new KeyDateItem("2027-05-08", "MET", false),
+            (await BookletAsync(booklet.Id)).KeyDates!.SecondSubmission
+        );
+    }
+
+    [Fact]
     public async Task AReplacementReviewerWhoHasNotAcceptedIsNotifiedToo()
     {
         var hugo = await MemberAsync(Hugo);

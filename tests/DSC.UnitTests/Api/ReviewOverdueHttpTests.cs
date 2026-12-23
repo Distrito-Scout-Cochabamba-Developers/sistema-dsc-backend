@@ -1,3 +1,4 @@
+using System.Net;
 using DSC.Api.BackgroundJobs;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
@@ -58,6 +59,10 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
         );
         Assert.Contains("Ana Ficticia", toManager.Text);
         Assert.Contains("Hugo Ficticia", toManager.Text);
+        Assert.All(
+            [toReviewer, toManager],
+            x => Assert.Contains("envío del cuadernillo IM I-II de Ana Ficticia", x.Text)
+        );
 
         // Revisado deja de avisar; otra versión es otro plazo.
         await ReviewedAsync(first);
@@ -92,6 +97,57 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
         await RunOnAsync(FirstOverdueDay.AddDays(1));
 
         await AssertAlertsAsync(1, Hugo, Iris, Manager, OtherManager);
+    }
+
+    [Fact]
+    public async Task AManagerWhoBecomesTheReviewerIsAlertedAsReviewerButNeverTwiceTheSameDay()
+    {
+        var hugo = await MemberAsync(Hugo);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO scout_leader (person_id, is_speaker_eligible) VALUES ({Manager}, false)"
+        );
+        await MemberAsync(Manager, "SCOUTS");
+        var booklet = await SubmittedBookletAsync();
+        await RunOnAsync(FirstOverdueDay);
+        await AssertAlertsAsync(1, Manager);
+        using (await RemoveAsync(hugo)) { }
+        Assert.Equal(Manager, await ReviewerOfAsync(booklet.Id));
+
+        await RunOnAsync(FirstOverdueDay.AddDays(1));
+        await RunOnAsync(FirstOverdueDay.AddDays(2));
+
+        var alerts = await NotificationsAsync(Manager, Overdue);
+        Assert.Equal(2, alerts.Length);
+        Assert.StartsWith("/formacion/cuadernillo/", alerts[0].Link);
+        Assert.StartsWith("/formacion/revisiones/", alerts[1].Link);
+
+        // Ya es el revisor cuando vence: solo recibe el aviso como revisor.
+        await AnswerAsync(Manager, "accept");
+        var first = await SubmissionUnderReviewAsync(booklet.Id);
+        using (var response = await ReviewAsync(first.Id, "OBSERVED", (ExcelOf(first), "Texto")))
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var second = await SubmittedAsync(booklet.Id, number: 2);
+        await RunOnAsync(FirstOverdueDay.AddDays(20));
+        Assert.Equal(
+            [$"/formacion/revisiones/{second.Id}"],
+            (await NotificationsAsync(Manager, Overdue)).Skip(2).Select(x => x.Link)
+        );
+        await AssertAlertsAsync(2, OtherManager);
+    }
+
+    [Fact]
+    public async Task TheReviewPeriodIsConfigurable()
+    {
+        // Se lee al resolverla por primera vez, después de iniciar el host.
+        app.Configuration["ReviewCommission:ReviewDays"] = "5";
+        await UnderReviewByHugoAsync();
+
+        await RunOnAsync(new(2027, 3, 11));
+        await AssertAlertsAsync(0, Hugo, Manager);
+        await RunOnAsync(new(2027, 3, 12));
+
+        await AssertAlertsAsync(1, Hugo, Manager);
+        Assert.Contains("5 días", Assert.Single(await NotificationsAsync(Hugo, Overdue)).Text);
     }
 
     [Theory]
@@ -168,6 +224,15 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_first ON notification");
         await RunOnAsync(FirstOverdueDay.AddDays(1));
         await AssertAlertsAsync(2, Hugo, Manager, OtherManager);
+    }
+
+    private async Task<SubmissionItem> SubmissionUnderReviewAsync(long bookletId)
+    {
+        Authenticate(Manager);
+        return Assert.Single(
+            await GetAsync<SubmissionItem[]>($"{Booklets}/{bookletId}/submissions"),
+            s => s.Status == "UNDER_REVIEW"
+        );
     }
 
     /// <summary>Corre el proceso diario a las 06:00 de Bolivia.</summary>

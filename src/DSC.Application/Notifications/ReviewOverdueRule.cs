@@ -64,27 +64,29 @@ public sealed class ReviewOverdueRule(
         )
             return false;
 
-        if (booklet.CurrentReviewAssignment is { } assignment)
+        var reviewerId = booklet.CurrentReviewAssignment?.ReviewerPersonId;
+        if (reviewerId is { } recipient)
             await notifications.PublishAsync(
                 SubmissionNotifications.ReviewOverdueToReviewer(
                     booklet,
                     submission,
                     options.ReviewDays
                 ),
-                [assignment.ReviewerPersonId],
+                [recipient],
                 cancellationToken
             );
+        var managers = await roleHolders.ListActivePersonIdsAsync(
+            SystemRoles.DistrictTrainingManager,
+            today,
+            cancellationToken
+        );
         await notifications.PublishAsync(
             SubmissionNotifications.ReviewOverdueToManagers(
                 booklet,
                 submission,
                 options.ReviewDays
             ),
-            await roleHolders.ListActivePersonIdsAsync(
-                SystemRoles.DistrictTrainingManager,
-                today,
-                cancellationToken
-            ),
+            [.. managers.Where(id => id != reviewerId)],
             cancellationToken
         );
         return true;

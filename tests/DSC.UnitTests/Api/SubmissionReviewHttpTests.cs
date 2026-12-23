@@ -51,7 +51,11 @@ public class SubmissionReviewHttpTests(RequirementsPostgres postgres)
             );
         }
         Assert.Contains(
-            "Ana Ficticia",
+            "envío de tu cuadernillo IM I-II",
+            Assert.Single(await NotificationsAsync(ana, "REVIEW_FINISHED")).Text
+        );
+        Assert.Contains(
+            "envío del cuadernillo IM I-II de Ana Ficticia",
             Assert.Single(await NotificationsAsync(beto, "REVIEW_FINISHED")).Text
         );
     }
