@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 4")]
 public class RoleSeederTests(RequirementsPostgres postgres)
 {
     private const string Code = "DISTRICT_TRAINING_MANAGER";

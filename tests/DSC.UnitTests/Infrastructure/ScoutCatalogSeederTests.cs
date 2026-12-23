@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 4")]
 public class ScoutCatalogSeederTests(RequirementsPostgres postgres)
 {
     private static ScoutCatalogManifest DevManifest() =>

@@ -36,7 +36,7 @@ namespace DSC.UnitTests.Api;
 /// Competencia real por el último cupo con conexiones independientes sobre PostgreSQL efímero.
 /// El contrato HTTP de autoservicio (201/409 y DTO) no cambia.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 4")]
 public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Calendar = "/api/v1/calendar/sessions";

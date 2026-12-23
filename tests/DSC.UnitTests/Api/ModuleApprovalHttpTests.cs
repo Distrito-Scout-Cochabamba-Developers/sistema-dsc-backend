@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class ModuleApprovalHttpTests(RequirementsPostgres postgres)
     : AttendanceListHttpHost(postgres)
 {

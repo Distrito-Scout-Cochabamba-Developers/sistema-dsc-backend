@@ -7,7 +7,7 @@ using Npgsql;
 namespace DSC.UnitTests.Infrastructure;
 
 /// <summary>Una instalación nueva debe contar con los catálogos que requieren ambos canales de alta.</summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 2")]
 public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
 {
     [Fact]

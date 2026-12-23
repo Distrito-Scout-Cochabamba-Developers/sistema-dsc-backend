@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class GrantedTrainingLevelPostgresTests(RequirementsPostgres postgres)
 {
     private const long LeaderId = 1;

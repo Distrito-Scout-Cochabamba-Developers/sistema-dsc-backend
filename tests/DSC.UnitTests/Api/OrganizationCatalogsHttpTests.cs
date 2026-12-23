@@ -25,7 +25,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class OrganizationCatalogsHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private static readonly SymmetricSecurityKey Key = new(

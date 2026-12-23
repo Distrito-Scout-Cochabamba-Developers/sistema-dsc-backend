@@ -26,7 +26,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 5")]
 public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Read = "/api/v1/training-levels/IM-I-II/requirements";

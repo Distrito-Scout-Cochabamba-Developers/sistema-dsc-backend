@@ -11,7 +11,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 2")]
 public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgres)
     : AttendanceListHttpHost(postgres)
 {

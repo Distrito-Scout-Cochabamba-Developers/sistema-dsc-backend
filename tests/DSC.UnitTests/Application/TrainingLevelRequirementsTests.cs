@@ -15,7 +15,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Application;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 4")]
 public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
 {
     [Fact]
@@ -153,6 +153,21 @@ public class TrainingLevelRequirementsTests(RequirementsPostgres postgres)
 
 [CollectionDefinition("Training requirements PostgreSQL")]
 public class RequirementsPostgresCollection : ICollectionFixture<RequirementsPostgres>;
+
+[CollectionDefinition("Training requirements PostgreSQL 2")]
+public class RequirementsPostgresCollection2 : ICollectionFixture<RequirementsPostgres>;
+
+[CollectionDefinition("Training requirements PostgreSQL 3")]
+public class RequirementsPostgresCollection3 : ICollectionFixture<RequirementsPostgres>;
+
+[CollectionDefinition("Training requirements PostgreSQL 4")]
+public class RequirementsPostgresCollection4 : ICollectionFixture<RequirementsPostgres>;
+
+[CollectionDefinition("Training requirements PostgreSQL 5")]
+public class RequirementsPostgresCollection5 : ICollectionFixture<RequirementsPostgres>;
+
+[CollectionDefinition("Training requirements PostgreSQL 6")]
+public class RequirementsPostgresCollection6 : ICollectionFixture<RequirementsPostgres>;
 
 // Un clúster por colección; una base independiente por caso. Nunca carga .env ni Program.
 public sealed class RequirementsPostgres : IDisposable

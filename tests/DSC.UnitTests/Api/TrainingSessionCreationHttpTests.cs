@@ -27,7 +27,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string CreateSessionUrl = "/api/v1/admin/modules/1/sessions";

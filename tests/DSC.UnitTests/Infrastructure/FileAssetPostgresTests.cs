@@ -10,7 +10,7 @@ using Npgsql;
 namespace DSC.UnitTests.Infrastructure;
 
 /// <summary>El registro del archivo contra el esquema real de PostgreSQL (migraciones aplicadas).</summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 5")]
 public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDisposable
 {
     private readonly string root = Path.Combine(

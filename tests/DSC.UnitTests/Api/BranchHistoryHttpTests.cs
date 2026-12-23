@@ -5,7 +5,7 @@ using DSC.UnitTests.Application;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class BranchHistoryHttpTests(RequirementsPostgres postgres) : BranchHistoryHttpHost(postgres)
 {
     [Fact]

@@ -30,7 +30,7 @@ namespace DSC.UnitTests.Api;
 /// <c>GET /api/v1/leaders/{personId}/training-advisor-eligibility</c>.
 /// Ana tiene vigentes Asesor Personal de Formación e IM I-II, e IM III retirado; Diego tiene ambos vigentes.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public sealed class LeaderTrainingLevelsHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const long AnaPerson = 705;

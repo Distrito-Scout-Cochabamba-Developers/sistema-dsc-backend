@@ -28,7 +28,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 2")]
 public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Calendar = "/api/v1/calendar/sessions";

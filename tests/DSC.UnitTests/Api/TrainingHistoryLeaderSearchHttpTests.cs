@@ -30,7 +30,7 @@ namespace DSC.UnitTests.Api;
 /// Búsqueda de dirigentes para consultar su historial formativo. Seam:
 /// <c>GET /api/v1/training-history/leaders?search=&amp;limit=</c>.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 5")]
 public sealed class TrainingHistoryLeaderSearchHttpTests(RequirementsPostgres postgres)
     : IAsyncLifetime
 {
