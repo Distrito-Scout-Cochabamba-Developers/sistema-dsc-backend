@@ -15,6 +15,7 @@ public class ListMyNotificationsQueryHandler(
 
     public async Task<IReadOnlyList<NotificationDto>> HandleAsync(
         int limit = DefaultLimit,
+        long? beforeId = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -22,11 +23,9 @@ public class ListMyNotificationsQueryHandler(
         if (limit is < 1 or > MaxLimit)
             throw new InvalidNotificationLimitException(MaxLimit);
 
-        var notifications = await repository.ListByRecipientAsync(
-            personId,
-            limit,
-            cancellationToken
-        );
+        var notifications =
+            await repository.ListByRecipientAsync(personId, limit, beforeId, cancellationToken)
+            ?? throw new NotificationNotFoundException();
         return notifications.Select(NotificationDto.From).ToList();
     }
 }

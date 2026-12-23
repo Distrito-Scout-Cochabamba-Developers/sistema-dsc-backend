@@ -18,7 +18,9 @@ public static class DependencyInjection
     /// <summary>Proceso diario de alertas. Va aparte de AddApi para que los hosts de prueba no lo arranquen.</summary>
     public static IServiceCollection AddDailyAlerts(this IServiceCollection services)
     {
-        services.AddSingleton<DailyAlertRunner>();
+        services.AddSingleton(sp =>
+            ActivatorUtilities.CreateInstance<DailyAlertRunner>(sp, services)
+        );
         services.AddHostedService<DailyAlertService>();
 
         return services;
