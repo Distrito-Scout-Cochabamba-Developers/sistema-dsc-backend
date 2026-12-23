@@ -1,5 +1,4 @@
 using DSC.UnitTests.Application;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Acceptance;
 
@@ -70,13 +69,7 @@ public class ReviewerAssignmentAcceptanceTests(RequirementsPostgres postgres)
     [Fact(DisplayName = "Escenario 5: Sin candidatos")]
     public async Task Scenario5_UnassignedBookletAlertsManager()
     {
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO role (code, name) VALUES ({TrainingManager}, {TrainingManager}) ON CONFLICT DO NOTHING;
-            INSERT INTO user_role (user_id, role_id, valid_from)
-                SELECT {GrantingUser}, id, DATE '2026-01-01' FROM role WHERE code = {TrainingManager};
-            """
-        );
+        await AppointManagerAsync();
 
         var booklet = await SubmittedBookletAsync();
 
@@ -84,5 +77,23 @@ public class ReviewerAssignmentAcceptanceTests(RequirementsPostgres postgres)
         Assert.Equal("UNDER_REVIEW", Assert.Single(booklet.Submissions).Status);
         var alert = Assert.Single(await NotificationsAsync(Eva, "NO_REVIEWER_AVAILABLE"));
         Assert.Equal($"/formacion/cuadernillo/{booklet.Id}/envios", alert.Link);
+    }
+
+    [Fact(DisplayName = "Escenario 6: Mismo revisor")]
+    public async Task Scenario6_SecondSubmissionKeepsTheReviewerDespiteABetterCandidate()
+    {
+        await EnrollAsync(Hugo, "SCOUTS", sameGroup: true);
+        var booklet = await AdvisedBookletAsync();
+        var first = await SubmittedAsync(booklet.Id);
+        await AnswerAsync(Hugo, "accept");
+        await ReviewedAsync(first);
+        // Iris gana en grupo, rama y carga: sería la elegida si se volviera a asignar.
+        await EnrollAsync(Iris);
+
+        var second = await SubmittedAsync(booklet.Id, number: 2);
+
+        Assert.Equal(Hugo, await ReviewerOfAsync(booklet.Id));
+        Assert.Empty(await AssignmentsAsync(Iris));
+        Assert.Equal(Hugo, (await ReviewedAsync(second)).Review!.Reviewer.PersonId);
     }
 }

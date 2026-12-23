@@ -1,12 +1,12 @@
 using System.Net;
-using DSC.UnitTests.Api;
 using DSC.UnitTests.Application;
 
 namespace DSC.UnitTests.Acceptance;
 
 [Trait("Category", "Acceptance")]
 [Collection("Training requirements PostgreSQL 3")]
-public class NotificationsAcceptanceTests(RequirementsPostgres postgres) : BookletHttpHost(postgres)
+public class NotificationsAcceptanceTests(RequirementsPostgres postgres)
+    : ReviewerAcceptanceHost(postgres)
 {
     private const string Inbox = "/api/v1/me/notifications";
 
@@ -38,6 +38,20 @@ public class NotificationsAcceptanceTests(RequirementsPostgres postgres) : Bookl
         Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
         Assert.True(Assert.Single(await GetAsync<Notice[]>(Inbox)).IsRead);
         Assert.Equal(0, (await GetAsync<Counter>($"{Inbox}/unread-count")).UnreadCount);
+    }
+
+    [Fact(DisplayName = "Escenario 3: Alerta sin repetición")]
+    public async Task Scenario3_TwoDailyRunsAlertAnOverdueReviewOnce()
+    {
+        await AppointManagerAsync();
+        await FirstUnderReviewAsync();
+
+        foreach (var day in new DateOnly[] { new(2027, 3, 21), new(2027, 3, 22) })
+        {
+            await RunDailyAlertsAsync(day);
+            Assert.Single(await NotificationsAsync(Hugo, "REVIEW_OVERDUE"));
+            Assert.Single(await NotificationsAsync(Eva, "REVIEW_OVERDUE"));
+        }
     }
 
     [Fact(DisplayName = "Escenario 4: Privacidad")]
