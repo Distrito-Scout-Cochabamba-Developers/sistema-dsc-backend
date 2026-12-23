@@ -10,7 +10,7 @@ namespace DSC.Application.Interfaces;
 public interface IReviewerAssigner
 {
     /// <summary>Asigna al hacer el primer envío, ya guardado.</summary>
-    Task AssignAsync(Booklet booklet, Submission submission, CancellationToken cancellationToken);
+    Task AssignAsync(Booklet booklet, CancellationToken cancellationToken);
 
     /// <summary>Reemplaza al revisor vigente, si queda alguno, y asigna al siguiente candidato.</summary>
     /// <param name="actorPersonId">Quien causó el cambio.</param>

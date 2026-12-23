@@ -84,6 +84,10 @@ public class Booklet
                 .Select(x => x.ReviewerPersonId),
         ];
 
+    /// <summary>Quienes hicieron algún envío: no lo revisan aunque ya no sean su asesor.</summary>
+    public IReadOnlyCollection<long> SubmittedByPersonIds =>
+        [.. Submissions.Select(x => x.SubmittedByPersonId).Distinct()];
+
     // Con el tercer envío aprobado el cuadernillo conserva su estado aunque cambie de asesor.
     private bool CanTakeAdvisor =>
         Status is BookletStatus.AwaitingAdvisor or BookletStatus.ThirdSubmissionApproved;
@@ -170,6 +174,7 @@ public class Booklet
         if (
             reviewerPersonId == LeaderPersonId
             || IsAdvisedBy(reviewerPersonId)
+            || SubmittedByPersonIds.Contains(reviewerPersonId)
             || RejectedByPersonIds.Contains(reviewerPersonId)
         )
             throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");

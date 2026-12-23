@@ -1,6 +1,7 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
+using DSC.Domain.Services;
 using DSC.Domain.ValueObjects;
 
 namespace DSC.UnitTests.Domain;
@@ -27,6 +28,30 @@ public class ReviewAssignmentTests
         Assert.Throws<InvalidOperationException>(() =>
             AdvisedBooklet().AssignReviewer(personId, T0)
         );
+
+    [Fact]
+    public void AFormerAdvisorWhoMadeASubmissionCannotReview()
+    {
+        var booklet = Booklet.Start(Leader, new TrainingLevelId(1), T0);
+        var advisory = Advisory.Request(booklet, Advisor, T0);
+        advisory.Accept(Advisor, T0);
+        var day = new DateOnly(2027, 3, 6);
+        booklet.ConfirmBranch(1, new KeyDates(day, day, day, day));
+        booklet.Submit(
+            new SubmissionSlot(1, 1),
+            Advisor,
+            [
+                SubmissionFile.Create(SubmissionFileKind.Booklet, new FileAsset()),
+                SubmissionFile.Create(SubmissionFileKind.ProgramCycle, new FileAsset()),
+            ],
+            T0
+        );
+        advisory.Terminate(Leader, T0);
+
+        Assert.Equal([Advisor], booklet.SubmittedByPersonIds);
+        Assert.Throws<InvalidOperationException>(() => booklet.AssignReviewer(Advisor, T0));
+        booklet.AssignReviewer(Reviewer, T0);
+    }
 
     [Fact]
     public void ABookletHasASingleCurrentReviewer()

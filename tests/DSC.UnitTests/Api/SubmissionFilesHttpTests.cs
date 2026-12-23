@@ -18,17 +18,13 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
     private sealed class SwitchableAssigner : IReviewerAssigner
     {
         public bool Fails { get; set; }
-        public List<long> Submissions { get; } = [];
+        public List<long> Booklets { get; } = [];
 
-        public Task AssignAsync(
-            Booklet booklet,
-            Submission submission,
-            CancellationToken cancellationToken
-        )
+        public Task AssignAsync(Booklet booklet, CancellationToken cancellationToken)
         {
             if (Fails)
                 throw new InvalidOperationException("Fallo al asignar el revisor.");
-            Submissions.Add(submission.Id);
+            Booklets.Add(booklet.Id);
             return Task.CompletedTask;
         }
 
@@ -177,7 +173,7 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
 
         assigner.Fails = false;
         var made = await SubmittedAsync(booklet.Id);
-        Assert.Equal([made.Id], assigner.Submissions);
+        Assert.Equal([made.BookletId], assigner.Booklets);
     }
 
     [Fact]

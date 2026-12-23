@@ -20,11 +20,8 @@ public class ReviewerAssigner(
     TimeProvider clock
 ) : IReviewerAssigner
 {
-    public Task AssignAsync(
-        Booklet booklet,
-        Submission submission,
-        CancellationToken cancellationToken
-    ) => AssignNextAsync(booklet, cancellationToken);
+    public Task AssignAsync(Booklet booklet, CancellationToken cancellationToken) =>
+        AssignNextAsync(booklet, cancellationToken);
 
     public async Task ReassignAsync(
         Booklet booklet,
@@ -51,6 +48,7 @@ public class ReviewerAssigner(
                     cancellationToken
                 ),
                 current.Branch!.Code,
+                current.SubmittedByPersonIds,
                 current.RejectedByPersonIds
             ),
             await candidates.ListAsync(cancellationToken),

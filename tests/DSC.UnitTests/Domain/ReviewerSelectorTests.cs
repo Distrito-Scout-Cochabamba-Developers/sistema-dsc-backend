@@ -18,6 +18,7 @@ public class ReviewerSelectorTests
         Advisor,
         LeaderGroup,
         BranchCodes.Cubs,
+        [],
         []
     );
 
@@ -126,6 +127,13 @@ public class ReviewerSelectorTests
 
         Assert.Null(Select(Request, conflicted));
         Assert.Equal(C, Select(Request, [.. conflicted, Candidate(C, LeaderGroup, [], 9)]));
+    }
+
+    [Fact]
+    public void WhoMadeASubmissionIsNeverChosen()
+    {
+        Assert.Equal(B, Select(Request with { SubmittedByPersonIds = [A] }, StoryCandidates()));
+        Assert.Null(Select(Request with { SubmittedByPersonIds = [A, B, C] }, StoryCandidates()));
     }
 
     [Fact]

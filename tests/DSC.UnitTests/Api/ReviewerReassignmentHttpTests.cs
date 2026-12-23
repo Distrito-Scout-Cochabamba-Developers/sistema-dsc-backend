@@ -62,6 +62,27 @@ public class ReviewerReassignmentHttpTests(RequirementsPostgres postgres)
         Assert.Single(await NotificationsAsync(Hugo, "REVIEW_ASSIGNED"));
     }
 
+    [Theory]
+    [InlineData("reject")]
+    [InlineData("remove")]
+    public async Task AFormerAdvisorNeverReviewsTheSubmissionTheyMade(string cause)
+    {
+        var membershipId = await MemberAsync(Hugo);
+        var booklet = await SubmittedBookletAsync();
+        await ActAsync(ana, booklet.Advisory!.Id, "terminate");
+        // Beto cumple todas las preferencias; Iris, ninguna.
+        await MemberAsync(beto);
+        await MemberAsync(Iris, "SCOUTS", sameGroup: true);
+
+        if (cause == "reject")
+            await AnswerAsync(Hugo, "reject");
+        else
+            await RemovedAsync(membershipId);
+
+        Assert.Equal(Iris, await ReviewerOfAsync(booklet.Id));
+        Assert.Empty(await AssignmentsAsync(beto));
+    }
+
     [Fact]
     public async Task RemovingAMemberReassignsEveryReviewInProgress()
     {

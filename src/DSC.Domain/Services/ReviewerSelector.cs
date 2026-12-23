@@ -11,18 +11,21 @@ public sealed record ReviewerCandidate(
 );
 
 /// <param name="AdvisorPersonId">Asesor Personal de Formación del cuadernillo; nulo si no tiene uno vigente.</param>
+/// <param name="SubmittedByPersonIds">Quienes hicieron algún envío del cuadernillo.</param>
 /// <param name="RejectedByPersonIds">Quienes ya rechazaron este cuadernillo.</param>
 public sealed record ReviewerSelectionRequest(
     long LeaderPersonId,
     long? AdvisorPersonId,
     long? LeaderScoutGroupId,
     string BranchCode,
+    IReadOnlyCollection<long> SubmittedByPersonIds,
     IReadOnlyCollection<long> RejectedByPersonIds
 );
 
 /// <summary>
 /// Elige el revisor de un cuadernillo: otro grupo scout, rama dirigida, menos revisiones activas y azar.
-/// Son preferencias, no requisitos; solo excluyen al dirigente, a su asesor y a quien ya rechazó.
+/// Son preferencias, no requisitos; solo excluyen al dirigente, a su asesor, a quien
+/// hizo algún envío y a quien ya rechazó.
 /// </summary>
 public static class ReviewerSelector
 {
@@ -56,5 +59,6 @@ public static class ReviewerSelector
     private static bool IsAllowed(ReviewerSelectionRequest request, ReviewerCandidate candidate) =>
         candidate.PersonId != request.LeaderPersonId
         && candidate.PersonId != request.AdvisorPersonId
+        && !request.SubmittedByPersonIds.Contains(candidate.PersonId)
         && !request.RejectedByPersonIds.Contains(candidate.PersonId);
 }
