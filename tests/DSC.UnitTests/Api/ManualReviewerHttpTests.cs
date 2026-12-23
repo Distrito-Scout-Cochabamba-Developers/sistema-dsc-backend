@@ -154,7 +154,7 @@ public class ManualReviewerHttpTests(RequirementsPostgres postgres)
             );
         Assert.Equal(
             HttpStatusCode.OK,
-            (await Assign(booklet.Id, Hugo, null, new string('a', 255))).StatusCode
+            (await Assign(booklet.Id, Hugo, null, $" {new string('a', 255)} ")).StatusCode
         );
         await AssertProblemAsync(
             await Assign(booklet.Id, Iris, null),

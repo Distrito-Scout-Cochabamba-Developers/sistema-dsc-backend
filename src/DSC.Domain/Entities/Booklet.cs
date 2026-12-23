@@ -213,7 +213,8 @@ public class Booklet
         EnsureReassignable();
         if (CurrentReviewAssignment is not null || !CanAssignManually(reviewerPersonId))
             throw new ReviewerNotEligibleException();
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 255)
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 255)
             throw new DomainException(
                 "Indica el motivo de la reasignación (hasta 255 caracteres)."
             );
@@ -222,7 +223,7 @@ public class Booklet
             reviewerPersonId,
             assignedAtUtc,
             actorPersonId,
-            reason.Trim()
+            trimmed
         );
         ReviewAssignments.Add(assignment);
         return assignment;

@@ -120,7 +120,7 @@ Miembro de la Comisión Revisora asignado a un cuadernillo; no es su Asesor Pers
 _Avoid_: Comisión Revisora (es el conjunto, no la persona), evaluador.
 
 **Asignación de revisor**:
-Designación de un miembro de la Comisión Revisora como revisor de un cuadernillo, que el sistema hace con el primer envío. El revisor la acepta o la rechaza; pasa a otro miembro si la rechaza, si es dado de baja o si se convierte en el asesor del cuadernillo.
+Designación de un miembro de la Comisión Revisora como revisor de un cuadernillo, que el sistema hace con el primer envío. El revisor la acepta o la rechaza; pasa a otro miembro si la rechaza, si es dado de baja o si se convierte en el asesor del cuadernillo. Con el tercer envío aprobado ya no pasa a otro miembro.
 _Avoid_: Vínculo de asesoría, invitación a revisar.
 
 **Revisión activa**:
