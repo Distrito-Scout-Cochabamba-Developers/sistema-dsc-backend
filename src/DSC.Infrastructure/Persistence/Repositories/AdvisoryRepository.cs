@@ -49,6 +49,17 @@ public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
             .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Advisory>> ListAsync(
+        long? bookletId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await WithDetails()
+            .AsNoTracking()
+            .Where(x => bookletId == null || x.BookletId == bookletId)
+            .OrderByDescending(x => x.RequestedAt)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Advisory>> ListByAdvisorAsync(
         long advisorPersonId,
         CancellationToken cancellationToken = default

@@ -65,6 +65,21 @@ public static class DependencyInjection
         services.AddScoped<GetTrainingHistoryQueryHandler>();
         services.AddScoped<ListEligibleTrainingAdvisorsQueryHandler>();
 
+        services.AddScoped<BookletAccess>();
+        services.AddScoped<BookletStartQuery>();
+        services.AddScoped<BookletDtoFactory>();
+        services.AddScoped<GetMyBookletsQueryHandler>();
+        services.AddScoped<GetBookletQueryHandler>();
+        services.AddScoped<StartBookletCommandHandler>();
+        services.AddScoped<AdvisoryRequester>();
+        services.AddScoped<RequestAdvisoryCommandHandler>();
+        services.AddScoped<AdvisoryTransition>();
+        services.AddScoped<AcceptAdvisoryCommandHandler>();
+        services.AddScoped<RejectAdvisoryCommandHandler>();
+        services.AddScoped<TerminateAdvisoryCommandHandler>();
+        services.AddScoped<ListMyAdvisoriesQueryHandler>();
+        services.AddScoped<ListAdvisoriesQueryHandler>();
+
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<ListMyNotificationsQueryHandler>();
         services.AddScoped<CountMyUnreadNotificationsQueryHandler>();

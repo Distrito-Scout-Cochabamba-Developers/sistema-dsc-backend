@@ -69,7 +69,7 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
         public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         dbLease = await postgres.CreateDatabase(seed: false);
         db = dbLease.Context;
@@ -147,11 +147,12 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
             );
     }
 
-    private Task<long> ScalarAsync(string sql) => db.Database.SqlQueryRaw<long>(sql).SingleAsync();
+    protected Task<long> ScalarAsync(string sql) =>
+        db.Database.SqlQueryRaw<long>(sql).SingleAsync();
 
-    protected void Authenticate(long? personId)
+    protected void Authenticate(long? personId, string role = "SCOUT_LEADER")
     {
-        var claims = new List<Claim> { new("roles", "SCOUT_LEADER"), new("sub", "1") };
+        var claims = new List<Claim> { new("roles", role), new("sub", "1") };
         if (personId is not null)
             claims.Add(new Claim("personId", personId.Value.ToString()));
         var token = new JwtSecurityToken(
