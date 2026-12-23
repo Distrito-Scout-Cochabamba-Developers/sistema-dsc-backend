@@ -156,6 +156,31 @@ public class BookletAndAdvisoryTests
         Assert.Equal(AdvisoryStatus.Requested, replacement.Status);
     }
 
+    [Theory]
+    [InlineData(LeaderId)]
+    [InlineData(AdvisorA)]
+    public void ThirdSubmissionApprovedSurvivesTerminationAndAdmitsAnotherAdvisor(
+        long actorPersonId
+    )
+    {
+        var booklet = Booklet.Start(LeaderId, 1, T0);
+        var advisory = Advisory.Request(booklet, AdvisorA, T0);
+        advisory.Accept(AdvisorA, T0.AddHours(1));
+        booklet.MarkThirdSubmissionApproved();
+
+        advisory.Terminate(actorPersonId, T0.AddDays(1));
+        Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
+
+        var rejected = Advisory.Request(booklet, AdvisorB, T0.AddDays(2));
+        rejected.Reject(AdvisorB, T0.AddDays(3));
+        Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
+
+        var replacement = Advisory.Request(booklet, AdvisorB, T0.AddDays(4));
+        replacement.Accept(AdvisorB, T0.AddDays(5));
+        Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
+        Assert.Equal(AdvisoryStatus.Accepted, replacement.Status);
+    }
+
     [Fact]
     public void StrangerCannotTerminateAdvisory()
     {

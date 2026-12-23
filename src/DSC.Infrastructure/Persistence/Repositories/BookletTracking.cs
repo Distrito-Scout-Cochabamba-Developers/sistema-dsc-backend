@@ -1,0 +1,35 @@
+using DSC.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace DSC.Infrastructure.Persistence.Repositories;
+
+internal static class BookletTracking
+{
+    /// <summary>
+    /// Olvida las copias rastreadas del cuadernillo: EF no refresca una entidad ya rastreada al volver a
+    /// consultarla, y tras esperar el bloqueo esos valores pueden ser viejos.
+    /// </summary>
+    public static void ForgetBooklet(this ScoutDbContext dbContext, long bookletId)
+    {
+        var advisories = dbContext
+            .ChangeTracker.Entries<Advisory>()
+            .Where(x => x.Entity.BookletId == bookletId)
+            .ToArray();
+        var advisoryIds = advisories.Select(x => x.Entity.Id).ToHashSet();
+        var changes = dbContext
+            .ChangeTracker.Entries<AdvisoryChange>()
+            .Where(x => advisoryIds.Contains(x.Entity.AdvisoryId))
+            .ToArray();
+        var booklets = dbContext
+            .ChangeTracker.Entries<Booklet>()
+            .Where(x => x.Entity.Id == bookletId)
+            .ToArray();
+
+        foreach (var entry in changes)
+            entry.State = EntityState.Detached;
+        foreach (var entry in advisories)
+            entry.State = EntityState.Detached;
+        foreach (var entry in booklets)
+            entry.State = EntityState.Detached;
+    }
+}

@@ -4,11 +4,13 @@ namespace DSC.Domain.Repositories;
 
 public interface IBookletRepository
 {
+    /// <summary>Solo lectura: modificar lo devuelto no guarda nada.</summary>
     Task<Booklet?> FindByIdAsync(long id, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Bloquea la fila del cuadernillo (<c>FOR UPDATE</c>) dentro de la transacción actual y carga
-    /// el agregado para modificarlo sin carreras.
+    /// el agregado, siempre con valores frescos, para modificarlo sin carreras. Llámalo antes de modificar
+    /// el cuadernillo: descarta los cambios sin guardar de copias anteriores.
     /// </summary>
     Task<Booklet?> FindByIdForUpdateAsync(long id, CancellationToken cancellationToken = default);
 

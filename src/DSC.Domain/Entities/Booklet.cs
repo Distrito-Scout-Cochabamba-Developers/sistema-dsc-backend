@@ -25,6 +25,10 @@ public class Booklet
     public bool HasOpenAdvisory =>
         Advisories.Any(a => a.Status is AdvisoryStatus.Requested or AdvisoryStatus.Accepted);
 
+    // Con el tercer envío aprobado el cuadernillo conserva su estado aunque cambie de asesor.
+    private bool CanTakeAdvisor =>
+        Status is BookletStatus.AwaitingAdvisor or BookletStatus.ThirdSubmissionApproved;
+
     public Person Leader { get; private set; } = null!;
     public TrainingLevel TrainingLevel { get; private set; } = null!;
     public Branch? RejectedBranch { get; private set; }
@@ -56,7 +60,7 @@ public class Booklet
     {
         if (IsClosed)
             throw new BookletClosedException();
-        if (Status != BookletStatus.AwaitingAdvisor || HasOpenAdvisory)
+        if (!CanTakeAdvisor || HasOpenAdvisory)
             throw new OpenAdvisoryAlreadyExistsException();
 
         Advisories.Add(advisory);
@@ -66,18 +70,17 @@ public class Booklet
     {
         if (IsClosed)
             throw new BookletClosedException();
-        if (Status != BookletStatus.AwaitingAdvisor)
+        if (!CanTakeAdvisor)
             throw new BookletInvalidTransitionException("El cuadernillo no está esperando asesor.");
 
-        Status = BookletStatus.InProgress;
+        if (Status == BookletStatus.AwaitingAdvisor)
+            Status = BookletStatus.InProgress;
     }
 
     internal void OnAdvisoryRejected()
     {
         if (IsClosed)
             throw new BookletClosedException();
-
-        Status = BookletStatus.AwaitingAdvisor;
     }
 
     internal void OnAdvisoryTerminated()
@@ -85,7 +88,8 @@ public class Booklet
         if (IsClosed)
             throw new BookletClosedException();
 
-        Status = BookletStatus.AwaitingAdvisor;
+        if (Status == BookletStatus.InProgress)
+            Status = BookletStatus.AwaitingAdvisor;
     }
 
     public void ReportIncorrectBranch(short branchId, DateTime rejectedAtUtc)

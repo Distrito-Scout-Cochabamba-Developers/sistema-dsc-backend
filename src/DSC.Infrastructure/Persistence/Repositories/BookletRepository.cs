@@ -10,7 +10,7 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
 {
     public Task<Booklet?> FindByIdAsync(long id, CancellationToken cancellationToken = default) =>
-        WithDetails().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        WithDetails().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<Booklet?> FindByIdForUpdateAsync(
         long id,
@@ -28,7 +28,8 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
                 return null;
         }
 
-        return await FindByIdAsync(id, cancellationToken);
+        dbContext.ForgetBooklet(id);
+        return await WithDetails().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
     public async Task LockManyForUpdateAsync(
