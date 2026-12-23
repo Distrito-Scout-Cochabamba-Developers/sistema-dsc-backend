@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IReviewerCandidateQuery, ReviewerCandidateQuery>();
         services.AddScoped<IRoleHolderQuery, RoleHolderQuery>();
         services.AddScoped<IEligibleTrainingAdvisorQuery, EligibleTrainingAdvisorQuery>();
+        services.AddScoped<IBookletKeyDatesQuery, BookletKeyDatesQuery>();
         services.AddScoped<IReviewCommissionCandidateQuery, ReviewCommissionCandidateQuery>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.TryAddSingleton(TimeProvider.System);

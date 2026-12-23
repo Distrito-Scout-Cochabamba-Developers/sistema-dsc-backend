@@ -97,6 +97,7 @@ public static class DependencyInjection
             );
 
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<IDailyAlertRule, KeyDateRemindersRule>();
         services.AddScoped<ListMyNotificationsQueryHandler>();
         services.AddScoped<CountMyUnreadNotificationsQueryHandler>();
         services.AddScoped<MarkNotificationAsReadCommandHandler>();
