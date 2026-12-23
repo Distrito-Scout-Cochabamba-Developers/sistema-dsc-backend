@@ -17,7 +17,8 @@ public class ReviewCommissionController(
     InviteToReviewCommissionCommandHandler inviteHandler,
     ListMyReviewCommissionInvitationsQueryHandler listMyInvitationsHandler,
     AcceptReviewCommissionInvitationCommandHandler acceptHandler,
-    RejectReviewCommissionInvitationCommandHandler rejectHandler
+    RejectReviewCommissionInvitationCommandHandler rejectHandler,
+    RemoveReviewCommissionMemberCommandHandler removeHandler
 ) : ControllerBase
 {
     [HttpGet("review-commission/members")]
@@ -80,6 +81,28 @@ public class ReviewCommissionController(
         Response.Headers.CacheControl = "no-store";
         var created = await inviteHandler.HandleAsync(request, cancellationToken);
         return Created("/api/v1/review-commission/members", created);
+    }
+
+    [HttpPost("review-commission/members/{id:long}/remove")]
+    [Authorize(Roles = BookletSupervisionRoles.DistrictTrainingManager)]
+    [EndpointSummary("Da de baja a un miembro de la Comisión Revisora")]
+    [EndpointDescription(
+        "Solo Responsable de Formación Distrital, con motivo opcional de hasta 255 caracteres. Sus revisiones en curso se reasignan y se notifica a los nuevos revisores. 404 si no existe, 409 si no es miembro."
+    )]
+    [ProducesResponseType(typeof(ReviewCommissionMembershipDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReviewCommissionMembershipDto>> Remove(
+        [FromRoute] long id,
+        [FromBody] RemoveReviewCommissionMemberDto? request,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await removeHandler.HandleAsync(id, request, cancellationToken));
     }
 
     [HttpGet("me/review-commission/invitations")]

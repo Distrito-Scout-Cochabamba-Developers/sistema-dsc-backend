@@ -109,6 +109,8 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
             .Include(x => x.RejectedBranch)
             .Include(x => x.Branch)
             .Include(x => x.Submissions.OrderBy(s => s.Number).ThenBy(s => s.Version))
+            .Include(x => x.ReviewAssignments.OrderBy(a => a.Id))
+                .ThenInclude(a => a.Reviewer)
             .Include(x => x.Advisories.OrderBy(a => a.RequestedAt).ThenBy(a => a.Id))
                 .ThenInclude(a => a.Advisor)
             .Include(x => x.Advisories.OrderBy(a => a.RequestedAt).ThenBy(a => a.Id))

@@ -4,7 +4,7 @@ using DSC.Domain.Exceptions;
 
 namespace DSC.Application.Authorization;
 
-/// <summary>Quién ve un cuadernillo: su dirigente, su asesor con vínculo aceptado y la supervisión.</summary>
+/// <summary>Quién ve un cuadernillo: su dirigente, su asesor con vínculo aceptado, su revisor vigente y la supervisión.</summary>
 public class BookletAccess(IResourceAccessGuard guard, ICurrentUser currentUser)
 {
     /// <exception cref="ResourceAccessDeniedException">403</exception>
@@ -16,5 +16,8 @@ public class BookletAccess(IResourceAccessGuard guard, ICurrentUser currentUser)
 
     public bool CanRead(Booklet booklet) =>
         guard.CanAccess(booklet.LeaderPersonId, [.. BookletSupervisionRoles.All])
-        || (currentUser.PersonId is { } personId && booklet.IsAdvisedBy(personId));
+        || (
+            currentUser.PersonId is { } personId
+            && (booklet.IsAdvisedBy(personId) || booklet.IsReviewedBy(personId))
+        );
 }

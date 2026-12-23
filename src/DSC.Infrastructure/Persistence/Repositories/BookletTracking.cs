@@ -29,11 +29,24 @@ internal static class BookletTracking
             .ChangeTracker.Entries<SubmissionFile>()
             .Where(x => submissionIds.Contains(x.Entity.SubmissionId))
             .ToArray();
+        var assignments = dbContext
+            .ChangeTracker.Entries<ReviewAssignment>()
+            .Where(x => x.Entity.BookletId == bookletId)
+            .ToArray();
+        var assignmentIds = assignments.Select(x => x.Entity.Id).ToHashSet();
+        var assignmentChanges = dbContext
+            .ChangeTracker.Entries<ReviewAssignmentChange>()
+            .Where(x => assignmentIds.Contains(x.Entity.AssignmentId))
+            .ToArray();
         var booklets = dbContext
             .ChangeTracker.Entries<Booklet>()
             .Where(x => x.Entity.Id == bookletId)
             .ToArray();
 
+        foreach (var entry in assignmentChanges)
+            entry.State = EntityState.Detached;
+        foreach (var entry in assignments)
+            entry.State = EntityState.Detached;
         foreach (var entry in files)
             entry.State = EntityState.Detached;
         foreach (var entry in submissions)

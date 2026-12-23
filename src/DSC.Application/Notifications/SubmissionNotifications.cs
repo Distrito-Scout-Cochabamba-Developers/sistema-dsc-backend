@@ -20,6 +20,15 @@ public static class SubmissionNotifications
             $"submission:{submission.Id}:made"
         );
 
+    /// <summary>Para el revisor vigente: hay un envío que revisar.</summary>
+    public static NotificationMessage ReadyForReview(Booklet booklet, Submission submission) =>
+        new(
+            NotificationTypes.SubmissionMade,
+            $"Tienes para revisar el {OrdinalOf(submission.Number)} envío del cuadernillo {booklet.TrainingLevel.Code} de {booklet.Leader.FullName}.",
+            $"/formacion/revisiones/{submission.Id}",
+            $"submission:{submission.Id}:ready-for-review"
+        );
+
     /// <summary>Cada rechazo de una rama distinta es otro evento, por eso la clave lleva su hora.</summary>
     public static NotificationMessage BranchUpdateRequested(
         Booklet booklet,

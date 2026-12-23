@@ -11,13 +11,3 @@ public interface IReviewerAssigner
 {
     Task AssignAsync(Booklet booklet, Submission submission, CancellationToken cancellationToken);
 }
-
-/// <summary>Provisional hasta #265: el envío queda sin revisor.</summary>
-public sealed class NoReviewerAssigner : IReviewerAssigner
-{
-    public Task AssignAsync(
-        Booklet booklet,
-        Submission submission,
-        CancellationToken cancellationToken
-    ) => Task.CompletedTask;
-}

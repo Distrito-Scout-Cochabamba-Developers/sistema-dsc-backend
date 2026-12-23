@@ -26,6 +26,8 @@ public sealed record ReviewCommissionCandidateDto(
 
 public sealed record InviteToReviewCommissionDto(long PersonId);
 
+public sealed record RemoveReviewCommissionMemberDto(string? Reason);
+
 internal static class ReviewCommissionMembershipMapping
 {
     public static ReviewCommissionMembershipDto ToDto(ReviewCommissionMembership membership) =>

@@ -65,6 +65,9 @@ public static class DependencyInjection
         services.AddScoped<IBookletRepository, BookletRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<IAdvisoryRepository, AdvisoryRepository>();
+        services.AddScoped<IReviewAssignmentRepository, ReviewAssignmentRepository>();
+        services.AddScoped<IReviewerCandidateQuery, ReviewerCandidateQuery>();
+        services.AddScoped<IRoleHolderQuery, RoleHolderQuery>();
         services.AddScoped<IEligibleTrainingAdvisorQuery, EligibleTrainingAdvisorQuery>();
         services.AddScoped<IBookletKeyDatesQuery, BookletKeyDatesQuery>();
         services.AddScoped<IReviewCommissionCandidateQuery, ReviewCommissionCandidateQuery>();

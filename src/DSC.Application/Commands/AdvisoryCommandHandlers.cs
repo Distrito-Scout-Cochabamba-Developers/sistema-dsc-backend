@@ -1,15 +1,37 @@
 using DSC.Application.DTOs;
+using DSC.Application.Interfaces;
 using DSC.Application.Notifications;
+using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
 
-public class AcceptAdvisoryCommandHandler(AdvisoryTransition transition)
+/// <summary>El asesor acepta; si era el revisor del cuadernillo, la revisión pasa a otro candidato.</summary>
+public class AcceptAdvisoryCommandHandler(
+    AdvisoryTransition transition,
+    IReviewCommissionRepository commission,
+    IBookletRepository booklets,
+    ReviewerAssigner reviewers,
+    IUnitOfWork unitOfWork
+)
 {
     public Task<AdvisoryDto> HandleAsync(long id, CancellationToken cancellationToken = default) =>
-        transition.ExecuteAsync(
-            id,
-            (advisory, actorId, now) => advisory.Accept(actorId, now),
-            (advisory, _) => AdvisoryNotifications.Accepted(advisory),
+        unitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                // Antes que el cuadernillo, porque aceptar puede exigir otro revisor.
+                await commission.LockAsync(ct);
+                var accepted = await transition.ExecuteAsync(
+                    id,
+                    (advisory, actorId, now) => advisory.Accept(actorId, now),
+                    (advisory, _) => AdvisoryNotifications.Accepted(advisory),
+                    ct
+                );
+                var advisorId = accepted.Advisor.PersonId;
+                var booklet = (await booklets.FindByIdForUpdateAsync(accepted.BookletId, ct))!;
+                if (booklet.IsReviewedBy(advisorId))
+                    await reviewers.ReassignAsync(booklet, advisorId, ct);
+                return accepted;
+            },
             cancellationToken
         );
 }

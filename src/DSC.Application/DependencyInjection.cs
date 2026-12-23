@@ -86,7 +86,11 @@ public static class DependencyInjection
         services.AddScoped<MakeSubmissionCommandHandler>();
         services.AddScoped<ReportIncorrectBranchCommandHandler>();
         services.AddScoped<ListSubmissionsQueryHandler>();
-        services.AddScoped<IReviewerAssigner, NoReviewerAssigner>();
+        services.AddScoped<ReviewerAssigner>();
+        services.AddScoped<IReviewerAssigner>(sp => sp.GetRequiredService<ReviewerAssigner>());
+        services.AddScoped<ListMyReviewAssignmentsQueryHandler>();
+        services.AddScoped<AcceptReviewAssignmentCommandHandler>();
+        services.AddScoped<RejectReviewAssignmentCommandHandler>();
         foreach (var kind in SubmissionFiles.Kinds)
             services.AddSingleton(sp =>
                 SubmissionFiles.PurposeOf(kind, sp.GetRequiredService<IServiceScopeFactory>())
@@ -104,6 +108,7 @@ public static class DependencyInjection
         services.AddScoped<ListMyReviewCommissionInvitationsQueryHandler>();
         services.AddScoped<AcceptReviewCommissionInvitationCommandHandler>();
         services.AddScoped<RejectReviewCommissionInvitationCommandHandler>();
+        services.AddScoped<RemoveReviewCommissionMemberCommandHandler>();
         services.AddScoped<IDailyAlertRule, ExpireReviewCommissionInvitationsRule>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).

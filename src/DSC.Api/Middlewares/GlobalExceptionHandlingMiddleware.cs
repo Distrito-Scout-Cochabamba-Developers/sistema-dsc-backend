@@ -225,6 +225,11 @@ public class GlobalExceptionHandlingMiddleware(
                 ReviewCommissionInvitationExpiredException =>
                     "urn:dsc:review-commission:invitation-expired",
                 NotAReviewCommissionMemberException => "urn:dsc:review-commission:not-a-member",
+                ReviewCommissionMemberNotFoundException =>
+                    "urn:dsc:review-commission:member-not-found",
+                ReviewAssignmentNotFoundException => "urn:dsc:review-assignment:not-found",
+                ReviewAssignmentAlreadyAnsweredException =>
+                    "urn:dsc:review-assignment:already-answered",
                 ReviewCommissionInvitationNotFoundException =>
                     "urn:dsc:review-commission:invitation-not-found",
                 _ => null,
