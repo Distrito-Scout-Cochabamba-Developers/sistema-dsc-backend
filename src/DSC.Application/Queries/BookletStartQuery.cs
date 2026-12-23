@@ -1,5 +1,4 @@
 using DSC.Domain.Entities;
-using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using DSC.Domain.Services;
@@ -27,7 +26,9 @@ public class BookletStartQuery(
             leaderBooklets.Select(booklet => new BookletProgressSnapshot(
                 booklet.TrainingLevel.Code,
                 booklet.Status,
-                HasThirdSubmission: booklet.Status == BookletStatus.ThirdSubmissionApproved
+                HasThirdSubmission: booklet.Submissions.Any(x =>
+                    x.Number == SubmissionSlot.LastNumber
+                )
             ))
         );
     }

@@ -62,6 +62,17 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
 
+    public Task<Booklet?> FindBySubmissionFileAsync(
+        long fileId,
+        CancellationToken cancellationToken = default
+    ) =>
+        WithDetails()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Submissions.Any(s => s.Files.Any(f => f.FileId == fileId)),
+                cancellationToken
+            );
+
     public void Add(Booklet booklet) => dbContext.Booklets.Add(booklet);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -77,13 +88,17 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
                         SqlState: PostgresErrorCodes.UniqueViolation,
                         ConstraintName: BookletConfiguration.ActiveLeaderLevelIndex
                             or AdvisoryConfiguration.OpenBookletAdvisoryIndex
+                            or SubmissionConfiguration.SequenceIndex
                     } unique
             )
         {
             dbContext.ChangeTracker.Clear();
-            throw unique.ConstraintName == BookletConfiguration.ActiveLeaderLevelIndex
-                ? new BookletAlreadyActiveException()
-                : new OpenAdvisoryAlreadyExistsException();
+            throw unique.ConstraintName switch
+            {
+                BookletConfiguration.ActiveLeaderLevelIndex => new BookletAlreadyActiveException(),
+                SubmissionConfiguration.SequenceIndex => new SubmissionOutOfSequenceException(),
+                _ => new OpenAdvisoryAlreadyExistsException(),
+            };
         }
     }
 
@@ -92,6 +107,8 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
             .Booklets.Include(x => x.Leader)
             .Include(x => x.TrainingLevel)
             .Include(x => x.RejectedBranch)
+            .Include(x => x.Branch)
+            .Include(x => x.Submissions.OrderBy(s => s.Number).ThenBy(s => s.Version))
             .Include(x => x.Advisories.OrderBy(a => a.RequestedAt).ThenBy(a => a.Id))
                 .ThenInclude(a => a.Advisor)
             .Include(x => x.Advisories.OrderBy(a => a.RequestedAt).ThenBy(a => a.Id))

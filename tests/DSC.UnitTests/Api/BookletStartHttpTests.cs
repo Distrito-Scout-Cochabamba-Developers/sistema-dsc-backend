@@ -124,7 +124,7 @@ public class BookletStartHttpTests(RequirementsPostgres postgres) : BookletHttpH
         await StartAsync(beto);
         await db.Database.ExecuteSqlAsync($"DELETE FROM advisory; DELETE FROM booklet;");
         await GrantAsync(ana, "IM I-II");
-        await using var other = postgres.Open(db.Database.GetConnectionString()!);
+        await using var other = OpenDb();
         await using var firstStart = await other.Database.BeginTransactionAsync();
         await other.Database.ExecuteSqlAsync(
             $"""

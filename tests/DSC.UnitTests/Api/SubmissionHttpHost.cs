@@ -1,0 +1,147 @@
+using System.Net;
+using System.Net.Http.Headers;
+using DSC.UnitTests.Application;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+
+namespace DSC.UnitTests.Api;
+
+/// <summary>
+/// Host HTTP de envíos: Beto asesora a Ana, el límite es 1 MB por archivo y en Bolivia es el 06/03/2027.
+/// </summary>
+public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : BookletHttpHost(postgres)
+{
+    protected const string PdfType = "application/pdf";
+    protected const string DocxType =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    protected const string XlsxType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    protected static readonly byte[] PdfBytes = "%PDF-1.7\ncuadernillo de prueba"u8.ToArray();
+    protected static readonly byte[] ZipBytes = [0x50, 0x4B, 0x03, 0x04, 0x14, 0, 0, 0, 8, 0];
+
+    private readonly string root = Path.Combine(
+        Path.GetTempPath(),
+        "dsc-submissions-http-" + Guid.NewGuid().ToString("N")
+    );
+
+    protected sealed record FileItem(
+        long Id,
+        long FileId,
+        string Kind,
+        string Name,
+        long SizeBytes,
+        string? Observation
+    );
+
+    protected sealed record SubmissionItem(
+        long Id,
+        long BookletId,
+        int Number,
+        int Version,
+        string Status,
+        DateTime SubmittedAt,
+        PersonItem SubmittedBy,
+        bool IsLate,
+        FileItem[] Files
+    );
+
+    protected sealed record Part(string Field, string Name, string Type, byte[] Content);
+
+    protected static readonly Part Pdf = new("booklet", "cuadernillo.pdf", PdfType, PdfBytes);
+    protected static readonly Part Excel = new("programCycle", "ciclo.xlsx", XlsxType, ZipBytes);
+
+    protected int StoredFiles => Directory.Exists(root) ? Directory.GetFiles(root).Length : 0;
+
+    protected override void Configure(WebApplicationBuilder builder)
+    {
+        builder.Configuration["FileStorage:RootPath"] = root;
+        builder.Configuration["FileStorage:MaxFileSizeBytes"] = "1048576";
+    }
+
+    public override async Task InitializeAsync()
+    {
+        // 02:00 UTC del 7 de marzo = 22:00 del 6 de marzo en Bolivia.
+        now = new(2027, 3, 7, 2, 0, 0, TimeSpan.Zero);
+        await base.InitializeAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "user" (id, person_id, username, email, password, user_status_id)
+                SELECT 1, {beto}, 'beto', 'beto@example.test', 'hash', id FROM user_status WHERE code = 'ACTIVE'
+            """
+        );
+    }
+
+    public override async Task DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>Cuadernillo de Ana en curso con Beto como asesor; sin <paramref name="branchCode"/>, Ana no tiene rama.</summary>
+    protected async Task<BookletItem> AdvisedBookletAsync(string? branchCode = "CUBS")
+    {
+        if (branchCode is not null)
+            await SetBranchAsync(branchCode);
+        var booklet = await StartAsync(beto);
+        await ActAsync(beto, booklet.Advisory!.Id, "accept");
+        return await BookletAsync(booklet.Id);
+    }
+
+    protected async Task SetBranchAsync(string branchCode)
+    {
+        await db.Database.ExecuteSqlAsync($"DELETE FROM scout_affiliation WHERE person_id = {ana}");
+        Authenticate(ana);
+        await CreateAsync(Write(branchCode));
+    }
+
+    protected Task SetSubmissionStatusAsync(string status) =>
+        db.Database.ExecuteSqlAsync($"UPDATE submission SET status = {status}");
+
+    protected Task<HttpResponseMessage> SubmitAsync(
+        long bookletId,
+        string? branch = "CUBS",
+        int? number = 1,
+        int? version = 1,
+        params Part[] parts
+    )
+    {
+        var form = new MultipartFormDataContent();
+        AddField("expectedNumber", number?.ToString());
+        AddField("expectedVersion", version?.ToString());
+        AddField("confirmedBranchCode", branch);
+        foreach (var part in parts.Length == 0 ? [Pdf, Excel] : parts)
+        {
+            var content = new ByteArrayContent(part.Content);
+            content.Headers.ContentType = new MediaTypeHeaderValue(part.Type);
+            form.Add(content, part.Field, part.Name);
+        }
+        return client.PostAsync($"{Booklets}/{bookletId}/submissions", form);
+
+        void AddField(string name, string? value)
+        {
+            if (value is not null)
+                form.Add(new StringContent(value), name);
+        }
+    }
+
+    protected async Task<SubmissionItem> SubmittedAsync(
+        long bookletId,
+        string branch = "CUBS",
+        int number = 1,
+        int version = 1
+    )
+    {
+        Authenticate(beto);
+        using var response = await SubmitAsync(bookletId, branch, number, version);
+        return await ReadAsync<SubmissionItem>(response, HttpStatusCode.Created);
+    }
+
+    /// <summary>La petición se rechazó sin dejar envío, registro de archivo ni bytes en disco.</summary>
+    protected async Task AssertNothingStoredAsync()
+    {
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) AS \"Value\" FROM submission"));
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) AS \"Value\" FROM file"));
+        Assert.Equal(0, StoredFiles);
+    }
+}

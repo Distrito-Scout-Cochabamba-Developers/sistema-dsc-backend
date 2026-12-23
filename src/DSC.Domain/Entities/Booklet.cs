@@ -1,5 +1,6 @@
 using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
+using DSC.Domain.Services;
 using DSC.Domain.ValueObjects;
 
 namespace DSC.Domain.Entities;
@@ -17,6 +18,22 @@ public class Booklet
     public short? RejectedBranchId { get; private set; }
     public DateTime? BranchRejectedAt { get; private set; }
 
+    /// <summary>Rama confirmada en el primer envío; no cambia aunque el dirigente cambie de rama.</summary>
+    public short? BranchId { get; private set; }
+    public DateOnly? PracticeStartDate { get; private set; }
+    public DateOnly? CycleEndDate { get; private set; }
+    public DateOnly? SecondSubmissionDueDate { get; private set; }
+    public DateOnly? ThirdSubmissionDueDate { get; private set; }
+
+    /// <summary>Fechas clave guardadas al hacer el primer envío; null antes de él.</summary>
+    public KeyDates? KeyDates =>
+        PracticeStartDate is { } start
+        && CycleEndDate is { } cycleEnd
+        && SecondSubmissionDueDate is { } second
+        && ThirdSubmissionDueDate is { } third
+            ? new KeyDates(start, cycleEnd, second, third)
+            : null;
+
     public bool IsActive =>
         Status is not (BookletStatus.LevelConfirmed or BookletStatus.NotApproved);
 
@@ -25,6 +42,30 @@ public class Booklet
     public bool HasOpenAdvisory =>
         Advisories.Any(a => a.Status is AdvisoryStatus.Requested or AdvisoryStatus.Accepted);
 
+    /// <summary>Siguiente envío del proceso, o null si no hay asesor o el último sigue en revisión.</summary>
+    public SubmissionSlot? NextSubmission
+    {
+        get
+        {
+            if (Status != BookletStatus.InProgress)
+                return null;
+            var last = Submissions.OrderBy(x => x.Number).ThenBy(x => x.Version).LastOrDefault();
+            return last switch
+            {
+                null => new SubmissionSlot(1, 1),
+                { Status: SubmissionStatus.UnderReview } => null,
+                // El primer envío no se reenvía, ni siquiera observado.
+                { Number: 1 } => new SubmissionSlot(2, 1),
+                { Status: SubmissionStatus.Observed } => new SubmissionSlot(
+                    last.Number,
+                    last.Version + 1
+                ),
+                { Number: < SubmissionSlot.LastNumber } => new SubmissionSlot(last.Number + 1, 1),
+                _ => null,
+            };
+        }
+    }
+
     // Con el tercer envío aprobado el cuadernillo conserva su estado aunque cambie de asesor.
     private bool CanTakeAdvisor =>
         Status is BookletStatus.AwaitingAdvisor or BookletStatus.ThirdSubmissionApproved;
@@ -32,7 +73,9 @@ public class Booklet
     public Person Leader { get; private set; } = null!;
     public TrainingLevel TrainingLevel { get; private set; } = null!;
     public Branch? RejectedBranch { get; private set; }
+    public Branch? Branch { get; private set; }
     public ICollection<Advisory> Advisories { get; private set; } = [];
+    public ICollection<Submission> Submissions { get; private set; } = [];
 
     private Booklet() { }
 
@@ -92,12 +135,82 @@ public class Booklet
             Status = BookletStatus.AwaitingAdvisor;
     }
 
+    public bool IsAdvisedBy(long personId) =>
+        Advisories.Any(a => a.Status == AdvisoryStatus.Accepted && a.AdvisorPersonId == personId);
+
+    /// <exception cref="BookletClosedException">409</exception>
+    /// <exception cref="SubmissionOutOfSequenceException">409</exception>
+    /// <exception cref="ThirdSubmissionNotAvailableException">409</exception>
+    public void EnsureNextSubmissionIs(SubmissionSlot slot)
+    {
+        if (IsClosed)
+            throw new BookletClosedException();
+        if (NextSubmission != slot)
+            throw new SubmissionOutOfSequenceException();
+        if (!slot.IsAvailable)
+            throw new ThirdSubmissionNotAvailableException();
+    }
+
+    /// <summary>Fija la rama y las fechas clave, que quedan guardadas con el primer envío.</summary>
+    public void ConfirmBranch(short currentBranchId, KeyDates keyDates)
+    {
+        if (BranchId is not null)
+            throw new BranchAlreadyConfirmedException();
+        if (IsBranchUpdatePending(currentBranchId))
+            throw new BranchUpdatePendingException();
+
+        BranchId = currentBranchId;
+        PracticeStartDate = keyDates.StartDate;
+        CycleEndDate = keyDates.CycleEnd;
+        SecondSubmissionDueDate = keyDates.SecondSubmission;
+        ThirdSubmissionDueDate = keyDates.ThirdSubmission;
+        ClearRejectedBranch();
+    }
+
+    /// <exception cref="ResourceAccessDeniedException">403: no es su asesor con vínculo aceptado.</exception>
+    public Submission Submit(
+        SubmissionSlot slot,
+        long advisorPersonId,
+        IReadOnlyCollection<SubmissionFile> files,
+        DateTime submittedAtUtc
+    )
+    {
+        if (!IsAdvisedBy(advisorPersonId))
+            throw new ResourceAccessDeniedException();
+        EnsureNextSubmissionIs(slot);
+        if (BranchId is null)
+            throw new InvalidOperationException("Falta confirmar la rama del cuadernillo.");
+
+        var submission = Submission.Create(this, slot, advisorPersonId, files, submittedAtUtc);
+        Submissions.Add(submission);
+        return submission;
+    }
+
+    /// <summary>Fecha límite del envío indicado, o null si no tiene.</summary>
+    public DateOnly? DueDateOf(int submissionNumber) =>
+        submissionNumber switch
+        {
+            2 => SecondSubmissionDueDate,
+            3 => ThirdSubmissionDueDate,
+            _ => null,
+        };
+
+    /// <summary>Fecha en que se hizo por primera vez el envío indicado, sin contar reenvíos.</summary>
+    public DateOnly? FirstSubmittedOn(int submissionNumber) =>
+        Submissions
+            .Where(x => x.Number == submissionNumber)
+            .OrderBy(x => x.Version)
+            .FirstOrDefault()
+            ?.SubmittedOn;
+
     public void ReportIncorrectBranch(short branchId, DateTime rejectedAtUtc)
     {
         if (IsClosed)
             throw new BookletClosedException();
         if (branchId <= 0)
             throw new DomainException("La rama rechazada es obligatoria.");
+        if (BranchId is not null)
+            throw new BranchAlreadyConfirmedException();
 
         RejectedBranchId = branchId;
         BranchRejectedAt = rejectedAtUtc;

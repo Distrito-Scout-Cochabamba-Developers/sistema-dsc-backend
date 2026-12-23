@@ -99,6 +99,10 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<Advisory> Advisories => Set<Advisory>();
     public DbSet<AdvisoryChange> AdvisoryChanges => Set<AdvisoryChange>();
 
+    // Envíos del cuadernillo (#263)
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
+
     // Comisión Revisora (#261)
     public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
         Set<ReviewCommissionMembership>();

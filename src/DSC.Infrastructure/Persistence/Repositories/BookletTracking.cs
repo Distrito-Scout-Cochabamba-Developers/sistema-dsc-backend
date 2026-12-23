@@ -20,11 +20,24 @@ internal static class BookletTracking
             .ChangeTracker.Entries<AdvisoryChange>()
             .Where(x => advisoryIds.Contains(x.Entity.AdvisoryId))
             .ToArray();
+        var submissions = dbContext
+            .ChangeTracker.Entries<Submission>()
+            .Where(x => x.Entity.BookletId == bookletId)
+            .ToArray();
+        var submissionIds = submissions.Select(x => x.Entity.Id).ToHashSet();
+        var files = dbContext
+            .ChangeTracker.Entries<SubmissionFile>()
+            .Where(x => submissionIds.Contains(x.Entity.SubmissionId))
+            .ToArray();
         var booklets = dbContext
             .ChangeTracker.Entries<Booklet>()
             .Where(x => x.Entity.Id == bookletId)
             .ToArray();
 
+        foreach (var entry in files)
+            entry.State = EntityState.Detached;
+        foreach (var entry in submissions)
+            entry.State = EntityState.Detached;
         foreach (var entry in changes)
             entry.State = EntityState.Detached;
         foreach (var entry in advisories)

@@ -14,4 +14,7 @@ public class FileAssetRepository(ScoutDbContext dbContext) : IFileAssetRepositor
 
     public Task<FileAsset?> FindAsync(long id, CancellationToken cancellationToken) =>
         dbContext.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
+
+    public Task<bool> IsRegisteredAsync(string storagePath, CancellationToken cancellationToken) =>
+        dbContext.Files.AnyAsync(f => f.StoragePath == storagePath, cancellationToken);
 }

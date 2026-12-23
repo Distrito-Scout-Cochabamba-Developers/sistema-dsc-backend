@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<FileUploadLimitsFilter>();
+        services.AddScoped<MultiFileUploadLimitsFilter>();
 
         return services;
     }

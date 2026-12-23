@@ -18,6 +18,9 @@ public sealed record KeyDateRules
 
     /// <summary>Años desde el inicio hasta el límite del tercer envío.</summary>
     public int ThirdSubmissionYears { get; init; } = 1;
+
+    /// <summary>Días de anticipación con que una fecha clave pasa a estar por vencer.</summary>
+    public int DueSoonDays { get; init; } = 7;
     public int WoodBadgeIAndIICycles { get; init; } = 1;
     public int WoodBadgeIIICycles { get; init; } = 2;
 

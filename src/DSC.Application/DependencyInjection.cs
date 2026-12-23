@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<IFileStorage, FileIntake>();
+        services.AddScoped<IFileReceiver, FileIntake>();
         services.AddScoped<UploadFileCommandHandler>();
         services.AddScoped<DownloadFileQueryHandler>();
         services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
@@ -79,6 +80,16 @@ public static class DependencyInjection
         services.AddScoped<TerminateAdvisoryCommandHandler>();
         services.AddScoped<ListMyAdvisoriesQueryHandler>();
         services.AddScoped<ListAdvisoriesQueryHandler>();
+
+        services.AddScoped<LeaderBranchResolver>();
+        services.AddScoped<MakeSubmissionCommandHandler>();
+        services.AddScoped<ReportIncorrectBranchCommandHandler>();
+        services.AddScoped<ListSubmissionsQueryHandler>();
+        services.AddScoped<IReviewerAssigner, NoReviewerAssigner>();
+        foreach (var kind in SubmissionFiles.Kinds)
+            services.AddSingleton(sp =>
+                SubmissionFiles.PurposeOf(kind, sp.GetRequiredService<IServiceScopeFactory>())
+            );
 
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<ListMyNotificationsQueryHandler>();

@@ -23,11 +23,41 @@ public sealed class FileIntake(
     IUserRepository users,
     IFilePurposeRegistry purposes,
     FileIntakeOptions options
-) : IFileStorage
+) : IFileStorage, IFileReceiver
 {
     private const int MaxNameLength = 255;
 
     public async Task<StoredFile> SaveAsync(
+        Stream content,
+        string originalName,
+        string contentType,
+        string purpose,
+        long uploadedByUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var received = await ReceiveAsync(
+            content,
+            originalName,
+            contentType,
+            purpose,
+            uploadedByUserId,
+            cancellationToken
+        );
+        var asset = received.ToAsset();
+        try
+        {
+            await files.AddAsync(asset, cancellationToken);
+        }
+        catch
+        {
+            await contents.DeleteAsync(received.StorageKey, CancellationToken.None);
+            throw;
+        }
+        return await ToStoredFileAsync(asset, cancellationToken);
+    }
+
+    public async Task<ReceivedFile> ReceiveAsync(
         Stream content,
         string originalName,
         string contentType,
@@ -59,26 +89,29 @@ public sealed class FileIntake(
 
         using var measured = new MeasuringStream(content, header[..headerLength], maxBytes);
         var key = await contents.SaveAsync(measured, cancellationToken);
-        var asset = new FileAsset
-        {
-            OriginalName = name,
-            StoragePath = key,
-            MimeType = normalizedContentType,
-            Purpose = filePurpose.Code,
-            FileSizeBytes = measured.Size,
-            Sha256Hash = measured.Hash(),
-            UploadedByUserId = uploadedByUserId,
-        };
+        return new ReceivedFile(
+            key,
+            name,
+            normalizedContentType,
+            filePurpose.Code,
+            measured.Size,
+            measured.Hash(),
+            uploadedByUserId
+        );
+    }
+
+    public async Task DiscardAsync(ReceivedFile file)
+    {
         try
         {
-            await files.AddAsync(asset, cancellationToken);
+            // Si la conexión cae al confirmar, la transacción pudo haberse guardado: borrar perdería el archivo.
+            if (!await files.IsRegisteredAsync(file.StorageKey, CancellationToken.None))
+                await contents.DeleteAsync(file.StorageKey, CancellationToken.None);
         }
-        catch
+        catch (Exception)
         {
-            await contents.DeleteAsync(key, CancellationToken.None);
-            throw;
+            // Sin poder comprobarlo es preferible un archivo huérfano que uno perdido.
         }
-        return await ToStoredFileAsync(asset, cancellationToken);
     }
 
     public async Task<StoredFile?> FindAsync(

@@ -35,6 +35,7 @@ public static class KeyDateOptions
                 nameof(KeyDateRules.ThirdSubmissionYears),
                 defaults.ThirdSubmissionYears
             ),
+            DueSoonDays = Read(nameof(KeyDateRules.DueSoonDays), defaults.DueSoonDays),
             WoodBadgeIAndIICycles = Read(
                 nameof(KeyDateRules.WoodBadgeIAndIICycles),
                 defaults.WoodBadgeIAndIICycles

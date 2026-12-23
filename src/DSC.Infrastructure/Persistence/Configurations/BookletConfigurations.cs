@@ -23,6 +23,10 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
                     "ck_booklet_rejected_branch",
                     "(rejected_branch_id IS NULL AND branch_rejected_at IS NULL) OR (rejected_branch_id IS NOT NULL AND branch_rejected_at IS NOT NULL)"
                 );
+                table.HasCheckConstraint(
+                    "ck_booklet_first_submission",
+                    "num_nulls(branch_id, practice_start_date, cycle_end_date, second_submission_due_date, third_submission_due_date) IN (0, 5)"
+                );
             }
         );
 
@@ -43,6 +47,16 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
         builder.Property(x => x.RejectedBranchId).HasColumnName("rejected_branch_id");
         builder.Property(x => x.BranchRejectedAt).HasColumnName("branch_rejected_at");
 
+        builder.Property(x => x.BranchId).HasColumnName("branch_id");
+        builder.Property(x => x.PracticeStartDate).HasColumnName("practice_start_date");
+        builder.Property(x => x.CycleEndDate).HasColumnName("cycle_end_date");
+        builder
+            .Property(x => x.SecondSubmissionDueDate)
+            .HasColumnName("second_submission_due_date");
+        builder.Property(x => x.ThirdSubmissionDueDate).HasColumnName("third_submission_due_date");
+
+        builder.Ignore(x => x.KeyDates);
+        builder.Ignore(x => x.NextSubmission);
         builder.Ignore(x => x.IsActive);
         builder.Ignore(x => x.IsClosed);
         builder.Ignore(x => x.HasOpenAdvisory);
@@ -70,6 +84,11 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
             .HasOne(x => x.RejectedBranch)
             .WithMany()
             .HasForeignKey(x => x.RejectedBranchId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(x => x.Branch)
+            .WithMany()
+            .HasForeignKey(x => x.BranchId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

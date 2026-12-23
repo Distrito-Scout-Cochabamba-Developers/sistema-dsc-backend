@@ -7,7 +7,7 @@ using DSC.Domain.Services;
 namespace DSC.Application.Queries;
 
 /// <summary>Arma el cuadernillo que ve el usuario, sin autorización: quien la reutilice valida el acceso.</summary>
-public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules)
+public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, TimeProvider clock)
 {
     public async Task<BookletDto> CreateAsync(
         Booklet booklet,
@@ -46,17 +46,47 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules)
             booklet.TrainingLevel.Name,
             booklet.Status.ToCode(),
             booklet.StartedAt,
-            Branch: null,
+            booklet.Branch is { } branch ? new BranchDto(branch.Code, branch.Name) : null,
             leaderCurrentBranch,
             BranchUpdatePending: booklet.RejectedBranch is { } rejected
                 && rejected.Code == leaderCurrentBranch?.Code,
             advisory is null ? null : AdvisoryDto.From(advisory),
             Reviewer: null,
-            DeadlineRules(levelCode, leaderCurrentBranch?.Code),
-            KeyDates: null,
-            NextSubmission: null,
-            Submissions: []
+            DeadlineRules(levelCode, booklet.Branch?.Code ?? leaderCurrentBranch?.Code),
+            KeyDates(booklet),
+            booklet.NextSubmission is { } next
+                ? new NextSubmissionDto(next.Number, next.Version, next.IsAvailable)
+                : null,
+            booklet
+                .Submissions.OrderBy(x => x.Number)
+                .ThenBy(x => x.Version)
+                .Select(x => new BookletSubmissionDto(x.Number, x.Version, x.Status.ToCode()))
+                .ToArray()
         );
+    }
+
+    private BookletKeyDatesDto? KeyDates(Booklet booklet)
+    {
+        if (booklet.KeyDates is not { } dates)
+            return null;
+        var today = clock.GetBoliviaToday();
+        return new BookletKeyDatesDto(
+            dates.StartDate,
+            Dto(KeyDateProgress.ForCycleEnd(dates.CycleEnd, today, rules.DueSoonDays)),
+            Dto(Submission(dates.SecondSubmission, number: 2)),
+            Dto(Submission(dates.ThirdSubmission, number: 3))
+        );
+
+        KeyDateProgress Submission(DateOnly date, int number) =>
+            KeyDateProgress.ForSubmission(
+                date,
+                booklet.FirstSubmittedOn(number),
+                today,
+                rules.DueSoonDays
+            );
+
+        static KeyDateDto Dto(KeyDateProgress progress) =>
+            new(progress.Date, progress.Status.ToCode(), progress.IsOverdue);
     }
 
     private DeadlineRulesDto DeadlineRules(string levelCode, string? branchCode) =>

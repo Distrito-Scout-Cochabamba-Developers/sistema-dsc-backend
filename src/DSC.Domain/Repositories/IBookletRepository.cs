@@ -27,6 +27,12 @@ public interface IBookletRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Cuadernillo al que pertenece un archivo de envío. Solo lectura.</summary>
+    Task<Booklet?> FindBySubmissionFileAsync(
+        long fileId,
+        CancellationToken cancellationToken = default
+    );
+
     void Add(Booklet booklet);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -294,17 +294,33 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<short?>("BranchId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("branch_id");
+
                     b.Property<DateTime?>("BranchRejectedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("branch_rejected_at");
+
+                    b.Property<DateOnly?>("CycleEndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("cycle_end_date");
 
                     b.Property<long>("LeaderPersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("leader_person_id");
 
+                    b.Property<DateOnly?>("PracticeStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("practice_start_date");
+
                     b.Property<short?>("RejectedBranchId")
                         .HasColumnType("smallint")
                         .HasColumnName("rejected_branch_id");
+
+                    b.Property<DateOnly?>("SecondSubmissionDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("second_submission_due_date");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -316,11 +332,17 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
+                    b.Property<DateOnly?>("ThirdSubmissionDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("third_submission_due_date");
+
                     b.Property<short>("TrainingLevelId")
                         .HasColumnType("smallint")
                         .HasColumnName("training_level_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("LeaderPersonId");
 
@@ -335,6 +357,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.ToTable("booklet", null, t =>
                         {
+                            t.HasCheckConstraint("ck_booklet_first_submission", "num_nulls(branch_id, practice_start_date, cycle_end_date, second_submission_due_date, third_submission_due_date) IN (0, 5)");
+
                             t.HasCheckConstraint("ck_booklet_rejected_branch", "(rejected_branch_id IS NULL AND branch_rejected_at IS NULL) OR (rejected_branch_id IS NOT NULL AND branch_rejected_at IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_booklet_status", "status IN ('AWAITING_ADVISOR','IN_PROGRESS','THIRD_SUBMISSION_APPROVED','LEVEL_CONFIRMED','NOT_APPROVED')");
@@ -1453,6 +1477,93 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("scout_position", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookletId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("booklet_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<long>("SubmittedByPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submitted_by_person_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByPersonId");
+
+                    b.HasIndex("BookletId", "Number", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_submission_booklet_number_version");
+
+                    b.ToTable("submission", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_submission_sequence", "number BETWEEN 1 AND 3 AND version >= 1 AND (number > 1 OR version = 1)");
+
+                            t.HasCheckConstraint("ck_submission_status", "status IN ('UNDER_REVIEW','OBSERVED','APPROVED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("FileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId")
+                        .IsUnique();
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("submission_file", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_submission_file_kind", "kind IN ('BOOKLET','PROGRAM_CYCLE','ATTACHMENT')");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
                 {
                     b.Property<short>("Id")
@@ -2535,6 +2646,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.Booklet", b =>
                 {
+                    b.HasOne("DSC.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DSC.Domain.Entities.Person", "Leader")
                         .WithMany()
                         .HasForeignKey("LeaderPersonId")
@@ -2551,6 +2667,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TrainingLevelId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Branch");
 
                     b.Navigation("Leader");
 
@@ -2867,6 +2985,44 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("TrainingLevel");
 
                     b.Navigation("WithdrawnByUser");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Booklet", "Booklet")
+                        .WithMany("Submissions")
+                        .HasForeignKey("BookletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Person", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booklet");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.FileAsset", "File")
+                        .WithOne()
+                        .HasForeignKey("DSC.Domain.Entities.SubmissionFile", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Submission", "Submission")
+                        .WithMany("Files")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("File");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -3255,6 +3411,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.Booklet", b =>
                 {
                     b.Navigation("Advisories");
+
+                    b.Navigation("Submissions");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>
@@ -3358,6 +3516,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.ScoutPosition", b =>
                 {
                     b.Navigation("Affiliations");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>

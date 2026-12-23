@@ -66,10 +66,23 @@ public abstract class BookletHttpHost(RequirementsPostgres postgres)
         AdvisoryItem? Advisory,
         PersonItem? Reviewer,
         DeadlineRulesItem DeadlineRules,
-        JsonElement? KeyDates,
-        JsonElement? NextSubmission,
-        JsonElement[] Submissions
+        KeyDatesItem? KeyDates,
+        NextSubmissionItem? NextSubmission,
+        SubmissionSummaryItem[] Submissions
     );
+
+    protected sealed record KeyDateItem(string Date, string Status, bool Overdue);
+
+    protected sealed record KeyDatesItem(
+        string StartDate,
+        KeyDateItem CycleEnd,
+        KeyDateItem SecondSubmission,
+        KeyDateItem ThirdSubmission
+    );
+
+    protected sealed record NextSubmissionItem(int Number, int Version, bool Available);
+
+    protected sealed record SubmissionSummaryItem(int Number, int Version, string Status);
 
     protected sealed record StartItem(
         bool CanStart,

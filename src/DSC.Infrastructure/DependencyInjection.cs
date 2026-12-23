@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<ITrainingHistoryReadModel, TrainingHistoryReadModel>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IBookletRepository, BookletRepository>();
+        services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<IAdvisoryRepository, AdvisoryRepository>();
         services.AddScoped<IEligibleTrainingAdvisorQuery, EligibleTrainingAdvisorQuery>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();

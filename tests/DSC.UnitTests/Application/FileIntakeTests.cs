@@ -84,6 +84,43 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task DiscardAsync_DeletesOnlyTheBytesThatNoRecordUses()
+    {
+        var intake = Intake();
+        var unused = await ReceiveAsync();
+        var registered = await ReceiveAsync();
+        db.Files.Add(registered.ToAsset());
+        await db.SaveChangesAsync();
+        Assert.Equal(2, contents.Count);
+
+        await intake.DiscardAsync(unused);
+        await intake.DiscardAsync(registered);
+
+        Assert.Equal(1, contents.Count);
+        Assert.NotEmpty(contents.Get(registered.StorageKey));
+
+        Task<ReceivedFile> ReceiveAsync() =>
+            intake.ReceiveAsync(Content(PdfHeader), "a.pdf", "application/pdf", Documents, 7);
+    }
+
+    [Fact]
+    public async Task DiscardAsync_KeepsTheBytesWhenItCannotTellIfTheyAreUsed()
+    {
+        var intake = Intake(files: new FailingFileAssetRepository());
+        var file = await intake.ReceiveAsync(
+            Content(PdfHeader),
+            "a.pdf",
+            "application/pdf",
+            Documents,
+            7
+        );
+
+        await intake.DiscardAsync(file);
+
+        Assert.Equal(1, contents.Count);
+    }
+
+    [Fact]
     public async Task StoredFile_CarriesThePersonOfTheUploader()
     {
         db.Users.Add(new User { Id = 7, PersonId = 70 });
@@ -488,6 +525,11 @@ public sealed class FileIntakeTests : IDisposable
 
         public Task<FileAsset?> FindAsync(long id, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<bool> IsRegisteredAsync(
+            string storagePath,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     private sealed class FailingUserRepository : IUserRepository

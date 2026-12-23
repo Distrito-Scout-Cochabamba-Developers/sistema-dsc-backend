@@ -10,7 +10,8 @@ public sealed partial class FilePurpose
     public FilePurpose(
         string code,
         IReadOnlyCollection<AllowedFileType> allowedTypes,
-        IFileAccessRule? accessRule = null
+        IFileAccessRule? accessRule = null,
+        bool allowsDirectUpload = true
     )
     {
         if (!CodePattern().IsMatch(code) || code.Length > MaxCodeLength)
@@ -26,12 +27,16 @@ public sealed partial class FilePurpose
         Code = code;
         AllowedTypes = allowedTypes;
         AccessRule = accessRule ?? UploaderOrPrivilegedRolesAccessRule.Default;
+        AllowsDirectUpload = allowsDirectUpload;
     }
 
     public string Code { get; }
     public IReadOnlyCollection<AllowedFileType> AllowedTypes { get; }
 
     public IFileAccessRule AccessRule { get; }
+
+    /// <summary>False si el archivo solo puede entrar por la operación que lo usa, con sus propias reglas.</summary>
+    public bool AllowsDirectUpload { get; }
 
     /// <returns>El Content-Type normalizado.</returns>
     /// <exception cref="InvalidFileException">Extensión, Content-Type y firma no coinciden o no están permitidos.</exception>
