@@ -76,6 +76,7 @@ public record class BookletSubmissionDto(int Number, int Version, string Status)
 
 /// <param name="Branch">Rama confirmada en el primer envío.</param>
 /// <param name="Advisory">Solicitud o vínculo más reciente, en cualquier estado.</param>
+/// <param name="Reviewer">Revisor vigente, aunque todavía no haya aceptado.</param>
 public record class BookletDto(
     long Id,
     PersonRefDto Leader,

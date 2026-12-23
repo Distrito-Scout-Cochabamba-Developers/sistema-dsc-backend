@@ -107,6 +107,9 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
         Set<ReviewCommissionMembership>();
 
+    // Asignación de revisores (#265)
+    public DbSet<ReviewAssignment> ReviewAssignments => Set<ReviewAssignment>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 

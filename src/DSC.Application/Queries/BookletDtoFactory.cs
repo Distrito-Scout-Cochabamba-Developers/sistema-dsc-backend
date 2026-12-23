@@ -51,7 +51,9 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, 
             BranchUpdatePending: booklet.RejectedBranch is { } rejected
                 && rejected.Code == leaderCurrentBranch?.Code,
             advisory is null ? null : AdvisoryDto.From(advisory),
-            Reviewer: null,
+            booklet.CurrentReviewAssignment is { } review
+                ? PersonRefDto.From(review.Reviewer)
+                : null,
             DeadlineRules(levelCode, booklet.Branch?.Code ?? leaderCurrentBranch?.Code),
             KeyDates(booklet),
             booklet.NextSubmission is { } next

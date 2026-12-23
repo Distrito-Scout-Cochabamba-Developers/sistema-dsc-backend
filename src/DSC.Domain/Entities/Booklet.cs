@@ -66,6 +66,24 @@ public class Booklet
         }
     }
 
+    public Submission? SubmissionUnderReview =>
+        Submissions.SingleOrDefault(x => x.Status == SubmissionStatus.UnderReview);
+
+    public long? AcceptedAdvisorPersonId =>
+        Advisories.SingleOrDefault(x => x.Status == AdvisoryStatus.Accepted)?.AdvisorPersonId;
+
+    /// <summary>Asignación del revisor vigente, aunque todavía no haya respondido.</summary>
+    public ReviewAssignment? CurrentReviewAssignment =>
+        ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
+
+    /// <summary>Quienes rechazaron revisarlo: no vuelven a ser candidatos.</summary>
+    public IReadOnlyCollection<long> RejectedByPersonIds =>
+        [
+            .. ReviewAssignments
+                .Where(x => x.Status == ReviewAssignmentStatus.Rejected)
+                .Select(x => x.ReviewerPersonId),
+        ];
+
     // Con el tercer envío aprobado el cuadernillo conserva su estado aunque cambie de asesor.
     private bool CanTakeAdvisor =>
         Status is BookletStatus.AwaitingAdvisor or BookletStatus.ThirdSubmissionApproved;
@@ -76,6 +94,7 @@ public class Booklet
     public Branch? Branch { get; private set; }
     public ICollection<Advisory> Advisories { get; private set; } = [];
     public ICollection<Submission> Submissions { get; private set; } = [];
+    public ICollection<ReviewAssignment> ReviewAssignments { get; private set; } = [];
 
     private Booklet() { }
 
@@ -137,6 +156,36 @@ public class Booklet
 
     public bool IsAdvisedBy(long personId) =>
         Advisories.Any(a => a.Status == AdvisoryStatus.Accepted && a.AdvisorPersonId == personId);
+
+    public bool IsReviewedBy(long personId) =>
+        CurrentReviewAssignment?.ReviewerPersonId == personId;
+
+    /// <summary>Asigna al revisor de todos los envíos, que debe aceptar o rechazar.</summary>
+    public ReviewAssignment AssignReviewer(long reviewerPersonId, DateTime assignedAtUtc)
+    {
+        if (IsClosed)
+            throw new BookletClosedException();
+        if (CurrentReviewAssignment is not null)
+            throw new InvalidOperationException("El cuadernillo ya tiene un revisor.");
+        if (
+            reviewerPersonId == LeaderPersonId
+            || IsAdvisedBy(reviewerPersonId)
+            || RejectedByPersonIds.Contains(reviewerPersonId)
+        )
+            throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");
+
+        var assignment = ReviewAssignment.Create(this, reviewerPersonId, assignedAtUtc);
+        ReviewAssignments.Add(assignment);
+        return assignment;
+    }
+
+    /// <summary>Retira al revisor vigente, si lo hay, para asignar a otro.</summary>
+    public void ReleaseReviewer(long? actorPersonId, DateTime releasedAtUtc)
+    {
+        if (IsClosed)
+            throw new BookletClosedException();
+        CurrentReviewAssignment?.Replace(actorPersonId, releasedAtUtc);
+    }
 
     /// <exception cref="BookletClosedException">409</exception>
     /// <exception cref="SubmissionOutOfSequenceException">409</exception>

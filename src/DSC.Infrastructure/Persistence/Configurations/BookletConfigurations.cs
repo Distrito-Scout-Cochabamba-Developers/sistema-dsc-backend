@@ -60,6 +60,10 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
         builder.Ignore(x => x.IsActive);
         builder.Ignore(x => x.IsClosed);
         builder.Ignore(x => x.HasOpenAdvisory);
+        builder.Ignore(x => x.SubmissionUnderReview);
+        builder.Ignore(x => x.AcceptedAdvisorPersonId);
+        builder.Ignore(x => x.CurrentReviewAssignment);
+        builder.Ignore(x => x.RejectedByPersonIds);
 
         builder
             .HasIndex(x => new { x.LeaderPersonId, x.TrainingLevelId })
