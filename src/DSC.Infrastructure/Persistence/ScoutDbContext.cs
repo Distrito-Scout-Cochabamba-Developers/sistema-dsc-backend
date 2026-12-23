@@ -94,6 +94,11 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // Práctica supervisada: cuadernillos y vínculos de asesoría (#250, #258)
+    public DbSet<Booklet> Booklets => Set<Booklet>();
+    public DbSet<Advisory> Advisories => Set<Advisory>();
+    public DbSet<AdvisoryChange> AdvisoryChanges => Set<AdvisoryChange>();
+
     // Comisión Revisora (#261)
     public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
         Set<ReviewCommissionMembership>();

@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
         services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();
         services.AddScoped<GetTrainingHistoryQueryHandler>();
+        services.AddScoped<ListEligibleTrainingAdvisorsQueryHandler>();
 
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<ListMyNotificationsQueryHandler>();
