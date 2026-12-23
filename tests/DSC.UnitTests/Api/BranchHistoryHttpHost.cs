@@ -156,7 +156,11 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
     protected Task<long> ScalarAsync(string sql) =>
         db.Database.SqlQueryRaw<long>(sql).SingleAsync();
 
-    protected void Authenticate(long? personId, string role = "SCOUT_LEADER", long userId = 1)
+    protected virtual void Authenticate(
+        long? personId,
+        string role = "SCOUT_LEADER",
+        long userId = 1
+    )
     {
         var claims = new List<Claim> { new("roles", role), new("sub", userId.ToString()) };
         if (personId is not null)
