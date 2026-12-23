@@ -152,7 +152,14 @@ public class FilePurposeTests
 
             Assert.Equal("ACTAS", stored.Purpose);
             Assert.Equal(
-                ["ACTAS", "FOTOS", PriorModuleCertificate.PurposeCode],
+                [
+                    "ACTAS",
+                    "FOTOS",
+                    PriorModuleCertificate.PurposeCode,
+                    "SUBMISSION_ATTACHMENT",
+                    "SUBMISSION_BOOKLET",
+                    "SUBMISSION_PROGRAM_CYCLE",
+                ],
                 scope
                     .ServiceProvider.GetRequiredService<IFilePurposeRegistry>()
                     .All.Select(purpose => purpose.Code)
