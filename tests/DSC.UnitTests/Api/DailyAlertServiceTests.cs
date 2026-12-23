@@ -76,6 +76,28 @@ public class DailyAlertServiceTests
     }
 
     [Fact]
+    public async Task Service_RunsTheHealthyRulesWhenOthersCannotBeCreated()
+    {
+        var clock = new ManualClock(Start);
+        var rule = new RecordingRule();
+        using var host = BuildHost(
+            clock,
+            services =>
+            {
+                services.AddScoped<IDailyAlertRule, RuleWithMissingDependency>();
+                services.AddScoped<IDailyAlertRule>(_ => throw new InvalidOperationException());
+                services.AddSingleton<IDailyAlertRule>(rule);
+            }
+        );
+        await host.StartAsync();
+
+        await clock.NextDelayAsync();
+
+        Assert.Equal([new DateOnly(2026, 6, 14)], rule.Days);
+        await host.StopAsync();
+    }
+
+    [Fact]
     public void Layers_DoNotRegisterTheServiceUnlessAsked()
     {
         var services = new ServiceCollection().AddApplication().AddInfrastructure().AddApi();
@@ -105,6 +127,14 @@ public class DailyAlertServiceTests
             days.Enqueue(today);
             return Task.CompletedTask;
         }
+    }
+
+    private interface IUnregistered;
+
+    private sealed class RuleWithMissingDependency(IUnregistered dependency) : IDailyAlertRule
+    {
+        public Task EvaluateAsync(DateOnly today, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException(dependency.ToString());
     }
 
     private sealed class FailingRule : IDailyAlertRule
