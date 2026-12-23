@@ -7,6 +7,25 @@ namespace DSC.UnitTests.Domain;
 
 public class BookletStartPolicyTests
 {
+    [Fact]
+    public void ActiveImIIIAllowsRetryOnlyAfterLatestImI_IIWasNotApproved()
+    {
+        BookletProgressSnapshot third = new("IM III", BookletStatus.InProgress, false);
+        BookletProgressSnapshot failed = new("IM I-II", BookletStatus.NotApproved, true);
+        BookletProgressSnapshot completed = new("IM I-II", BookletStatus.LevelConfirmed, true);
+        Assert.Equal(
+            "IM I-II",
+            BookletStartPolicy.Evaluate([], [third, failed, completed]).LevelCode
+        );
+        Assert.False(BookletStartPolicy.Evaluate([], [third, completed, failed]).CanStart);
+        Assert.False(BookletStartPolicy.Evaluate([Granted("IM I-II")], [third, failed]).CanStart);
+        Assert.False(
+            BookletStartPolicy
+                .Evaluate([], [third, failed with { Status = BookletStatus.InProgress }, failed])
+                .CanStart
+        );
+    }
+
     private static readonly DateTime Now = new(2026, 12, 10, 14, 0, 0, DateTimeKind.Utc);
 
     [Fact]

@@ -31,7 +31,9 @@ public class ReviewAssignment
     internal static ReviewAssignment Create(
         Booklet booklet,
         long reviewerPersonId,
-        DateTime assignedAtUtc
+        DateTime assignedAtUtc,
+        long? actorPersonId = null,
+        string? reason = null
     )
     {
         var assignment = new ReviewAssignment
@@ -41,7 +43,7 @@ public class ReviewAssignment
             ReviewerPersonId = reviewerPersonId,
             AssignedAt = assignedAtUtc,
         };
-        assignment.ChangeTo(ReviewAssignmentStatus.Pending, null, assignedAtUtc);
+        assignment.ChangeTo(ReviewAssignmentStatus.Pending, actorPersonId, assignedAtUtc, reason);
         return assignment;
     }
 
@@ -68,16 +70,21 @@ public class ReviewAssignment
     {
         if (actorPersonId != ReviewerPersonId)
             throw new ResourceAccessDeniedException();
-        if (Status != ReviewAssignmentStatus.Pending)
-            throw new ReviewAssignmentAlreadyAnsweredException();
         if (Booklet.IsClosed)
             throw new BookletClosedException();
+        if (Status != ReviewAssignmentStatus.Pending)
+            throw new ReviewAssignmentAlreadyAnsweredException();
     }
 
-    private void ChangeTo(ReviewAssignmentStatus status, long? personId, DateTime atUtc)
+    private void ChangeTo(
+        ReviewAssignmentStatus status,
+        long? personId,
+        DateTime atUtc,
+        string? reason = null
+    )
     {
         Status = status;
-        changes.Add(new ReviewAssignmentChange(status, personId, atUtc));
+        changes.Add(new ReviewAssignmentChange(status, personId, atUtc, reason));
     }
 }
 
@@ -89,17 +96,20 @@ public class ReviewAssignmentChange
     public ReviewAssignmentStatus Status { get; private set; }
     public long? ChangedByPersonId { get; private set; }
     public DateTime ChangedAt { get; private set; }
+    public string? Reason { get; private set; }
 
     private ReviewAssignmentChange() { }
 
     internal ReviewAssignmentChange(
         ReviewAssignmentStatus status,
         long? changedByPersonId,
-        DateTime changedAtUtc
+        DateTime changedAtUtc,
+        string? reason
     )
     {
         Status = status;
         ChangedByPersonId = changedByPersonId;
         ChangedAt = changedAtUtc;
+        Reason = reason;
     }
 }

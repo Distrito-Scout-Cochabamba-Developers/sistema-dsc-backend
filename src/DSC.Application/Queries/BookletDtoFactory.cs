@@ -63,7 +63,15 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, 
                 .Submissions.OrderBy(x => x.Number)
                 .ThenBy(x => x.Version)
                 .Select(x => new BookletSubmissionDto(x.Number, x.Version, x.Status.ToCode()))
-                .ToArray()
+                .ToArray(),
+            booklet.ClosedBy is { } actor && booklet.ClosedAt is { } at
+                ? new BookletClosureDto(
+                    booklet.Status.ToCode(),
+                    booklet.ClosureReason,
+                    PersonRefDto.From(actor),
+                    at
+                )
+                : null
         );
     }
 

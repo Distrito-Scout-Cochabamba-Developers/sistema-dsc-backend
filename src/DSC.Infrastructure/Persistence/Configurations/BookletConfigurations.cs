@@ -44,6 +44,15 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
             .HasMaxLength(30)
             .IsRequired();
         builder.Property(x => x.StartedAt).HasColumnName("started_at").IsRequired();
+        builder.Property(x => x.ClosedAt).HasColumnName("closed_at");
+        builder.Property(x => x.ClosureReason).HasColumnName("closure_reason").HasMaxLength(500);
+        builder.Property(x => x.ClosedByPersonId).HasColumnName("closed_by_person_id");
+        builder
+            .HasOne(x => x.ClosedBy)
+            .WithMany()
+            .HasForeignKey(x => x.ClosedByPersonId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.ClosureAdvisorPersonId);
         builder.Property(x => x.RejectedBranchId).HasColumnName("rejected_branch_id");
         builder.Property(x => x.BranchRejectedAt).HasColumnName("branch_rejected_at");
 

@@ -20,6 +20,7 @@ public record class AdvisoryChangeDto(
 public record class AdvisoryDto(
     long Id,
     long BookletId,
+    string BookletStatus,
     PersonRefDto Leader,
     PersonRefDto Advisor,
     string LevelCode,
@@ -32,6 +33,7 @@ public record class AdvisoryDto(
         new(
             advisory.Id,
             advisory.BookletId,
+            advisory.Booklet.Status.ToCode(),
             PersonRefDto.From(advisory.Booklet.Leader),
             PersonRefDto.From(advisory.Advisor),
             advisory.Booklet.TrainingLevel.Code,
@@ -127,7 +129,32 @@ public record class BookletDto(
     DeadlineRulesDto DeadlineRules,
     BookletKeyDatesDto? KeyDates,
     NextSubmissionDto? NextSubmission,
-    IReadOnlyList<BookletSubmissionDto> Submissions
+    IReadOnlyList<BookletSubmissionDto> Submissions,
+    BookletClosureDto? Closure
+);
+
+public record BookletClosureDto(
+    string Status,
+    string? Reason,
+    PersonRefDto ClosedBy,
+    DateTime ClosedAt
+);
+
+public record MarkNotApprovedDto(string Reason);
+
+public record AssignReviewerDto(
+    long ReviewerPersonId,
+    string Reason,
+    [property: System.Text.Json.Serialization.JsonRequired] long? ExpectedAssignmentId
+);
+
+public record ReviewerCandidateDto(
+    long PersonId,
+    string FullName,
+    string? ScoutGroup,
+    int ActiveReviews,
+    bool SameScoutGroup,
+    bool LedBranch
 );
 
 public record class BookletStartDto(

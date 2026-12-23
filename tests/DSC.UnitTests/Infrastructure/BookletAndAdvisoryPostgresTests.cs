@@ -124,7 +124,7 @@ public class BookletAndAdvisoryPostgresTests(RequirementsPostgres postgres)
         var repo = new BookletRepository(db);
 
         var first = Booklet.Start(LeaderId, ImI_II, T0);
-        first.MarkNotApproved();
+        first.MarkNotApproved(LeaderId, T0, "Plazo vencido");
         repo.Add(first);
         await repo.SaveChangesAsync();
 

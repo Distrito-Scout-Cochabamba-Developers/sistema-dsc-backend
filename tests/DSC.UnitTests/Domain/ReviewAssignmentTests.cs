@@ -21,6 +21,30 @@ public class ReviewAssignmentTests
         return booklet;
     }
 
+    [Fact]
+    public void ManualAssignmentRecordsWhoWhenAndWhyEvenWithoutPreviousReviewer()
+    {
+        var booklet = AdvisedBooklet();
+        var day = new DateOnly(2027, 3, 6);
+        booklet.ConfirmBranch(1, new KeyDates(day, day, day, day));
+        booklet.Submit(
+            new SubmissionSlot(1, 1),
+            Advisor,
+            [
+                SubmissionFile.Create(SubmissionFileKind.Booklet, new FileAsset()),
+                SubmissionFile.Create(SubmissionFileKind.ProgramCycle, new FileAsset()),
+            ],
+            T0
+        );
+        var change = Assert.Single(
+            booklet.AssignManually(Reviewer, Other, T0, "  Disponible  ").Changes
+        );
+        Assert.Equal(ReviewAssignmentStatus.Pending, change.Status);
+        Assert.Equal(Other, change.ChangedByPersonId);
+        Assert.Equal(T0, change.ChangedAt);
+        Assert.Equal("Disponible", change.Reason);
+    }
+
     [Theory]
     [InlineData(Leader)]
     [InlineData(Advisor)]
@@ -91,7 +115,8 @@ public class ReviewAssignmentTests
     {
         var booklet = AdvisedBooklet();
         var assignment = booklet.AssignReviewer(Reviewer, T0);
-        booklet.MarkNotApproved();
+        booklet.MarkNotApproved(10, T0, "Plazo vencido");
+        Assert.False(assignment.IsCurrent);
 
         Assert.Throws<BookletClosedException>(() => assignment.Accept(Reviewer, T0));
         Assert.Throws<BookletClosedException>(() => assignment.Reject(Reviewer, T0));

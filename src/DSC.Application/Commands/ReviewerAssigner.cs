@@ -9,7 +9,7 @@ namespace DSC.Application.Commands;
 
 /// <summary>
 /// Elige al revisor de un cuadernillo y le avisa; sin candidatos, avisa a los Responsables de Formación
-/// Distrital. Es el único punto de asignación y reasignación: exige la Comisión Revisora y el cuadernillo
+/// Distrital. La asignación automática exige la Comisión Revisora y el cuadernillo
 /// bloqueados, en ese orden, dentro de la transacción de quien llama.
 /// </summary>
 public class ReviewerAssigner(

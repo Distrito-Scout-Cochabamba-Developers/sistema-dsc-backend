@@ -251,6 +251,9 @@ public class GlobalExceptionHandlingMiddleware(
                 ReviewCommissionMemberNotFoundException =>
                     "urn:dsc:review-commission:member-not-found",
                 ReviewAssignmentNotFoundException => "urn:dsc:review-assignment:not-found",
+                ReviewerNotEligibleException => "urn:dsc:review-assignment:reviewer-not-eligible",
+                BookletNotReassignableException => "urn:dsc:review-assignment:not-reassignable",
+                ReviewAssignmentChangedException => "urn:dsc:review-assignment:changed",
                 ReviewAssignmentNotAcceptedException => "urn:dsc:review-assignment:not-accepted",
                 ReviewAssignmentAlreadyAnsweredException =>
                     "urn:dsc:review-assignment:already-answered",
