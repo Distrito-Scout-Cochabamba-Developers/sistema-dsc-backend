@@ -39,18 +39,33 @@ public class NotificationRepository(ScoutDbContext dbContext) : INotificationRep
         );
     }
 
-    public async Task<IReadOnlyList<Notification>> ListByRecipientAsync(
+    public async Task<IReadOnlyList<Notification>?> ListByRecipientAsync(
         long personId,
         int limit,
+        long? beforeId,
         CancellationToken cancellationToken
-    ) =>
-        await dbContext
+    )
+    {
+        var mine = dbContext
             .Notifications.AsNoTracking()
-            .Where(x => x.RecipientPersonId == personId)
-            .OrderByDescending(x => x.CreatedAt)
+            .Where(x => x.RecipientPersonId == personId);
+        if (beforeId is not null)
+        {
+            var cursor = await mine.Where(x => x.Id == beforeId)
+                .Select(x => (DateTime?)x.CreatedAt)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (cursor is null)
+                return null;
+            mine = mine.Where(x =>
+                x.CreatedAt < cursor || (x.CreatedAt == cursor && x.Id < beforeId)
+            );
+        }
+
+        return await mine.OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Take(limit)
             .ToListAsync(cancellationToken);
+    }
 
     public Task<int> CountUnreadAsync(long personId, CancellationToken cancellationToken) =>
         dbContext.Notifications.CountAsync(
@@ -58,16 +73,26 @@ public class NotificationRepository(ScoutDbContext dbContext) : INotificationRep
             cancellationToken
         );
 
-    public Task<Notification?> FindForRecipientAsync(
+    public async Task<bool> MarkAsReadAsync(
         long id,
         long personId,
+        DateTime readAtUtc,
         CancellationToken cancellationToken
-    ) =>
-        dbContext.Notifications.SingleOrDefaultAsync(
-            x => x.Id == id && x.RecipientPersonId == personId,
-            cancellationToken
+    )
+    {
+        var mine = dbContext.Notifications.Where(x =>
+            x.Id == id && x.RecipientPersonId == personId
         );
+        if (!dbContext.Database.IsNpgsql())
+        {
+            var notification = await mine.SingleOrDefaultAsync(cancellationToken);
+            notification?.MarkAsRead(readAtUtc);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return notification is not null;
+        }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        dbContext.SaveChangesAsync(cancellationToken);
+        var updated = await mine.Where(x => x.ReadAt == null)
+            .ExecuteUpdateAsync(x => x.SetProperty(n => n.ReadAt, readAtUtc), cancellationToken);
+        return updated > 0 || await mine.AnyAsync(cancellationToken);
+    }
 }

@@ -19,19 +19,21 @@ public class NotificationsController(
     [HttpGet]
     [EndpointSummary("Lista mis notificaciones")]
     [EndpointDescription(
-        "Requiere JWT con personId. Más recientes primero; limit de 1 a 100, 20 por defecto."
+        "Requiere JWT con personId. Más recientes primero; limit de 1 a 100, 20 por defecto. Para la página siguiente, beforeId es el id de la última recibida; 404 si no existe o es de otra persona."
     )]
     [ProducesResponseType(typeof(IReadOnlyList<NotificationDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<NotificationDto>>> List(
         CancellationToken cancellationToken,
-        [FromQuery] int limit = ListMyNotificationsQueryHandler.DefaultLimit
+        [FromQuery] int limit = ListMyNotificationsQueryHandler.DefaultLimit,
+        [FromQuery] long? beforeId = null
     )
     {
         Response.Headers.CacheControl = "no-store";
-        return Ok(await listHandler.HandleAsync(limit, cancellationToken));
+        return Ok(await listHandler.HandleAsync(limit, beforeId, cancellationToken));
     }
 
     [HttpGet("unread-count")]
