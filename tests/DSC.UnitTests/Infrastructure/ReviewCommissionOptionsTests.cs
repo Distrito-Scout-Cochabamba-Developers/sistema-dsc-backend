@@ -25,6 +25,17 @@ public class ReviewCommissionOptionsTests
         Assert.Equal(TimeSpan.FromDays(10), options.InvitationValidity);
     }
 
+    [Fact]
+    public void ReviewDaysAreFourteenByDefaultAndConfigurable()
+    {
+        Assert.Equal(14, Resolve([]).ReviewDays);
+        Assert.Equal(20, Resolve(new() { ["ReviewCommission:ReviewDays"] = "20" }).ReviewDays);
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            Resolve(new() { ["ReviewCommission:ReviewDays"] = "0" })
+        );
+        Assert.Contains("ReviewCommission:ReviewDays", ex.Message);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("-3")]
