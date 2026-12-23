@@ -72,6 +72,10 @@ public static class DependencyInjection
         );
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
+        services.TryAddSingleton(sp =>
+            KeyDateOptions.From(sp.GetRequiredService<IConfiguration>())
+        );
+
         // Almacenamiento de archivos en disco (sección FileStorage); se valida al resolver IFileStorage.
         services.TryAddSingleton(sp =>
             FileStorageOptions.From(sp.GetRequiredService<IConfiguration>())
