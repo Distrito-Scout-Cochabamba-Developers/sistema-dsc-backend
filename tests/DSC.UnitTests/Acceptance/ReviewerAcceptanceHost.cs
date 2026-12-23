@@ -1,14 +1,64 @@
 using System.Net;
 using System.Net.Http.Json;
+using DSC.Api.BackgroundJobs;
 using DSC.UnitTests.Api;
 using DSC.UnitTests.Application;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DSC.UnitTests.Acceptance;
 
 public abstract class ReviewerAcceptanceHost(RequirementsPostgres postgres)
     : ReviewAssignmentHttpHost(postgres)
 {
+    protected const string OutOfSequence = "urn:dsc:submission:out-of-sequence";
+
+    protected override void Configure(WebApplicationBuilder builder)
+    {
+        base.Configure(builder);
+        builder.Services.AddSingleton(sp =>
+            ActivatorUtilities.CreateInstance<DailyAlertRunner>(sp, builder.Services)
+        );
+    }
+
+    /// <summary>Corre el proceso diario a las 06:00 de Bolivia.</summary>
+    protected Task RunDailyAlertsAsync(DateOnly day)
+    {
+        now = new(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
+        return app.Services.GetRequiredService<DailyAlertRunner>().RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Eva pasa a ser Responsable de Formación Distrital con un rol vigente, no solo en su token.</summary>
+    protected Task AppointManagerAsync() =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO role (code, name) VALUES ({TrainingManager}, {TrainingManager}) ON CONFLICT DO NOTHING;
+            INSERT INTO user_role (user_id, role_id, valid_from)
+                SELECT {GrantingUser}, id, DATE '2026-01-01' FROM role WHERE code = {TrainingManager};
+            """
+        );
+
+    /// <summary>Cuadernillo de Ana con el primer envío hecho y Hugo, invitado por la API, como revisor que aceptó.</summary>
+    protected async Task<(BookletItem Booklet, SubmissionItem First)> FirstUnderReviewAsync()
+    {
+        await EnrollAsync(Hugo);
+        var booklet = await AdvisedBookletAsync();
+        var first = await SubmittedAsync(booklet.Id);
+        await AnswerAsync(Hugo, "accept");
+        return (booklet, first);
+    }
+
+    protected async Task<SubmissionItem[]> SubmissionsAsync(
+        long bookletId,
+        long personId,
+        string role = "SCOUT_LEADER"
+    )
+    {
+        Authenticate(personId, role);
+        return await GetAsync<SubmissionItem[]>($"{Booklets}/{bookletId}/submissions");
+    }
+
     protected async Task<long> EnrollAsync(
         long personId,
         string branch = "CUBS",
