@@ -168,8 +168,12 @@ Módulo de formación en el que el dirigente asistió al 100% de las sesiones no
 _Avoid_: Asistencia en firme, módulo cursado.
 
 **Módulo presentable**:
-Módulo aprobado que un dirigente puede presentar para la aprobación de un nivel: pertenece a la línea del nivel, no tiene más de 2 años al enviar el cuadernillo a revisión y, si es voluntario, no se usó en la aprobación de otro nivel. Los obligatorios pueden presentarse para varios niveles.
+Módulo aprobado que un dirigente puede presentar para la aprobación de un nivel: pertenece a la línea del nivel, no tiene más de 2 años al enviar el cuadernillo a revisión y, si es voluntario, no se usó en la aprobación de otro nivel ni va en el último tercer envío de otro cuadernillo activo del dirigente. Los obligatorios pueden presentarse para varios niveles.
 _Avoid_: Vigencia del requisito de nivel.
+
+**Cotejo**:
+Comparación informativa de los módulos presentados en el tercer envío con el requisito de módulos del nivel. Se guarda con cada versión del envío, no cambia después y nunca lo bloquea.
+_Avoid_: Validación, aprobación automática.
 
 **Promoción de Rover**:
 Alta como dirigente de una persona que participó como Rover sin cuenta, conservando las inscripciones y asistencias registradas con su Carnet de Identidad.

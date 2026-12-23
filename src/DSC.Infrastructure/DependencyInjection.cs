@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ILeaderSearchQuery, LeaderSearchQuery>();
         services.AddScoped<ILeaderTrainingLevelRepository, LeaderTrainingLevelRepository>();
         services.AddScoped<ITrainingHistoryReadModel, TrainingHistoryReadModel>();
+        services.AddScoped<IApprovedModulesQuery, ApprovedModulesQuery>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IBookletRepository, BookletRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();

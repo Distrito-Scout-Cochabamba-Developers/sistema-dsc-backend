@@ -1058,6 +1058,37 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("person_status", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.PresentedModule", b =>
+                {
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.Property<long>("TrainingModuleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_id");
+
+                    b.Property<DateOnly>("ApprovalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("approval_date");
+
+                    b.Property<bool>("Mandatory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_mandatory");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.HasKey("SubmissionId", "TrainingModuleId");
+
+                    b.HasIndex("TrainingModuleId");
+
+                    b.ToTable("presented_module", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.PriorModuleRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -1681,6 +1712,36 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("submission_file", null, t =>
                         {
                             t.HasCheckConstraint("ck_submission_file_kind", "kind IN ('BOOKLET','PROGRAM_CYCLE','ATTACHMENT')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionModuleCheck", b =>
+                {
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.Property<DateOnly>("AsOf")
+                        .HasColumnType("date")
+                        .HasColumnName("as_of");
+
+                    b.Property<bool?>("MeetsRequirement")
+                        .HasColumnType("boolean")
+                        .HasColumnName("meets_requirement");
+
+                    b.Property<int?>("MinMandatoryModulesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_mandatory_modules_count");
+
+                    b.Property<int?>("TotalModulesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_modules_count");
+
+                    b.HasKey("SubmissionId");
+
+                    b.ToTable("submission_module_check", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_submission_module_check_requirement", "num_nulls(min_mandatory_modules_count, total_modules_count, meets_requirement) IN (0, 3)");
                         });
                 });
 
@@ -2681,6 +2742,39 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("user_status", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.VoluntaryModuleUse", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("GrantedLevelId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("granted_level_id");
+
+                    b.Property<long>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<long>("TrainingModuleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex("TrainingModuleId");
+
+                    b.HasIndex("GrantedLevelId", "TrainingModuleId")
+                        .IsUnique();
+
+                    b.ToTable("voluntary_module_use", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AccountInvitation", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
@@ -2967,6 +3061,21 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Person");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.PresentedModule", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.SubmissionModuleCheck", null)
+                        .WithMany("Modules")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModule", null)
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.PriorModuleRecord", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.FileAsset", "CertificateFile")
@@ -3222,6 +3331,15 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionModuleCheck", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Submission", null)
+                        .WithOne("ModuleCheck")
+                        .HasForeignKey("DSC.Domain.Entities.SubmissionModuleCheck", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
@@ -3614,6 +3732,29 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.VoluntaryModuleUse", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.ScoutLeaderTrainingLevel", "GrantedLevel")
+                        .WithMany()
+                        .HasForeignKey("GrantedLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.ScoutLeader", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.TrainingModule", null)
+                        .WithMany()
+                        .HasForeignKey("TrainingModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GrantedLevel");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Advisory", b =>
                 {
                     b.Navigation("Changes");
@@ -3745,12 +3886,19 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Files");
 
+                    b.Navigation("ModuleCheck");
+
                     b.Navigation("Review");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
                 {
                     b.Navigation("Observation");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionModuleCheck", b =>
+                {
+                    b.Navigation("Modules");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>

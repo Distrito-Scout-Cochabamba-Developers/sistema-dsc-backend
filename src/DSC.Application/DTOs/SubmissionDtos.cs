@@ -7,13 +7,15 @@ namespace DSC.Application.DTOs;
 public sealed record SubmissionUpload(string Name, string ContentType, Func<Stream> OpenContent);
 
 /// <param name="ConfirmedBranchCode">Solo se exige en el primer envío.</param>
+/// <param name="PresentedModuleIds">Solo se admiten en el tercer envío; puede estar vacío.</param>
 public sealed record MakeSubmissionRequest(
     int? ExpectedNumber,
     int? ExpectedVersion,
     string? ConfirmedBranchCode,
     SubmissionUpload? Booklet,
     SubmissionUpload? ProgramCycle,
-    IReadOnlyList<SubmissionUpload> Attachments
+    IReadOnlyList<SubmissionUpload> Attachments,
+    IReadOnlyList<long> PresentedModuleIds
 );
 
 /// <param name="Result"><c>OBSERVED</c> o <c>APPROVED</c>; el primer envío solo admite el primero.</param>
@@ -38,6 +40,7 @@ public record class SubmissionFileDto(
 public record class SubmissionReviewDto(string Result, PersonRefDto Reviewer, DateTime FinishedAt);
 
 /// <param name="IsLate">Se hizo después de su fecha límite; el primer envío no tiene.</param>
+/// <param name="ModuleCheck">Módulos presentados y su cotejo al enviar; solo en el tercer envío.</param>
 public record class SubmissionDto(
     long Id,
     long BookletId,
@@ -48,7 +51,8 @@ public record class SubmissionDto(
     PersonRefDto SubmittedBy,
     bool IsLate,
     IReadOnlyList<SubmissionFileDto> Files,
-    SubmissionReviewDto? Review
+    SubmissionReviewDto? Review,
+    ModuleCheckDto? ModuleCheck
 )
 {
     public static SubmissionDto From(Submission submission) =>
@@ -79,6 +83,9 @@ public record class SubmissionDto(
                     PersonRefDto.From(review.Reviewer),
                     review.FinishedAt
                 )
+                : null,
+            submission.ModuleCheck is { } check
+                ? ModuleCheckDto.From(submission.Booklet.TrainingLevel.Code, check)
                 : null
         );
 }

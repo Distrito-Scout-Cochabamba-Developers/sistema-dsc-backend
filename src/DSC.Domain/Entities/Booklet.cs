@@ -194,15 +194,12 @@ public class Booklet
 
     /// <exception cref="BookletClosedException">409</exception>
     /// <exception cref="SubmissionOutOfSequenceException">409</exception>
-    /// <exception cref="ThirdSubmissionNotAvailableException">409</exception>
     public void EnsureNextSubmissionIs(SubmissionSlot slot)
     {
         if (IsClosed)
             throw new BookletClosedException();
         if (NextSubmission != slot)
             throw new SubmissionOutOfSequenceException();
-        if (!slot.IsAvailable)
-            throw new ThirdSubmissionNotAvailableException();
     }
 
     /// <summary>Fija la rama y las fechas clave, que quedan guardadas con el primer envío.</summary>
@@ -221,12 +218,14 @@ public class Booklet
         ClearRejectedBranch();
     }
 
+    /// <param name="moduleCheck">Cotejo de los módulos presentados; obligatorio y exclusivo del tercer envío.</param>
     /// <exception cref="ResourceAccessDeniedException">403: no es su asesor con vínculo aceptado.</exception>
     public Submission Submit(
         SubmissionSlot slot,
         long advisorPersonId,
         IReadOnlyCollection<SubmissionFile> files,
-        DateTime submittedAtUtc
+        DateTime submittedAtUtc,
+        ModuleCheck? moduleCheck = null
     )
     {
         if (!IsAdvisedBy(advisorPersonId))
@@ -235,7 +234,14 @@ public class Booklet
         if (BranchId is null)
             throw new InvalidOperationException("Falta confirmar la rama del cuadernillo.");
 
-        var submission = Submission.Create(this, slot, advisorPersonId, files, submittedAtUtc);
+        var submission = Submission.Create(
+            this,
+            slot,
+            advisorPersonId,
+            files,
+            submittedAtUtc,
+            moduleCheck
+        );
         Submissions.Add(submission);
         return submission;
     }

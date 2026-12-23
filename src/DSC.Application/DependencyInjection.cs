@@ -83,7 +83,12 @@ public static class DependencyInjection
         services.AddScoped<ListAdvisoriesQueryHandler>();
 
         services.AddScoped<LeaderBranchResolver>();
+        services.AddScoped<FirstSubmissionStep>();
+        services.AddScoped<ThirdSubmissionStep>();
+        services.AddScoped<SubmissionFileIntake>();
         services.AddScoped<MakeSubmissionCommandHandler>();
+        services.AddScoped<ModuleCheckQuery>();
+        services.AddScoped<GetPresentableModulesQueryHandler>();
         services.AddScoped<ReportIncorrectBranchCommandHandler>();
         services.AddScoped<WithdrawIncorrectBranchCommandHandler>();
         services.AddScoped<CurrentBranchChange>();

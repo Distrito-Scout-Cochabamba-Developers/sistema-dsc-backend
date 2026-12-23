@@ -68,7 +68,6 @@ public class BookletStartAcceptanceTests(RequirementsPostgres postgres) : Bookle
     {
         var first = await StartAsync(beto);
         await ActAsync(beto, first.Advisory!.Id, "accept");
-        // El tercer envío todavía no tiene endpoint.
         await SetBookletStatusAsync(first.Id, "THIRD_SUBMISSION_APPROVED");
         var second = await StartAsync(Carla);
         var mine = await GetAsync<MyBookletsItem>(MyBooklets);

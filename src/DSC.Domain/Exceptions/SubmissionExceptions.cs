@@ -22,10 +22,6 @@ public sealed class SubmissionOutOfSequenceException()
         "Este no es el siguiente envío del cuadernillo. Actualiza la página e inténtalo de nuevo."
     );
 
-/// <summary>409 <c>urn:dsc:submission:third-not-available</c>.</summary>
-public sealed class ThirdSubmissionNotAvailableException()
-    : InvalidOperationException("El tercer envío todavía no está disponible en el sistema.");
-
 /// <summary>409 <c>urn:dsc:submission:leader-without-branch</c>.</summary>
 public sealed class LeaderWithoutBranchException()
     : InvalidOperationException(
@@ -65,3 +61,9 @@ public sealed class ObservationRequiredException()
 
 /// <summary>400 <c>urn:dsc:submission:invalid-observation</c>.</summary>
 public sealed class InvalidObservationException(string message) : DomainException(message);
+
+/// <summary>400 <c>urn:dsc:submission:module-not-presentable</c>.</summary>
+public sealed class ModuleNotPresentableException()
+    : DomainException(
+        "Uno de los módulos elegidos está repetido o ya no es presentable. Actualiza la lista y vuelve a elegir."
+    );

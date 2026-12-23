@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using DSC.UnitTests.Application;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Api;
 
@@ -81,7 +80,7 @@ public class SubmissionReviewHttpTests(RequirementsPostgres postgres)
             approved.Files.Single(f => f.Observation is not null).Observation
         );
         var after = await BookletAsync(booklet.Id);
-        Assert.Equal(("IN_PROGRESS", new(3, 1, false)), (after.Status, after.NextSubmission));
+        Assert.Equal(("IN_PROGRESS", new(3, 1, true)), (after.Status, after.NextSubmission));
         Assert.Equal(2, (await NotificationsAsync(ana, "REVIEW_FINISHED")).Length);
         Assert.Equal(2, (await NotificationsAsync(beto, "REVIEW_FINISHED")).Length);
     }
@@ -221,14 +220,7 @@ public class SubmissionReviewHttpTests(RequirementsPostgres postgres)
         var (booklet, first) = await UnderReviewByHugoAsync();
         await ReviewedAsync(first);
         await ReviewedAsync(await SubmittedAsync(booklet.Id, number: 2), "APPROVED");
-        // El tercer envío todavía no tiene endpoint (historia 6.1).
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
-                VALUES ({booklet.Id}, 3, 1, 'UNDER_REVIEW', now(), {beto})
-            """
-        );
-        var third = (await SubmissionsAsync(booklet.Id)).Single(s => s.Number == 3);
+        var third = await SubmittedAsync(booklet.Id, number: 3);
         await ActAsync(ana, booklet.Advisory!.Id, "terminate");
 
         await ReviewedAsync(third, "APPROVED");

@@ -69,7 +69,7 @@ public record class DeadlineRulesDto(
     int ThirdSubmissionYears
 );
 
-/// <param name="Available">False si el envío todavía no se puede hacer en el sistema.</param>
+/// <param name="Available">Siempre true: los tres envíos se hacen en el sistema.</param>
 public record class NextSubmissionDto(int Number, int Version, bool Available);
 
 public record class BookletSubmissionDto(int Number, int Version, string Status);

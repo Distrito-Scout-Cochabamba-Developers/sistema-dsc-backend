@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DSC.UnitTests.Acceptance;
 
 /// <summary>
-/// Un cuadernillo desde su inicio hasta la aprobación del segundo envío. Ana es la dirigente; Beto, su asesor;
+/// Un cuadernillo desde su inicio hasta el tercer envío. Ana es la dirigente; Beto, su asesor;
 /// Hugo, el revisor; Iris, otra integrante de la Comisión Revisora; Eva, la Responsable de Formación Distrital.
 /// </summary>
 [Trait("Category", "Acceptance")]
@@ -39,7 +39,7 @@ public class BookletJourneyAcceptanceTests(RequirementsPostgres postgres)
         base.Authenticate(personId, role, userId);
     }
 
-    [Fact(DisplayName = "Recorrido: del inicio al tercer envío habilitado")]
+    [Fact(DisplayName = "Recorrido: del inicio al tercer envío")]
     public async Task EachPersonSeesAndIsNotifiedOfWhatConcernsThem()
     {
         await db.Database.ExecuteSqlAsync(
@@ -107,18 +107,13 @@ public class BookletJourneyAcceptanceTests(RequirementsPostgres postgres)
         await ReviewedAsync(resent, "APPROVED");
         await AssertReviewFinishedAsync(resent);
         Seen[] all = [firstSeen, secondSeen, new(2, 2, "APPROVED")];
-        await AssertSeenAsync(new(3, 1, false), all);
+        await AssertSeenAsync(new(3, 1, true), all);
 
-        // Tercer envío: habilitado en el proceso, todavía no disponible
-        Authenticate(beto);
-        using (var third = await SubmitAsync(bookletId, null, number: 3))
-            await AssertProblemAsync(
-                third,
-                HttpStatusCode.Conflict,
-                "urn:dsc:submission:third-not-available"
-            );
-        await AssertNewNoticesAsync();
-        await AssertSeenAsync(new(3, 1, false), all);
+        // Tercer envío, sin módulos: el cotejo no lo bloquea
+        now = now.AddDays(30);
+        var third = await SubmittedAsync(bookletId, number: 3);
+        await AssertReadyForReviewAsync(third);
+        await AssertSeenAsync(null, [.. all, new(3, 1, "UNDER_REVIEW")]);
     }
 
     private string LinkTo(SubmissionItem submission) =>

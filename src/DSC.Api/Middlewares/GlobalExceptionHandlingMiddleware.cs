@@ -228,7 +228,7 @@ public class GlobalExceptionHandlingMiddleware(
                 AdvisoryNotActiveException => "urn:dsc:advisory:not-active",
                 MissingSubmissionFileException => "urn:dsc:submission:missing-file",
                 SubmissionOutOfSequenceException => "urn:dsc:submission:out-of-sequence",
-                ThirdSubmissionNotAvailableException => "urn:dsc:submission:third-not-available",
+                ModuleNotPresentableException => "urn:dsc:submission:module-not-presentable",
                 SubmissionNotFoundException => "urn:dsc:submission:not-found",
                 SubmissionAlreadyReviewedException => "urn:dsc:submission:already-reviewed",
                 FirstSubmissionCannotBeApprovedException =>

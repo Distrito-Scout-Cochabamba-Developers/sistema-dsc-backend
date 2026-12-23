@@ -52,11 +52,12 @@ public class SubmissionRepository(ScoutDbContext dbContext) : ISubmissionReposit
     private IQueryable<Submission> WithDetails() =>
         dbContext
             .Submissions.AsNoTracking()
-            .Include(x => x.Booklet)
+            .Include(x => x.Booklet.TrainingLevel)
             .Include(x => x.SubmittedBy)
             .Include(x => x.Files.OrderBy(f => f.Id))
                 .ThenInclude(f => f.File)
             .Include(x => x.Files)
                 .ThenInclude(f => f.Observation)
-            .Include(x => x.Review!.Reviewer);
+            .Include(x => x.Review!.Reviewer)
+            .Include(x => x.ModuleCheck!.Modules);
 }
