@@ -77,16 +77,29 @@ public class GlobalExceptionHandlingMiddleware(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Ha ocurrido una excepción no controlada: {Message}", ex.Message);
+            var (statusCode, _, detail) = Describe(ex);
+            if (statusCode >= HttpStatusCode.InternalServerError)
+                logger.LogError(
+                    ex,
+                    "Ha ocurrido una excepción no controlada: {Message}",
+                    ex.Message
+                );
+            else
+                logger.LogWarning(
+                    "Petición rechazada en {Path} con {StatusCode} ({ExceptionType}): {Detail}",
+                    context.Request.Path,
+                    (int)statusCode,
+                    ex.GetType().Name,
+                    detail
+                );
             await HandleExceptionAsync(context, ex);
         }
     }
 
-    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
-    {
-        context.Response.ContentType = "application/problem+json";
-
-        var (statusCode, title, detail) = exception switch
+    private static (HttpStatusCode StatusCode, string Title, string Detail) Describe(
+        Exception exception
+    ) =>
+        exception switch
         {
             InvalidCredentialsException => (
                 HttpStatusCode.Unauthorized,
@@ -163,6 +176,10 @@ public class GlobalExceptionHandlingMiddleware(
             ),
         };
 
+    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
+    {
+        var (statusCode, title, detail) = Describe(exception);
+        context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = (int)statusCode;
 
         var problemDetails = new ProblemDetails
