@@ -629,6 +629,63 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("ModuleAttendances", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("event_key");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("link");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<long>("RecipientPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recipient_person_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientPersonId", "CreatedAt")
+                        .HasDatabaseName("ix_notification_recipient_created_at");
+
+                    b.HasIndex("RecipientPersonId", "EventKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notification_recipient_event_key");
+
+                    b.ToTable("notification", (string)null);
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
                 {
                     b.Property<long>("Id")
@@ -2270,6 +2327,17 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("ScoutLeader");
 
                     b.Navigation("TrainingModule");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Person", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Recipient");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>

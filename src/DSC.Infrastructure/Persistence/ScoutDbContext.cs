@@ -92,6 +92,8 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     // Módulos aprobados antes del sistema (#227)
     public DbSet<PriorModuleRecord> PriorModuleRecords => Set<PriorModuleRecord>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 

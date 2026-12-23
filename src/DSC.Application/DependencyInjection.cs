@@ -2,6 +2,7 @@ using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.Files;
 using DSC.Application.Interfaces;
+using DSC.Application.Notifications;
 using DSC.Application.Queries;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -62,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
         services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();
         services.AddScoped<GetTrainingHistoryQueryHandler>();
+
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
