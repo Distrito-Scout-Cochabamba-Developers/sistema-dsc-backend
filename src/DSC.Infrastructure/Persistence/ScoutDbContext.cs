@@ -94,6 +94,10 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // Comisión Revisora (#261)
+    public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
+        Set<ReviewCommissionMembership>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 
