@@ -16,7 +16,8 @@ public class BookletDetailHttpTests(RequirementsPostgres postgres)
     private sealed record ReviewAssignmentChangeItem(
         string Status,
         PersonItem? ChangedBy,
-        DateTime ChangedAt
+        DateTime ChangedAt,
+        string? Reason
     );
 
     private sealed record BookletReviewAssignmentItem(
@@ -138,8 +139,10 @@ public class BookletDetailHttpTests(RequirementsPostgres postgres)
         Assert.Equal(2, hugoAssignment.Changes.Length);
         Assert.Equal("PENDING", hugoAssignment.Changes[0].Status);
         Assert.Null(hugoAssignment.Changes[0].ChangedBy);
+        Assert.Null(hugoAssignment.Changes[0].Reason);
         Assert.Equal("REJECTED", hugoAssignment.Changes[1].Status);
         Assert.Equal(Hugo, hugoAssignment.Changes[1].ChangedBy?.PersonId);
+        Assert.Null(hugoAssignment.Changes[1].Reason);
 
         var irisAssignment = detail.ReviewAssignments[1];
         Assert.Equal(Iris, irisAssignment.Reviewer.PersonId);

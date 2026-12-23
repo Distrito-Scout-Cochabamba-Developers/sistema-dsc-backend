@@ -3,7 +3,8 @@ namespace DSC.Application.DTOs;
 public sealed record ReviewAssignmentChangeDto(
     string Status,
     PersonRefDto? ChangedBy,
-    DateTime ChangedAt
+    DateTime ChangedAt,
+    string? Reason
 );
 
 public sealed record BookletReviewAssignmentDto(

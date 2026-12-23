@@ -59,7 +59,8 @@ public sealed class BookletReviewAssignmentsQuery(ScoutDbContext db)
                         && actors.TryGetValue(actorId, out var actor)
                             ? actor
                             : null,
-                        c.ChangedAt
+                        c.ChangedAt,
+                        c.Reason
                     ))
                     .ToArray()
             ))
