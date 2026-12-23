@@ -79,6 +79,11 @@ public class ReviewCommissionRepository(ScoutDbContext dbContext) : IReviewCommi
     public Task SaveAsync(CancellationToken cancellationToken) =>
         dbContext.SaveChangesAsync(cancellationToken);
 
+    public Task<ReviewCommissionMembership?> FindByIdAsync(
+        long id,
+        CancellationToken cancellationToken
+    ) => WithPeople().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
     public async Task<IReadOnlyList<ReviewCommissionMembership>> ListAsync(
         CancellationToken cancellationToken
     ) => await WithPeople().ToListAsync(cancellationToken);

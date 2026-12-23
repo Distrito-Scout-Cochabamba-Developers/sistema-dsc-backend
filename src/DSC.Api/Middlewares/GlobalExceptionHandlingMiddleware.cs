@@ -199,6 +199,17 @@ public class GlobalExceptionHandlingMiddleware(
                 OpenAdvisoryAlreadyExistsException => "urn:dsc:advisory:open-already-exists",
                 AdvisoryAlreadyRespondedException => "urn:dsc:advisory:already-responded",
                 AdvisoryNotActiveException => "urn:dsc:advisory:not-active",
+                ReviewCommissionInviteeNotEligibleException =>
+                    "urn:dsc:review-commission:invitee-not-eligible",
+                AlreadyInReviewCommissionException =>
+                    "urn:dsc:review-commission:already-in-commission",
+                ReviewCommissionInvitationAlreadyAnsweredException =>
+                    "urn:dsc:review-commission:invitation-already-answered",
+                ReviewCommissionInvitationExpiredException =>
+                    "urn:dsc:review-commission:invitation-expired",
+                NotAReviewCommissionMemberException => "urn:dsc:review-commission:not-a-member",
+                ReviewCommissionInvitationNotFoundException =>
+                    "urn:dsc:review-commission:invitation-not-found",
                 _ => null,
             },
             Title = title,

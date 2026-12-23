@@ -18,3 +18,6 @@ public sealed class ReviewCommissionInvitationExpiredException()
 
 public sealed class NotAReviewCommissionMemberException()
     : InvalidOperationException("El dirigente no es miembro de la Comisión Revisora.");
+
+public sealed class ReviewCommissionInvitationNotFoundException()
+    : KeyNotFoundException("La invitación de la Comisión Revisora no existe.");

@@ -70,6 +70,10 @@ public static class DependencyInjection
         services.AddScoped<CountMyUnreadNotificationsQueryHandler>();
         services.AddScoped<MarkNotificationAsReadCommandHandler>();
 
+        services.AddScoped<ListReviewCommissionMembersQueryHandler>();
+        services.AddScoped<ListReviewCommissionCandidatesQueryHandler>();
+        services.AddScoped<InviteToReviewCommissionCommandHandler>();
+
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(
             sp.GetServices<FilePurpose>()
