@@ -36,6 +36,20 @@ public class ReviewCommissionMembershipTests
     }
 
     [Fact]
+    public void LevelsBelongingToAnotherPersonDoNotMakeTheInviteeEligible()
+    {
+        Assert.Throws<ReviewCommissionInviteeNotEligibleException>(() =>
+            Invite(
+                levels:
+                [
+                    Granted("ASESOR_PERSONAL_FORMACION", personId: InviteePersonId + 1),
+                    Granted("IM III", personId: InviteePersonId + 1),
+                ]
+            )
+        );
+    }
+
+    [Fact]
     public void AcceptingMakesTheInviteeAMember()
     {
         var membership = Invite();
@@ -247,10 +261,10 @@ public class ReviewCommissionMembershipTests
         );
     }
 
-    private static ScoutLeaderTrainingLevel Granted(string code)
+    private static ScoutLeaderTrainingLevel Granted(string code, long personId = InviteePersonId)
     {
         var level = ScoutLeaderTrainingLevel.Grant(
-            InviteePersonId,
+            personId,
             1,
             TrainingLevelOrigin.ManualRegistration,
             new DateOnly(2025, 1, 1),

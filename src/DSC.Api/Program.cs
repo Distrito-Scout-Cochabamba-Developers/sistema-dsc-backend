@@ -105,6 +105,11 @@ public partial class Program
                         OpenApiTags.Notifications,
                         "Notificaciones dentro del sistema de la persona autenticada: lista, contador de no leídas y marcar como leída. Requiere JWT."
                     );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.ReviewCommission,
+                        "Conformación de la Comisión Revisora: consulta de miembros, candidatos elegibles, invitaciones y respuestas. Requiere JWT."
+                    );
 
                     foreach (
                         var leftover in document

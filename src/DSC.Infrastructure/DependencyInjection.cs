@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<IAdvisoryRepository, AdvisoryRepository>();
         services.AddScoped<IEligibleTrainingAdvisorQuery, EligibleTrainingAdvisorQuery>();
+        services.AddScoped<IReviewCommissionCandidateQuery, ReviewCommissionCandidateQuery>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AccountActivation>();
@@ -80,6 +81,9 @@ public static class DependencyInjection
 
         services.TryAddSingleton(sp =>
             KeyDateOptions.From(sp.GetRequiredService<IConfiguration>())
+        );
+        services.TryAddSingleton(sp =>
+            ReviewCommissionOptionsLoader.From(sp.GetService<IConfiguration>())
         );
 
         // Almacenamiento de archivos en disco (sección FileStorage); se valida al resolver IFileStorage.

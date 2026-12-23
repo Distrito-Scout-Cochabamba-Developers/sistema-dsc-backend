@@ -39,7 +39,11 @@ public class ReviewCommissionMembership
         TimeSpan validity
     )
     {
-        if (!TrainingAdvisorEligibility.IsEligible(levels))
+        if (
+            !TrainingAdvisorEligibility.IsEligible(
+                levels.Where(level => level.PersonId == personId)
+            )
+        )
             throw new ReviewCommissionInviteeNotEligibleException();
         foreach (var previous in personHistory)
         {

@@ -15,4 +15,5 @@ public static class OpenApiTags
     public const string TrainingHistory = "Historial formativo";
     public const string Notifications = "Notificaciones";
     public const string Booklets = "Cuadernillos";
+    public const string ReviewCommission = "Comisión Revisora";
 }

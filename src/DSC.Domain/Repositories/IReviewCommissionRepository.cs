@@ -35,6 +35,9 @@ public interface IReviewCommissionRepository
 
     Task SaveAsync(CancellationToken cancellationToken);
 
+    /// <summary>Membresía por id con personas e historial cargados (solo lectura).</summary>
+    Task<ReviewCommissionMembership?> FindByIdAsync(long id, CancellationToken cancellationToken);
+
     /// <summary>Todas las membresías, la invitación más reciente primero.</summary>
     Task<IReadOnlyList<ReviewCommissionMembership>> ListAsync(CancellationToken cancellationToken);
 

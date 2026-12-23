@@ -263,7 +263,7 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
         {
             var membership = ReviewCommissionMembership.Invite(
                 personId,
-                [Granted("ASESOR_PERSONAL_FORMACION"), Granted("IM III")],
+                [Granted(personId, "ASESOR_PERSONAL_FORMACION"), Granted(personId, "IM III")],
                 await repository.ListByPersonForUpdateAsync(personId, ct),
                 ManagerUser,
                 now,
@@ -303,10 +303,10 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
         }
     }
 
-    private static ScoutLeaderTrainingLevel Granted(string code)
+    private static ScoutLeaderTrainingLevel Granted(long personId, string code)
     {
         var level = ScoutLeaderTrainingLevel.Grant(
-            Ana,
+            personId,
             1,
             TrainingLevelOrigin.ManualRegistration,
             new DateOnly(2025, 1, 1),
