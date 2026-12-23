@@ -2,18 +2,16 @@ using DSC.Domain.Entities;
 
 namespace DSC.Application.DTOs;
 
-public sealed record PersonSummaryDto(long PersonId, string FullName);
-
 public sealed record ReviewCommissionMembershipChangeDto(
     string Status,
-    PersonSummaryDto? ChangedBy,
+    PersonRefDto? ChangedBy,
     DateTime ChangedAt,
     string? Reason
 );
 
 public sealed record ReviewCommissionMembershipDto(
     long Id,
-    PersonSummaryDto Person,
+    PersonRefDto Person,
     string Status,
     DateTime InvitedAt,
     DateTime ExpiresAt,
@@ -33,19 +31,19 @@ internal static class ReviewCommissionMembershipMapping
     public static ReviewCommissionMembershipDto ToDto(ReviewCommissionMembership membership) =>
         new(
             membership.Id,
-            ToPerson(membership.ScoutLeader.Person),
+            PersonRefDto.From(membership.ScoutLeader.Person),
             membership.Status,
             membership.InvitedAt,
             membership.ExpiresAt,
             membership
                 .Changes.Select(change => new ReviewCommissionMembershipChangeDto(
                     change.Status,
-                    change.ChangedByUser is null ? null : ToPerson(change.ChangedByUser.Person),
+                    change.ChangedByUser is null
+                        ? null
+                        : PersonRefDto.From(change.ChangedByUser.Person),
                     change.ChangedAt,
                     change.Reason
                 ))
                 .ToArray()
         );
-
-    private static PersonSummaryDto ToPerson(Person person) => new(person.Id, person.FullName);
 }

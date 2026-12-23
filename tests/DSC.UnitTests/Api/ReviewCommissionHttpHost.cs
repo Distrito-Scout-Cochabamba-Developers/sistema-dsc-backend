@@ -125,7 +125,9 @@ public abstract class ReviewCommissionHttpHost(RequirementsPostgres postgres) : 
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddApi();
-        builder.Services.AddSingleton<DailyAlertRunner>();
+        builder.Services.AddSingleton(sp =>
+            ActivatorUtilities.CreateInstance<DailyAlertRunner>(sp, builder.Services)
+        );
         builder
             .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
