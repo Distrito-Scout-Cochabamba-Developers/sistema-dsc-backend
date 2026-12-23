@@ -38,6 +38,14 @@ internal static class BookletTracking
             .ChangeTracker.Entries<FileObservation>()
             .Where(x => reviewIds.Contains(x.Entity.ReviewId))
             .ToArray();
+        var moduleChecks = dbContext
+            .ChangeTracker.Entries<SubmissionModuleCheck>()
+            .Where(x => submissionIds.Contains(x.Entity.SubmissionId))
+            .ToArray();
+        var presentedModules = dbContext
+            .ChangeTracker.Entries<PresentedModule>()
+            .Where(x => submissionIds.Contains(x.Entity.SubmissionId))
+            .ToArray();
         var assignments = dbContext
             .ChangeTracker.Entries<ReviewAssignment>()
             .Where(x => x.Entity.BookletId == bookletId)
@@ -55,6 +63,10 @@ internal static class BookletTracking
         foreach (var entry in assignmentChanges)
             entry.State = EntityState.Detached;
         foreach (var entry in assignments)
+            entry.State = EntityState.Detached;
+        foreach (var entry in presentedModules)
+            entry.State = EntityState.Detached;
+        foreach (var entry in moduleChecks)
             entry.State = EntityState.Detached;
         foreach (var entry in observations)
             entry.State = EntityState.Detached;

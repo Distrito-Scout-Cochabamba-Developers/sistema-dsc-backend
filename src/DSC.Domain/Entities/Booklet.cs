@@ -15,6 +15,24 @@ public class Booklet
     public TrainingLevelId TrainingLevelId { get; private set; }
     public BookletStatus Status { get; private set; }
     public DateTime StartedAt { get; private set; }
+    public DateTime? ClosedAt { get; private set; }
+    public long? ClosedByPersonId { get; private set; }
+    public Person? ClosedBy { get; private set; }
+    public string? ClosureReason { get; private set; }
+
+    public long? ClosureAdvisorPersonId =>
+        AcceptedAdvisorPersonId
+        ?? Submissions
+            .OrderByDescending(s => s.Number)
+            .ThenByDescending(s => s.Version)
+            .FirstOrDefault()
+            ?.SubmittedByPersonId
+        ?? Advisories
+            .Where(a => a.Status == AdvisoryStatus.Terminated)
+            .OrderByDescending(a => a.RequestedAt)
+            .ThenByDescending(a => a.Id)
+            .FirstOrDefault()
+            ?.AdvisorPersonId;
     public short? RejectedBranchId { get; private set; }
     public DateTime? BranchRejectedAt { get; private set; }
 
@@ -38,6 +56,9 @@ public class Booklet
         Status is not (BookletStatus.LevelConfirmed or BookletStatus.NotApproved);
 
     public bool IsClosed => !IsActive;
+
+    /// <summary>Puede haber envíos por revisar: ni está cerrado ni tiene el tercer envío aprobado.</summary>
+    public bool NeedsReviewer => IsActive && Status != BookletStatus.ThirdSubmissionApproved;
 
     public bool HasOpenAdvisory =>
         Advisories.Any(a => a.Status is AdvisoryStatus.Requested or AdvisoryStatus.Accepted);
@@ -69,6 +90,12 @@ public class Booklet
     public Submission? SubmissionUnderReview =>
         Submissions.SingleOrDefault(x => x.Status == SubmissionStatus.UnderReview);
 
+    /// <summary>Tercer envío aprobado; existe desde que el cuadernillo queda pendiente de confirmación.</summary>
+    public Submission ApprovedThirdSubmission =>
+        Submissions.Single(x =>
+            x is { Number: SubmissionSlot.LastNumber, Status: SubmissionStatus.Approved }
+        );
+
     public long? AcceptedAdvisorPersonId =>
         Advisories.SingleOrDefault(x => x.Status == AdvisoryStatus.Accepted)?.AdvisorPersonId;
 
@@ -76,7 +103,7 @@ public class Booklet
     public ReviewAssignment? CurrentReviewAssignment =>
         ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
 
-    /// <summary>Quienes rechazaron revisarlo: no vuelven a ser candidatos.</summary>
+    /// <summary>Quienes rechazaron revisarlo se excluyen de la asignación automática.</summary>
     public IReadOnlyCollection<long> RejectedByPersonIds =>
         [
             .. ReviewAssignments
@@ -164,6 +191,44 @@ public class Booklet
     public bool IsReviewedBy(long personId) =>
         CurrentReviewAssignment?.ReviewerPersonId == personId;
 
+    public bool CanAssignManually(long personId) =>
+        personId != LeaderPersonId
+        && !IsAdvisedBy(personId)
+        && !IsReviewedBy(personId)
+        && !SubmittedByPersonIds.Contains(personId);
+
+    public void EnsureReassignable()
+    {
+        if (!NeedsReviewer || !Submissions.Any(s => s.Number == 1))
+            throw new BookletNotReassignableException();
+    }
+
+    public ReviewAssignment AssignManually(
+        long reviewerPersonId,
+        long actorPersonId,
+        DateTime assignedAtUtc,
+        string reason
+    )
+    {
+        EnsureReassignable();
+        if (CurrentReviewAssignment is not null || !CanAssignManually(reviewerPersonId))
+            throw new ReviewerNotEligibleException();
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 255)
+            throw new DomainException(
+                "Indica el motivo de la reasignación (hasta 255 caracteres)."
+            );
+        var assignment = ReviewAssignment.Create(
+            this,
+            reviewerPersonId,
+            assignedAtUtc,
+            actorPersonId,
+            trimmed
+        );
+        ReviewAssignments.Add(assignment);
+        return assignment;
+    }
+
     /// <summary>Asigna al revisor de todos los envíos, que debe aceptar o rechazar.</summary>
     public ReviewAssignment AssignReviewer(long reviewerPersonId, DateTime assignedAtUtc)
     {
@@ -171,12 +236,7 @@ public class Booklet
             throw new BookletClosedException();
         if (CurrentReviewAssignment is not null)
             throw new InvalidOperationException("El cuadernillo ya tiene un revisor.");
-        if (
-            reviewerPersonId == LeaderPersonId
-            || IsAdvisedBy(reviewerPersonId)
-            || SubmittedByPersonIds.Contains(reviewerPersonId)
-            || RejectedByPersonIds.Contains(reviewerPersonId)
-        )
+        if (!CanAssignManually(reviewerPersonId) || RejectedByPersonIds.Contains(reviewerPersonId))
             throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");
 
         var assignment = ReviewAssignment.Create(this, reviewerPersonId, assignedAtUtc);
@@ -194,15 +254,12 @@ public class Booklet
 
     /// <exception cref="BookletClosedException">409</exception>
     /// <exception cref="SubmissionOutOfSequenceException">409</exception>
-    /// <exception cref="ThirdSubmissionNotAvailableException">409</exception>
     public void EnsureNextSubmissionIs(SubmissionSlot slot)
     {
         if (IsClosed)
             throw new BookletClosedException();
         if (NextSubmission != slot)
             throw new SubmissionOutOfSequenceException();
-        if (!slot.IsAvailable)
-            throw new ThirdSubmissionNotAvailableException();
     }
 
     /// <summary>Fija la rama y las fechas clave, que quedan guardadas con el primer envío.</summary>
@@ -221,12 +278,14 @@ public class Booklet
         ClearRejectedBranch();
     }
 
+    /// <param name="moduleCheck">Cotejo de los módulos presentados; obligatorio y exclusivo del tercer envío.</param>
     /// <exception cref="ResourceAccessDeniedException">403: no es su asesor con vínculo aceptado.</exception>
     public Submission Submit(
         SubmissionSlot slot,
         long advisorPersonId,
         IReadOnlyCollection<SubmissionFile> files,
-        DateTime submittedAtUtc
+        DateTime submittedAtUtc,
+        ModuleCheck? moduleCheck = null
     )
     {
         if (!IsAdvisedBy(advisorPersonId))
@@ -235,7 +294,14 @@ public class Booklet
         if (BranchId is null)
             throw new InvalidOperationException("Falta confirmar la rama del cuadernillo.");
 
-        var submission = Submission.Create(this, slot, advisorPersonId, files, submittedAtUtc);
+        var submission = Submission.Create(
+            this,
+            slot,
+            advisorPersonId,
+            files,
+            submittedAtUtc,
+            moduleCheck
+        );
         Submissions.Add(submission);
         return submission;
     }
@@ -319,7 +385,7 @@ public class Booklet
         Status = BookletStatus.ThirdSubmissionApproved;
     }
 
-    public void ConfirmLevel()
+    public void ConfirmLevel(long actorPersonId, DateTime closedAtUtc)
     {
         if (IsClosed)
             throw new BookletClosedException();
@@ -328,14 +394,31 @@ public class Booklet
                 "Solo se puede confirmar el nivel tras aprobar el tercer envío."
             );
 
-        Status = BookletStatus.LevelConfirmed;
+        Close(BookletStatus.LevelConfirmed, actorPersonId, closedAtUtc, null);
     }
 
-    public void MarkNotApproved()
+    public void MarkNotApproved(long actorPersonId, DateTime closedAtUtc, string reason)
     {
         if (IsClosed)
             throw new BookletClosedException();
 
-        Status = BookletStatus.NotApproved;
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 500)
+            throw new DomainException("Indica el motivo del cierre (hasta 500 caracteres).");
+        ReleaseReviewer(actorPersonId, closedAtUtc);
+        Close(BookletStatus.NotApproved, actorPersonId, closedAtUtc, trimmed);
+    }
+
+    private void Close(
+        BookletStatus status,
+        long actorPersonId,
+        DateTime closedAtUtc,
+        string? reason
+    )
+    {
+        ClosedByPersonId = actorPersonId;
+        ClosedAt = closedAtUtc;
+        ClosureReason = reason;
+        Status = status;
     }
 }

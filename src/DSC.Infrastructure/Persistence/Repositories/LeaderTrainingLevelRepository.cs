@@ -1,5 +1,6 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Repositories;
+using DSC.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace DSC.Infrastructure.Persistence.Repositories;
@@ -25,4 +26,28 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
             .ThenBy(x => x.Id)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
+
+    public Task<ScoutLeaderTrainingLevel?> FindCurrentAsync(
+        long personId,
+        TrainingLevelId levelId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.ScoutLeaderTrainingLevels.SingleOrDefaultAsync(
+            x => x.PersonId == personId && x.TrainingLevelId == levelId && x.WithdrawnAt == null,
+            cancellationToken
+        );
+
+    public async Task<IReadOnlyCollection<long>> ListUsedModuleIdsAsync(
+        long grantedLevelId,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .VoluntaryModuleUses.Where(x => x.GrantedLevelId == grantedLevelId)
+            .Select(x => x.TrainingModuleId)
+            .ToListAsync(cancellationToken);
+
+    public void Add(ScoutLeaderTrainingLevel level) =>
+        dbContext.ScoutLeaderTrainingLevels.Add(level);
+
+    public void AddUse(VoluntaryModuleUse use) => dbContext.VoluntaryModuleUses.Add(use);
 }

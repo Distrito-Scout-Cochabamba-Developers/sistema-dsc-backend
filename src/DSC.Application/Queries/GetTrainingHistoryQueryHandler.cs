@@ -48,8 +48,9 @@ public class GetTrainingHistoryQueryHandler(
                 level.GrantedBy
             ))
             .ToArray();
+        var uses = await readModel.ListUsesAsync(personId, cancellationToken);
         var modules = (await readModel.ListModulesAsync(personId, cancellationToken))
-            .Select(row => ToDto(row, asOf))
+            .Select(row => ToDto(row, uses.GetValueOrDefault(row.ModuleId), asOf))
             .OrderBy(module => module.ApprovalDate is null)
             .ThenByDescending(module => module.ApprovalDate)
             .ThenBy(module => module.ModuleName, StringComparer.CurrentCulture)
@@ -58,8 +59,15 @@ public class GetTrainingHistoryQueryHandler(
         return new TrainingHistoryDto(leader, asOf, currentLevels, modules);
     }
 
-    private static TrainingHistoryModuleDto ToDto(TrainingHistoryModuleRow row, DateOnly asOf)
+    private static TrainingHistoryModuleDto ToDto(
+        TrainingHistoryModuleRow row,
+        VoluntaryModuleUseRow? use,
+        DateOnly asOf
+    )
     {
+        // El uso es del módulo aprobado, no de los intentos fallidos del mismo módulo.
+        if (!row.Approved)
+            use = null;
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
@@ -70,10 +78,15 @@ public class GetTrainingHistoryQueryHandler(
             row.Approved,
             row.ApprovalDate,
             PresentableModuleEvaluator.IsPresentable(
-                new PresentableModuleCandidate(row.ApprovalDate, [], mandatory, []),
+                new PresentableModuleCandidate(
+                    row.ApprovalDate,
+                    [],
+                    mandatory,
+                    use is null ? [] : [use.LevelId]
+                ),
                 asOf
             ),
-            null,
+            use is null ? null : new UsedInLevelDto(use.LevelCode, use.ConfirmedOn),
             row.RegisteredBy is null
                 ? TrainingOriginCodes.System
                 : TrainingOriginCodes.ManualRegistration,

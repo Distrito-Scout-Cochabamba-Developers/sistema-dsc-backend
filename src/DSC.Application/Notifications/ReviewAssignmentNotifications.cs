@@ -6,6 +6,22 @@ namespace DSC.Application.Notifications;
 
 public static class ReviewAssignmentNotifications
 {
+    public static NotificationMessage Replaced(Booklet booklet, long assignmentId) =>
+        new(
+            NotificationTypes.ReviewerReplaced,
+            $"Ya no revisas el cuadernillo {booklet.TrainingLevel.Code} de {booklet.Leader.FullName}.",
+            "/formacion/revisiones",
+            $"review-assignment:{assignmentId}:replaced"
+        );
+
+    public static NotificationMessage NotApproved(Booklet booklet, bool advisor) =>
+        new(
+            NotificationTypes.BookletNotApproved,
+            $"El cuadernillo {booklet.TrainingLevel.Code} de {booklet.Leader.FullName} se cerró como no aprobado.",
+            advisor ? "/formacion/asesorias" : "/formacion/cuadernillo",
+            $"booklet:{booklet.Id}:not-approved:{(advisor ? "advisor" : "leader")}"
+        );
+
     /// <summary>Cada reasignación es otra asignación, así que su identificador distingue los eventos.</summary>
     public static NotificationMessage Assigned(Booklet booklet, long assignmentId) =>
         new(

@@ -8,6 +8,8 @@ public static class NotificationTypes
     public const string AdvisoryTerminated = "ADVISORY_TERMINATED";
     public const string CommissionInvitation = "COMMISSION_INVITATION";
     public const string ReviewAssigned = "REVIEW_ASSIGNED";
+    public const string ReviewerReplaced = "REVIEWER_REPLACED";
+    public const string BookletNotApproved = "BOOKLET_NOT_APPROVED";
     public const string SubmissionMade = "SUBMISSION_MADE";
     public const string ReviewFinished = "REVIEW_FINISHED";
     public const string ReviewOverdue = "REVIEW_OVERDUE";
@@ -25,6 +27,8 @@ public static class NotificationTypes
         AdvisoryTerminated,
         CommissionInvitation,
         ReviewAssigned,
+        ReviewerReplaced,
+        BookletNotApproved,
         SubmissionMade,
         ReviewFinished,
         ReviewOverdue,

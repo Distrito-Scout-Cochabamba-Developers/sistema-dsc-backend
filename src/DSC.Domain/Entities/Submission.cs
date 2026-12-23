@@ -9,8 +9,8 @@ public readonly record struct SubmissionSlot(int Number, int Version)
 {
     public const int LastNumber = 3;
 
-    /// <summary>El tercer envío queda habilitado en el proceso, pero aún no se hace en el sistema.</summary>
-    public bool IsAvailable => Number < LastNumber;
+    public bool IsFirst => Number == 1;
+    public bool IsLast => Number == LastNumber;
 }
 
 /// <summary>Entrega de un cuadernillo a revisión que hace su Asesor Personal de Formación.</summary>
@@ -31,6 +31,9 @@ public class Submission
     public ICollection<SubmissionFile> Files { get; private set; } = [];
     public SubmissionReview? Review { get; private set; }
 
+    /// <summary>Módulos presentados y su cotejo; solo en el tercer envío.</summary>
+    public SubmissionModuleCheck? ModuleCheck { get; private set; }
+
     private Submission() { }
 
     /// <exception cref="MissingSubmissionFileException">Falta el cuadernillo o el ciclo de programa.</exception>
@@ -39,9 +42,12 @@ public class Submission
         SubmissionSlot slot,
         long submittedByPersonId,
         IReadOnlyCollection<SubmissionFile> files,
-        DateTime submittedAtUtc
+        DateTime submittedAtUtc,
+        ModuleCheck? moduleCheck
     )
     {
+        if (slot.IsLast != moduleCheck is not null)
+            throw new InvalidOperationException("El cotejo de módulos es solo del tercer envío.");
         EnsureSingle(files, SubmissionFileKind.Booklet);
         EnsureSingle(files, SubmissionFileKind.ProgramCycle);
         return new Submission
@@ -54,6 +60,7 @@ public class Submission
             SubmittedAt = submittedAtUtc,
             SubmittedByPersonId = submittedByPersonId,
             Files = [.. files],
+            ModuleCheck = moduleCheck is null ? null : SubmissionModuleCheck.From(moduleCheck),
         };
     }
 

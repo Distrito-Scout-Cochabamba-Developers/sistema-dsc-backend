@@ -1,6 +1,5 @@
 using System.Net;
 using DSC.UnitTests.Application;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Api;
 
@@ -51,9 +50,8 @@ public class SecondSubmissionHttpTests(RequirementsPostgres postgres)
         await AssertRejectedAsync(booklet.Id, 3, 1, OutOfSequence);
         await ReviewedAsync(await SubmittedAsync(booklet.Id, number: 2, version: 4), "APPROVED");
 
-        Assert.Equal(new(3, 1, false), (await BookletAsync(booklet.Id)).NextSubmission);
+        Assert.Equal(new(3, 1, true), (await BookletAsync(booklet.Id)).NextSubmission);
         await AssertRejectedAsync(booklet.Id, 2, 5, OutOfSequence);
-        await AssertRejectedAsync(booklet.Id, 3, 1, "urn:dsc:submission:third-not-available");
         Assert.Equal(4, (await NotificationsAsync(Hugo, "SUBMISSION_MADE")).Length);
 
         Authenticate(beto);
@@ -130,29 +128,6 @@ public class SecondSubmissionHttpTests(RequirementsPostgres postgres)
             Assert.Single(await NotificationsAsync(Iris, "SUBMISSION_MADE")).Link
         );
         Assert.Empty(await NotificationsAsync(Hugo, "SUBMISSION_MADE"));
-    }
-
-    [Fact]
-    public async Task OnlyAThirdSubmissionAlreadyMadeAllowsStartingTheNextLevel()
-    {
-        var (booklet, first) = await UnderReviewByHugoAsync();
-        await ReviewedAsync(first);
-        await ReviewedAsync(await SubmittedAsync(booklet.Id, number: 2), "APPROVED");
-        Authenticate(ana);
-        Assert.Equal(
-            "THIRD_SUBMISSION_REQUIRED",
-            (await GetAsync<MyBookletsItem>(MyBooklets)).Start.BlockedReason
-        );
-
-        // El tercer envío todavía no tiene endpoint (historia 6.1).
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
-                VALUES ({booklet.Id}, 3, 1, 'UNDER_REVIEW', now(), {beto})
-            """
-        );
-
-        Assert.True((await GetAsync<MyBookletsItem>(MyBooklets)).Start.CanStart);
     }
 
     private async Task AssertRejectedAsync(long bookletId, int number, int version, string type)

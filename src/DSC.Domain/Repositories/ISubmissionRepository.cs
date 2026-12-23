@@ -20,6 +20,9 @@ public interface ISubmissionRepository
     /// <summary>Completa con sus archivos un envío del cuadernillo ya cargado para modificarlo.</summary>
     Task LoadFilesAsync(Submission submission, CancellationToken cancellationToken = default);
 
+    /// <summary>Completa con su cotejo y sus módulos un envío del cuadernillo ya cargado para modificarlo.</summary>
+    Task LoadModuleCheckAsync(Submission submission, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Cuadernillos sin cerrar con un envío en revisión hecho antes de la hora indicada, por id. Sin bloquear:
     /// quien los procese debe bloquear cada uno y volver a comprobarlo.

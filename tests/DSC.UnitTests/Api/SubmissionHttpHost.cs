@@ -44,7 +44,27 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
         PersonItem SubmittedBy,
         bool IsLate,
         FileItem[] Files,
-        ReviewItem? Review
+        ReviewItem? Review,
+        ModuleCheckItem? ModuleCheck = null
+    );
+
+    protected sealed record RequirementItem(int MinMandatory, int Total);
+
+    protected sealed record ModuleItem(
+        long ModuleId,
+        string Name,
+        string Kind,
+        string ApprovalDate
+    );
+
+    protected sealed record ModuleCheckItem(
+        string AsOf,
+        string LevelCode,
+        RequirementItem? Requirement,
+        ModuleItem[] Modules,
+        int MandatoryCount,
+        int TotalCount,
+        bool? MeetsRequirement
     );
 
     protected sealed record ReviewItem(string Result, PersonItem Reviewer, DateTime FinishedAt);
@@ -108,12 +128,23 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
         int? number = 1,
         int? version = 1,
         params Part[] parts
+    ) => SubmitAsync(bookletId, branch, number, version, [], parts);
+
+    protected Task<HttpResponseMessage> SubmitAsync(
+        long bookletId,
+        string? branch,
+        int? number,
+        int? version,
+        IReadOnlyCollection<long> presentedModuleIds,
+        params Part[] parts
     )
     {
         var form = new MultipartFormDataContent();
         AddField("expectedNumber", number?.ToString());
         AddField("expectedVersion", version?.ToString());
         AddField("confirmedBranchCode", branch);
+        foreach (var moduleId in presentedModuleIds)
+            AddField("presentedModuleIds", moduleId.ToString());
         foreach (var part in parts.Length == 0 ? [Pdf, Excel] : parts)
         {
             var content = new ByteArrayContent(part.Content);

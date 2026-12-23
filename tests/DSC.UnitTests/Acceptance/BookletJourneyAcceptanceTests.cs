@@ -1,59 +1,21 @@
-using System.Net;
 using DSC.UnitTests.Application;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Acceptance;
 
-/// <summary>
-/// Un cuadernillo desde su inicio hasta la aprobación del segundo envío. Ana es la dirigente; Beto, su asesor;
-/// Hugo, el revisor; Iris, otra integrante de la Comisión Revisora; Eva, la Responsable de Formación Distrital.
-/// </summary>
+/// <summary>Un cuadernillo desde su inicio hasta el tercer envío.</summary>
 [Trait("Category", "Acceptance")]
 [Collection("Training requirements PostgreSQL 5")]
 public class BookletJourneyAcceptanceTests(RequirementsPostgres postgres)
-    : ReviewerAcceptanceHost(postgres)
+    : JourneyAcceptanceHost(postgres)
 {
-    private const long AnaUser = 991;
-    private readonly Dictionary<long, int> noticesSeen = [];
     private long bookletId;
 
     private sealed record Seen(int Number, int Version, string Status, string? Observation = null);
 
-    private long[] Everyone => [ana, beto, Hugo, Iris, Eva];
-
-    /// <summary>Cada persona entra siempre con su propia cuenta y su rol.</summary>
-    protected override void Authenticate(
-        long? personId,
-        string role = "SCOUT_LEADER",
-        long userId = 1
-    )
-    {
-        if (personId == ana)
-            userId = AnaUser;
-        else if (personId == beto)
-            userId = 1;
-        else if (personId == Eva)
-            (role, userId) = (TrainingManager, GrantingUser);
-        else
-            userId = personId!.Value;
-        base.Authenticate(personId, role, userId);
-    }
-
-    [Fact(DisplayName = "Recorrido: del inicio al tercer envío habilitado")]
+    [Fact(DisplayName = "Recorrido: del inicio al tercer envío")]
     public async Task EachPersonSeesAndIsNotifiedOfWhatConcernsThem()
     {
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO "user" (id, person_id, username, email, password, user_status_id)
-                SELECT {AnaUser}, {ana}, 'ana', 'ana@example.test', 'hash', id FROM user_status WHERE code = 'ACTIVE'
-            """
-        );
-        await AppointManagerAsync();
-        await EnrollAsync(Hugo);
-        await EnrollAsync(Iris, "SCOUTS");
-        await SetBranchAsync("CUBS");
-        foreach (var personId in Everyone)
-            noticesSeen[personId] = (await NotificationsAsync(personId)).Length;
+        await GatherEveryoneAsync();
 
         // Inicio
         var started = await StartAsync(beto);
@@ -107,65 +69,13 @@ public class BookletJourneyAcceptanceTests(RequirementsPostgres postgres)
         await ReviewedAsync(resent, "APPROVED");
         await AssertReviewFinishedAsync(resent);
         Seen[] all = [firstSeen, secondSeen, new(2, 2, "APPROVED")];
-        await AssertSeenAsync(new(3, 1, false), all);
+        await AssertSeenAsync(new(3, 1, true), all);
 
-        // Tercer envío: habilitado en el proceso, todavía no disponible
-        Authenticate(beto);
-        using (var third = await SubmitAsync(bookletId, null, number: 3))
-            await AssertProblemAsync(
-                third,
-                HttpStatusCode.Conflict,
-                "urn:dsc:submission:third-not-available"
-            );
-        await AssertNewNoticesAsync();
-        await AssertSeenAsync(new(3, 1, false), all);
-    }
-
-    private string LinkTo(SubmissionItem submission) =>
-        $"/formacion/cuadernillo/{bookletId}/envios?envio={submission.Id}";
-
-    private async Task AssertReadyForReviewAsync(SubmissionItem submission)
-    {
-        await AssertNewNoticesAsync(
-            (ana, "SUBMISSION_MADE", LinkTo(submission)),
-            (Hugo, "SUBMISSION_MADE", $"/formacion/revisiones/{submission.Id}")
-        );
-        await AssertPendingReviewAsync(submission.Id);
-    }
-
-    private async Task AssertReviewFinishedAsync(SubmissionItem submission)
-    {
-        await AssertNewNoticesAsync(
-            (ana, "REVIEW_FINISHED", LinkTo(submission)),
-            (beto, "REVIEW_FINISHED", LinkTo(submission))
-        );
-        await AssertPendingReviewAsync(null);
-    }
-
-    private async Task AssertPendingReviewAsync(long? submissionId)
-    {
-        var assignment = Assert.Single(await AssignmentsAsync(Hugo));
-        Assert.Equal(
-            ("ACCEPTED", submissionId),
-            (assignment.Status, assignment.PendingSubmissionId)
-        );
-        Assert.Empty(await AssignmentsAsync(Iris));
-    }
-
-    /// <summary>Desde la última comprobación llegaron exactamente estos avisos, y a nadie más.</summary>
-    private async Task AssertNewNoticesAsync(
-        params (long Person, string Type, string Link)[] expected
-    )
-    {
-        foreach (var personId in Everyone)
-        {
-            var notices = await NotificationsAsync(personId);
-            Assert.Equal(
-                expected.Where(e => e.Person == personId),
-                notices.Skip(noticesSeen[personId]).Select(n => (personId, n.Type, n.Link))
-            );
-            noticesSeen[personId] = notices.Length;
-        }
+        // Tercer envío, sin módulos: el cotejo no lo bloquea
+        now = now.AddDays(30);
+        var third = await SubmittedAsync(bookletId, number: 3);
+        await AssertReadyForReviewAsync(third);
+        await AssertSeenAsync(null, [.. all, new(3, 1, "UNDER_REVIEW")]);
     }
 
     /// <summary>Con Hugo asignado, todos menos Iris ven lo mismo.</summary>
@@ -198,14 +108,6 @@ public class BookletJourneyAcceptanceTests(RequirementsPostgres postgres)
                 ))
             );
         }
-        foreach (var personId in Everyone.Except(readers))
-        {
-            Authenticate(personId);
-            foreach (var path in new[] { "", "/submissions" })
-            {
-                using var hidden = await client.GetAsync($"{Booklets}/{bookletId}{path}");
-                Assert.Equal(HttpStatusCode.Forbidden, hidden.StatusCode);
-            }
-        }
+        await AssertHiddenFromOthersAsync(bookletId, readers);
     }
 }

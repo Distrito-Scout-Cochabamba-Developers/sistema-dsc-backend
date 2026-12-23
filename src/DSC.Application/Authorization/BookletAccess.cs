@@ -14,6 +14,19 @@ public class BookletAccess(IResourceAccessGuard guard, ICurrentUser currentUser)
             throw new ResourceAccessDeniedException();
     }
 
+    /// <summary>Ni el dirigente ni el revisor: solo su asesor con vínculo aceptado y la supervisión.</summary>
+    /// <exception cref="ResourceAccessDeniedException">403</exception>
+    public void EnsureAdvisorOrSupervision(Booklet booklet)
+    {
+        if (currentUser.PersonId is { } personId && booklet.IsAdvisedBy(personId))
+            return;
+        EnsureSupervision();
+    }
+
+    /// <exception cref="ResourceAccessDeniedException">403</exception>
+    public void EnsureSupervision() =>
+        guard.EnsureCanAccess(null, [.. BookletSupervisionRoles.All]);
+
     public bool CanRead(Booklet booklet) =>
         guard.CanAccess(booklet.LeaderPersonId, [.. BookletSupervisionRoles.All])
         || (

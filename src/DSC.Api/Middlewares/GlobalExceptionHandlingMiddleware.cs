@@ -218,6 +218,7 @@ public class GlobalExceptionHandlingMiddleware(
                 BookletAlreadyActiveException => "urn:dsc:booklet:already-active",
                 BookletClosedException => "urn:dsc:booklet:closed",
                 BookletInvalidTransitionException => "urn:dsc:booklet:invalid-transition",
+                LevelConfirmationNotPendingException => "urn:dsc:level-confirmation:not-pending",
                 BookletNotFoundException => "urn:dsc:booklet:not-found",
                 AdvisoryNotFoundException => "urn:dsc:advisory:not-found",
                 TrainingAdvisorNotEligibleException => "urn:dsc:advisory:advisor-not-eligible",
@@ -228,7 +229,7 @@ public class GlobalExceptionHandlingMiddleware(
                 AdvisoryNotActiveException => "urn:dsc:advisory:not-active",
                 MissingSubmissionFileException => "urn:dsc:submission:missing-file",
                 SubmissionOutOfSequenceException => "urn:dsc:submission:out-of-sequence",
-                ThirdSubmissionNotAvailableException => "urn:dsc:submission:third-not-available",
+                ModuleNotPresentableException => "urn:dsc:submission:module-not-presentable",
                 SubmissionNotFoundException => "urn:dsc:submission:not-found",
                 SubmissionAlreadyReviewedException => "urn:dsc:submission:already-reviewed",
                 FirstSubmissionCannotBeApprovedException =>
@@ -251,6 +252,9 @@ public class GlobalExceptionHandlingMiddleware(
                 ReviewCommissionMemberNotFoundException =>
                     "urn:dsc:review-commission:member-not-found",
                 ReviewAssignmentNotFoundException => "urn:dsc:review-assignment:not-found",
+                ReviewerNotEligibleException => "urn:dsc:review-assignment:reviewer-not-eligible",
+                BookletNotReassignableException => "urn:dsc:review-assignment:not-reassignable",
+                ReviewAssignmentChangedException => "urn:dsc:review-assignment:changed",
                 ReviewAssignmentNotAcceptedException => "urn:dsc:review-assignment:not-accepted",
                 ReviewAssignmentAlreadyAnsweredException =>
                     "urn:dsc:review-assignment:already-answered",

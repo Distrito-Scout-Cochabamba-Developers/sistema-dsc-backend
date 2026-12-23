@@ -28,6 +28,9 @@ public sealed class MakeSubmissionForm
     /// <summary>Anexos en PDF o Word.</summary>
     public List<IFormFile>? Attachments { get; init; }
 
+    /// <summary>Módulos que se presentan, repetido por cada uno; solo en el tercer envío.</summary>
+    public List<long>? PresentedModuleIds { get; init; }
+
     public MakeSubmissionRequest ToRequest() =>
         new(
             ExpectedNumber,
@@ -35,7 +38,8 @@ public sealed class MakeSubmissionForm
             ConfirmedBranchCode,
             Booklet is null ? null : UploadOf(Booklet),
             ProgramCycle is null ? null : UploadOf(ProgramCycle),
-            (Attachments ?? []).Select(UploadOf).ToArray()
+            (Attachments ?? []).Select(UploadOf).ToArray(),
+            PresentedModuleIds ?? []
         );
 
     private static SubmissionUpload UploadOf(IFormFile file) =>
@@ -50,7 +54,8 @@ public class SubmissionsController(
     MakeSubmissionCommandHandler makeHandler,
     ReportIncorrectBranchCommandHandler incorrectBranchHandler,
     WithdrawIncorrectBranchCommandHandler withdrawIncorrectBranchHandler,
-    ListSubmissionsQueryHandler listHandler
+    ListSubmissionsQueryHandler listHandler,
+    GetPresentableModulesQueryHandler presentableModulesHandler
 ) : ControllerBase
 {
     [HttpGet("submissions")]
@@ -71,6 +76,26 @@ public class SubmissionsController(
         return Ok(await listHandler.HandleAsync(id, cancellationToken));
     }
 
+    [HttpGet("presentable-modules")]
+    [EndpointSummary("Lista los módulos presentables de un cuadernillo")]
+    [EndpointDescription(
+        "Los del dirigente para el nivel del cuadernillo, a la fecha de hoy en Bolivia, y su cotejo con el requisito del nivel. "
+            + "`requirement` y `meetsRequirement` son null si el nivel no tiene requisito. "
+            + "Solo el asesor con vínculo aceptado, DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR."
+    )]
+    [ProducesResponseType(typeof(ModuleCheckDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ModuleCheckDto>> ListPresentableModules(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await presentableModulesHandler.HandleAsync(id, cancellationToken));
+    }
+
     [HttpPost("submissions")]
     [Consumes("multipart/form-data")]
     [ServiceFilter(typeof(MultiFileUploadLimitsFilter))]
@@ -78,7 +103,8 @@ public class SubmissionsController(
     [EndpointDescription(
         "Solo el asesor con vínculo aceptado. `expectedNumber` y `expectedVersion` deben ser los de `nextSubmission`. "
             + "El primer envío exige `confirmedBranchCode`, fija la rama y calcula las fechas clave. "
-            + "400 si falta un archivo o su tipo no es válido; 409 si no es el siguiente envío, el dirigente no tiene rama actual, "
+            + "El tercero guarda el cotejo de `presentedModuleIds` con el requisito del nivel, que no bloquea el envío. "
+            + "400 si falta un archivo o su tipo no es válido, o si un módulo está repetido o no es presentable; 409 si no es el siguiente envío, el dirigente no tiene rama actual, "
             + "la rama confirmada no es la actual o falta que la actualice; 413 si un archivo supera `FileStorage:MaxFileSizeBytes`."
     )]
     [ProducesResponseType(typeof(SubmissionDto), StatusCodes.Status201Created)]

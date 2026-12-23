@@ -94,12 +94,12 @@ public class UseCaseRolesHttpTests : IAsyncLifetime
 
     [Theory]
     [InlineData("DISTRICT_TRAINING_MANAGER", HttpStatusCode.OK)]
-    [InlineData("ADULT_RESOURCES_COORDINATOR", HttpStatusCode.OK)]
+    [InlineData("ADULT_RESOURCES_COORDINATOR", HttpStatusCode.Forbidden)]
     [InlineData("DISTRICT_SECRETARY", HttpStatusCode.Forbidden)]
     [InlineData("ADMIN", HttpStatusCode.Forbidden)]
     [InlineData("SCOUT_LEADER", HttpStatusCode.Forbidden)]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task LevelConfirmation_IsRestrictedToTrainingManagerAndAdultsCoordinator(
+    public async Task LevelConfirmation_IsRestrictedToTrainingManager(
         string? role,
         HttpStatusCode expected
     )

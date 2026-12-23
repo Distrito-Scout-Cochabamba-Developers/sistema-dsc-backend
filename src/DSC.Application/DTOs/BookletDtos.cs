@@ -1,5 +1,6 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
+using DSC.Domain.Services;
 
 namespace DSC.Application.DTOs;
 
@@ -19,6 +20,7 @@ public record class AdvisoryChangeDto(
 public record class AdvisoryDto(
     long Id,
     long BookletId,
+    string BookletStatus,
     PersonRefDto Leader,
     PersonRefDto Advisor,
     string LevelCode,
@@ -31,6 +33,7 @@ public record class AdvisoryDto(
         new(
             advisory.Id,
             advisory.BookletId,
+            advisory.Booklet.Status.ToCode(),
             PersonRefDto.From(advisory.Booklet.Leader),
             PersonRefDto.From(advisory.Advisor),
             advisory.Booklet.TrainingLevel.Code,
@@ -57,7 +60,41 @@ public record class BookletKeyDatesDto(
     KeyDateDto CycleEnd,
     KeyDateDto SecondSubmission,
     KeyDateDto ThirdSubmission
-);
+)
+{
+    public static BookletKeyDatesDto From(
+        KeyDates dates,
+        DateOnly? secondSubmissionFirstOn,
+        DateOnly? thirdSubmissionFirstOn,
+        DateOnly today,
+        int dueSoonDays
+    )
+    {
+        return new BookletKeyDatesDto(
+            dates.StartDate,
+            ToDto(KeyDateProgress.ForCycleEnd(dates.CycleEnd, today, dueSoonDays)),
+            ToDto(
+                KeyDateProgress.ForSubmission(
+                    dates.SecondSubmission,
+                    secondSubmissionFirstOn,
+                    today,
+                    dueSoonDays
+                )
+            ),
+            ToDto(
+                KeyDateProgress.ForSubmission(
+                    dates.ThirdSubmission,
+                    thirdSubmissionFirstOn,
+                    today,
+                    dueSoonDays
+                )
+            )
+        );
+
+        static KeyDateDto ToDto(KeyDateProgress progress) =>
+            new(progress.Date, progress.Status.ToCode(), progress.IsOverdue);
+    }
+}
 
 /// <param name="RoversDeadlineMeeting">Solo cuando aún no se conoce la rama.</param>
 public record class DeadlineRulesDto(
@@ -69,7 +106,7 @@ public record class DeadlineRulesDto(
     int ThirdSubmissionYears
 );
 
-/// <param name="Available">False si el envío todavía no se puede hacer en el sistema.</param>
+/// <param name="Available">Siempre true: los tres envíos se hacen en el sistema.</param>
 public record class NextSubmissionDto(int Number, int Version, bool Available);
 
 public record class BookletSubmissionDto(int Number, int Version, string Status);
@@ -92,7 +129,28 @@ public record class BookletDto(
     DeadlineRulesDto DeadlineRules,
     BookletKeyDatesDto? KeyDates,
     NextSubmissionDto? NextSubmission,
-    IReadOnlyList<BookletSubmissionDto> Submissions
+    IReadOnlyList<BookletSubmissionDto> Submissions,
+    BookletClosureDto? Closure
+);
+
+public record BookletClosureDto(
+    string Status,
+    string? Reason,
+    PersonRefDto ClosedBy,
+    DateTime ClosedAt
+);
+
+public record MarkNotApprovedDto(string Reason);
+
+public record AssignReviewerDto(long ReviewerPersonId, string Reason, long? ExpectedAssignmentId);
+
+public record ReviewerCandidateDto(
+    long PersonId,
+    string FullName,
+    string? ScoutGroup,
+    int ActiveReviews,
+    bool SameScoutGroup,
+    bool LedBranch
 );
 
 public record class BookletStartDto(

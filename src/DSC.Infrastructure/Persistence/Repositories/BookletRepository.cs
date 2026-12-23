@@ -51,6 +51,17 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<long>> ListLeaderIdsAsync(
+        IReadOnlyCollection<long> bookletIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        await dbContext
+            .Booklets.Where(x => bookletIds.Contains(x.Id))
+            .Select(x => x.LeaderPersonId)
+            .Distinct()
+            .Order()
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Booklet>> ListByLeaderAsync(
         long leaderPersonId,
         CancellationToken cancellationToken = default
@@ -105,6 +116,7 @@ public class BookletRepository(ScoutDbContext dbContext) : IBookletRepository
     private IQueryable<Booklet> WithDetails() =>
         dbContext
             .Booklets.Include(x => x.Leader)
+            .Include(x => x.ClosedBy)
             .Include(x => x.TrainingLevel)
             .Include(x => x.RejectedBranch)
             .Include(x => x.Branch)

@@ -33,6 +33,17 @@ public class SubmissionRepository(ScoutDbContext dbContext) : ISubmissionReposit
         CancellationToken cancellationToken = default
     ) => dbContext.Entry(submission).Collection(x => x.Files).LoadAsync(cancellationToken);
 
+    public Task LoadModuleCheckAsync(
+        Submission submission,
+        CancellationToken cancellationToken = default
+    ) =>
+        dbContext
+            .Entry(submission)
+            .Reference(x => x.ModuleCheck)
+            .Query()
+            .Include(x => x.Modules)
+            .LoadAsync(cancellationToken);
+
     public async Task<IReadOnlyList<long>> ListBookletIdsUnderReviewSinceBeforeAsync(
         DateTime submittedBeforeUtc,
         CancellationToken cancellationToken = default
@@ -52,11 +63,12 @@ public class SubmissionRepository(ScoutDbContext dbContext) : ISubmissionReposit
     private IQueryable<Submission> WithDetails() =>
         dbContext
             .Submissions.AsNoTracking()
-            .Include(x => x.Booklet)
+            .Include(x => x.Booklet.TrainingLevel)
             .Include(x => x.SubmittedBy)
             .Include(x => x.Files.OrderBy(f => f.Id))
                 .ThenInclude(f => f.File)
             .Include(x => x.Files)
                 .ThenInclude(f => f.Observation)
-            .Include(x => x.Review!.Reviewer);
+            .Include(x => x.Review!.Reviewer)
+            .Include(x => x.ModuleCheck!.Modules);
 }

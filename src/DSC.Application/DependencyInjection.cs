@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<BookletDtoFactory>();
         services.AddScoped<GetMyBookletsQueryHandler>();
         services.AddScoped<GetBookletQueryHandler>();
+        services.AddScoped<GetBookletTrackingQueryHandler>();
+        services.AddScoped<GetBookletDetailQueryHandler>();
         services.AddScoped<StartBookletCommandHandler>();
         services.AddScoped<AdvisoryRequester>();
         services.AddScoped<RequestAdvisoryCommandHandler>();
@@ -83,7 +85,12 @@ public static class DependencyInjection
         services.AddScoped<ListAdvisoriesQueryHandler>();
 
         services.AddScoped<LeaderBranchResolver>();
+        services.AddScoped<FirstSubmissionStep>();
+        services.AddScoped<ThirdSubmissionStep>();
+        services.AddScoped<SubmissionFileIntake>();
         services.AddScoped<MakeSubmissionCommandHandler>();
+        services.AddScoped<ModuleCheckQuery>();
+        services.AddScoped<GetPresentableModulesQueryHandler>();
         services.AddScoped<ReportIncorrectBranchCommandHandler>();
         services.AddScoped<WithdrawIncorrectBranchCommandHandler>();
         services.AddScoped<CurrentBranchChange>();
@@ -92,6 +99,11 @@ public static class DependencyInjection
         services.AddScoped<IReviewerAssigner, ReviewerAssigner>();
         services.AddScoped<ListMyReviewAssignmentsQueryHandler>();
         services.AddScoped<AcceptReviewAssignmentCommandHandler>();
+        services.AddScoped<ListReviewerCandidatesQueryHandler>();
+        services.AddScoped<AssignReviewerCommandHandler>();
+        services.AddScoped<MarkBookletNotApprovedCommandHandler>();
+        services.AddScoped<ListPendingConfirmationsQueryHandler>();
+        services.AddScoped<ConfirmLevelsCommandHandler>();
         services.AddScoped<RejectReviewAssignmentCommandHandler>();
         foreach (var kind in SubmissionFiles.Kinds)
             services.AddSingleton(sp =>

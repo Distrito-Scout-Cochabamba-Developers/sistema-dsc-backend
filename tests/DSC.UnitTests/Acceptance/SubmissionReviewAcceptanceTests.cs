@@ -37,7 +37,7 @@ public class SubmissionReviewAcceptanceTests(RequirementsPostgres postgres)
         Assert.Equal("APPROVED", (await ReviewedAsync(second, "APPROVED")).Status);
 
         // Habilitado en el proceso; su pantalla y su endpoint llegan con la historia 6.1.
-        Assert.Equal(new(3, 1, false), (await BookletAsync(booklet.Id)).NextSubmission);
+        Assert.Equal(new(3, 1, true), (await BookletAsync(booklet.Id)).NextSubmission);
         foreach (var personId in new[] { ana, beto })
             Assert.Single(
                 await NotificationsAsync(personId, "REVIEW_FINISHED"),
