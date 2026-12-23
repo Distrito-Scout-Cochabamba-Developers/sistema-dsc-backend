@@ -22,6 +22,12 @@ public class BranchHistoryRepository(ScoutDbContext dbContext) : IBranchHistoryR
     public Task<ScoutAffiliation?> FindAsync(long id, CancellationToken cancellationToken) =>
         WithCatalogs().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public Task<long?> FindPersonIdAsync(long id, CancellationToken cancellationToken) =>
+        dbContext
+            .ScoutAffiliations.Where(x => x.Id == id)
+            .Select(x => (long?)x.PersonId)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<ScoutGroup?> FindScoutGroupAsync(long id, CancellationToken cancellationToken) =>
         dbContext.ScoutGroups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 

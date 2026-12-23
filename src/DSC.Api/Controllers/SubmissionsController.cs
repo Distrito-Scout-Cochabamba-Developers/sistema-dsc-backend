@@ -49,6 +49,7 @@ public sealed class MakeSubmissionForm
 public class SubmissionsController(
     MakeSubmissionCommandHandler makeHandler,
     ReportIncorrectBranchCommandHandler incorrectBranchHandler,
+    WithdrawIncorrectBranchCommandHandler withdrawIncorrectBranchHandler,
     ListSubmissionsQueryHandler listHandler
 ) : ControllerBase
 {
@@ -101,7 +102,7 @@ public class SubmissionsController(
     [EndpointSummary("Indica que la rama actual del dirigente no es correcta")]
     [EndpointDescription(
         "Solo el asesor con vínculo aceptado, antes del primer envío. Avisa al dirigente y bloquea el envío hasta que cambie "
-            + "su rama actual. Repetirlo sobre la misma rama no vuelve a avisar. "
+            + "su rama actual o el asesor lo retire. Repetirlo sobre la misma rama no vuelve a avisar. "
             + "`branchCode` es la rama que vio el asesor: 409 si la rama actual ya es otra."
     )]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -117,6 +118,25 @@ public class SubmissionsController(
     )
     {
         await incorrectBranchHandler.HandleAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("incorrect-branch")]
+    [EndpointSummary("Retira el aviso de rama incorrecta")]
+    [EndpointDescription(
+        "Solo el asesor con vínculo aceptado, aunque el aviso sea de un asesor anterior. Vuelve a permitir el primer envío "
+            + "con la rama actual. Sin aviso también responde 204."
+    )]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> WithdrawIncorrectBranch(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    )
+    {
+        await withdrawIncorrectBranchHandler.HandleAsync(id, cancellationToken);
         return NoContent();
     }
 }
