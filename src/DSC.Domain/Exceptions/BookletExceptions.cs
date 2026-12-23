@@ -22,6 +22,12 @@ public sealed class BookletClosedException()
 public sealed class BookletInvalidTransitionException(string message)
     : InvalidOperationException(message);
 
+/// <summary>409 <c>urn:dsc:level-confirmation:not-pending</c>.</summary>
+public sealed class LevelConfirmationNotPendingException()
+    : InvalidOperationException(
+        "Un cuadernillo del lote ya no está pendiente de confirmación. Actualiza la lista."
+    );
+
 /// <summary>404 <c>urn:dsc:booklet:not-found</c>.</summary>
 public sealed class BookletNotFoundException() : KeyNotFoundException("El cuadernillo no existe.");
 

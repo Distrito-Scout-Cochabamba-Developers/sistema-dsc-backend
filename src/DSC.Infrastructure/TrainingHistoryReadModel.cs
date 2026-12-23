@@ -1,5 +1,7 @@
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
+using DSC.Domain.Enums;
+using DSC.Domain.Services;
 using DSC.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +71,44 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
                 )
             ),
         ];
+    }
+
+    public async Task<IReadOnlyDictionary<long, VoluntaryModuleUseRow>> ListUsesAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Un nivel que ya estaba vigente conserva su fecha de obtención: la de confirmación es la del cierre.
+        var uses = await db
+            .VoluntaryModuleUses.AsNoTracking()
+            .Where(use => use.PersonId == personId && use.GrantedLevel.WithdrawnAt == null)
+            .Select(use => new
+            {
+                use.TrainingModuleId,
+                use.GrantedLevel.TrainingLevelId,
+                use.GrantedLevel.TrainingLevel.Code,
+                use.GrantedLevel.GrantedOn,
+                ClosedAt = db
+                    .Booklets.Where(booklet =>
+                        booklet.LeaderPersonId == personId
+                        && booklet.TrainingLevelId == use.GrantedLevel.TrainingLevelId
+                        && booklet.Status == BookletStatus.LevelConfirmed
+                    )
+                    .Max(booklet => booklet.ClosedAt),
+            })
+            .ToListAsync(cancellationToken);
+        return uses.GroupBy(use => use.TrainingModuleId)
+            .ToDictionary(
+                group => group.Key,
+                group =>
+                    group
+                        .Select(use => new VoluntaryModuleUseRow(
+                            use.TrainingLevelId,
+                            use.Code,
+                            use.ClosedAt?.ToBoliviaDate() ?? use.GrantedOn
+                        ))
+                        .MaxBy(use => use.ConfirmedOn)!
+            );
     }
 
     private sealed record ModuleInfo(

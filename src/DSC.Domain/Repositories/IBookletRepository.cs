@@ -22,6 +22,12 @@ public interface IBookletRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Dirigentes de los cuadernillos, sin repetir y por id ascendente. Omite los que no existen.</summary>
+    Task<IReadOnlyList<long>> ListLeaderIdsAsync(
+        IReadOnlyCollection<long> bookletIds,
+        CancellationToken cancellationToken = default
+    );
+
     Task<IReadOnlyList<Booklet>> ListByLeaderAsync(
         long leaderPersonId,
         CancellationToken cancellationToken = default

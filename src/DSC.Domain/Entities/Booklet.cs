@@ -87,6 +87,12 @@ public class Booklet
     public Submission? SubmissionUnderReview =>
         Submissions.SingleOrDefault(x => x.Status == SubmissionStatus.UnderReview);
 
+    /// <summary>Tercer envío aprobado; existe desde que el cuadernillo queda pendiente de confirmación.</summary>
+    public Submission ApprovedThirdSubmission =>
+        Submissions.Single(x =>
+            x is { Number: SubmissionSlot.LastNumber, Status: SubmissionStatus.Approved }
+        );
+
     public long? AcceptedAdvisorPersonId =>
         Advisories.SingleOrDefault(x => x.Status == AdvisoryStatus.Accepted)?.AdvisorPersonId;
 

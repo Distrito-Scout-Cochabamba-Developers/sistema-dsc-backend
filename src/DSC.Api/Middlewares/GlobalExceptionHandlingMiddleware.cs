@@ -218,6 +218,7 @@ public class GlobalExceptionHandlingMiddleware(
                 BookletAlreadyActiveException => "urn:dsc:booklet:already-active",
                 BookletClosedException => "urn:dsc:booklet:closed",
                 BookletInvalidTransitionException => "urn:dsc:booklet:invalid-transition",
+                LevelConfirmationNotPendingException => "urn:dsc:level-confirmation:not-pending",
                 BookletNotFoundException => "urn:dsc:booklet:not-found",
                 AdvisoryNotFoundException => "urn:dsc:advisory:not-found",
                 TrainingAdvisorNotEligibleException => "urn:dsc:advisory:advisor-not-eligible",

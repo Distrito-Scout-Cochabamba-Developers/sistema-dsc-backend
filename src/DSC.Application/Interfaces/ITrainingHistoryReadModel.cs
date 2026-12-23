@@ -1,4 +1,5 @@
 using DSC.Application.DTOs;
+using DSC.Domain.ValueObjects;
 
 namespace DSC.Application.Interfaces;
 
@@ -13,7 +14,19 @@ public interface ITrainingHistoryReadModel
         long personId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>Nivel vigente en que se usó cada módulo voluntario; si son varios, el último confirmado.</summary>
+    Task<IReadOnlyDictionary<long, VoluntaryModuleUseRow>> ListUsesAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    );
 }
+
+public sealed record VoluntaryModuleUseRow(
+    TrainingLevelId LevelId,
+    string LevelCode,
+    DateOnly ConfirmedOn
+);
 
 public sealed record TrainingHistoryModuleRow(
     long ModuleId,

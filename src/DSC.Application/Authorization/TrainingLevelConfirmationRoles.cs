@@ -1,16 +1,13 @@
 namespace DSC.Application.Authorization;
 
 /// <summary>
-/// Roles que pueden realizar la confirmación de nivel y cerrar un cuadernillo como no aprobado
-/// (`role.code` / claim JWT <c>roles</c>). ADMIN no participa en este caso de uso.
+/// Rol que lista y hace la confirmación de nivel (`role.code` / claim JWT <c>roles</c>). El Coordinador de
+/// Adultos en el Escultismo no confirma: solo asigna niveles a mano, que es otro caso de uso.
 /// </summary>
 public static class TrainingLevelConfirmationRoles
 {
     public const string DistrictTrainingManager = SystemRoles.DistrictTrainingManager;
-    public const string AdultResourcesCoordinator = SystemRoles.AdultResourcesCoordinator;
 
-    /// <summary>
-    /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los dos roles basta.
-    /// </summary>
-    public const string PolicyRoles = $"{DistrictTrainingManager},{AdultResourcesCoordinator}";
+    /// <summary>Valor de <c>[Authorize(Roles = ...)]</c>.</summary>
+    public const string PolicyRoles = DistrictTrainingManager;
 }

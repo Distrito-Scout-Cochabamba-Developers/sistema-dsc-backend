@@ -33,6 +33,17 @@ public class SubmissionRepository(ScoutDbContext dbContext) : ISubmissionReposit
         CancellationToken cancellationToken = default
     ) => dbContext.Entry(submission).Collection(x => x.Files).LoadAsync(cancellationToken);
 
+    public Task LoadModuleCheckAsync(
+        Submission submission,
+        CancellationToken cancellationToken = default
+    ) =>
+        dbContext
+            .Entry(submission)
+            .Reference(x => x.ModuleCheck)
+            .Query()
+            .Include(x => x.Modules)
+            .LoadAsync(cancellationToken);
+
     public async Task<IReadOnlyList<long>> ListBookletIdsUnderReviewSinceBeforeAsync(
         DateTime submittedBeforeUtc,
         CancellationToken cancellationToken = default

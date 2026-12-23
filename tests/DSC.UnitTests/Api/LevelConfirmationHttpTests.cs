@@ -1,0 +1,391 @@
+using System.Net;
+using System.Net.Http.Json;
+using DSC.UnitTests.Application;
+using Microsoft.EntityFrameworkCore;
+
+namespace DSC.UnitTests.Api;
+
+/// <summary>Historia 6.2 (#152): pendientes (#305) y confirmación de nivel por lotes (#306).</summary>
+[Collection("Training requirements PostgreSQL 2")]
+public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
+    : ThirdSubmissionHttpHost(postgres)
+{
+    private const string Confirmations = "/api/v1/level-confirmations";
+    private const string Pending = Confirmations + "/pending";
+    private const string NotPending = "urn:dsc:level-confirmation:not-pending";
+    private const string Granted = "LEVEL_GRANTED";
+
+    private sealed record PendingItem(
+        long BookletId,
+        PersonItem Leader,
+        string LevelCode,
+        string LevelName,
+        BranchItem? Branch,
+        string? ScoutGroup,
+        PersonItem? Advisor,
+        DateTime ApprovedAt,
+        ModuleCheckItem ModuleCheck
+    );
+
+    private sealed record Result(long[] ConfirmedBookletIds, long[] PendingBookletIds);
+
+    private sealed record ClosureItem(
+        string Status,
+        string? Reason,
+        PersonItem ClosedBy,
+        DateTime ClosedAt
+    );
+
+    private sealed record ClosedBooklet(string Status, PersonItem? Reviewer, ClosureItem? Closure);
+
+    private sealed record LevelItem(
+        string LevelCode,
+        string GrantedOn,
+        string Origin,
+        PersonItem GrantedBy
+    );
+
+    private sealed record UseItem(string LevelCode, string ConfirmedOn);
+
+    private sealed record HistoryModule(long ModuleId, bool PresentableToday, UseItem? UsedInLevel);
+
+    private sealed record History(LevelItem[] Levels, HistoryModule[] Modules);
+
+    [Fact]
+    public async Task PendingListsOnlyBookletsWithTheThirdApprovedAndTheirCheck()
+    {
+        await LoadAsync(Hugo, 1);
+        await LoadAsync(Hugo, 1, "NOT_APPROVED");
+        await ApproveAsync(Recent, Legal, Tierra);
+        var booklet = await ApprovedThirdAsync(Legal, Tierra);
+        var other = Assert.Single(await PendingOfOthersAsync(1));
+        AsManager();
+
+        var pending = await GetAsync<PendingItem[]>(Pending);
+
+        Assert.Equal([booklet.Id, other], pending.Select(p => p.BookletId).Order());
+        var item = pending.Single(p => p.BookletId == booklet.Id);
+        Assert.Equal(ana, item.Leader.PersonId);
+        Assert.Equal(("IM I-II", "Insignia de Madera I-II"), (item.LevelCode, item.LevelName));
+        Assert.Equal("CUBS", item.Branch!.Code);
+        Assert.Equal("Tunari", item.ScoutGroup);
+        Assert.Equal(beto, item.Advisor!.PersonId);
+        Assert.Equal(now.UtcDateTime, item.ApprovedAt.ToUniversalTime());
+        Assert.Equal([Legal, Tierra], IdsOf(item.ModuleCheck));
+        Assert.False(item.ModuleCheck.MeetsRequirement);
+        var withoutData = pending.Single(p => p.BookletId == other);
+        Assert.Null(withoutData.ScoutGroup);
+        Assert.Null(withoutData.Advisor);
+    }
+
+    [Fact]
+    public async Task Scenario1_ConfirmsThreeOfFiveAndTheOtherTwoStayPending()
+    {
+        var ids = await PendingOfOthersAsync(5);
+
+        using var response = await DecideAsync([
+            .. ids.Take(3).Reverse().Select(id => (id, "CONFIRM")),
+            .. ids.Skip(3).Select(id => (id, "NOT_YET")),
+        ]);
+
+        var result = await ReadAsync<Result>(response, HttpStatusCode.OK);
+        Assert.Equal(ids[..3], result.ConfirmedBookletIds.Order());
+        Assert.Equal(ids[3..], result.PendingBookletIds.Order());
+        Assert.Equal(ids[3..], await PendingIdsAsync());
+        foreach (var id in ids[..3])
+        {
+            var level = Assert.Single((await HistoryAsync(id)).Levels);
+            Assert.Equal(
+                ("IM I-II", "2027-03-06", "LEVEL_CONFIRMATION", Eva),
+                (level.LevelCode, level.GrantedOn, level.Origin, level.GrantedBy.PersonId)
+            );
+            AsManager();
+            var closed = await GetAsync<ClosedBooklet>($"{Booklets}/{id}");
+            Assert.Equal("LEVEL_CONFIRMED", closed.Status);
+            Assert.Null(closed.Reviewer);
+            Assert.Equal(
+                ("LEVEL_CONFIRMED", Eva),
+                (closed.Closure!.Status, closed.Closure.ClosedBy.PersonId)
+            );
+            Assert.Equal(now.UtcDateTime, closed.Closure.ClosedAt.ToUniversalTime());
+        }
+        foreach (var id in ids[3..])
+            Assert.Empty((await HistoryAsync(id)).Levels);
+    }
+
+    [Fact]
+    public async Task Scenario2_UsedVoluntaryModulesAreNotPresentableForTheNextLevelUntilTheLevelIsWithdrawn()
+    {
+        await ApproveAsync(Recent, Legal, Tierra, Equipos);
+        var booklet = await ApprovedThirdAsync(Legal, Tierra, Equipos);
+        await ConfirmedAsync(booklet.Id);
+
+        Assert.Equal(
+            2,
+            await ScalarAsync("SELECT count(*) AS \"Value\" FROM voluntary_module_use")
+        );
+        var next = await StartAsync(beto);
+        Assert.Equal("IM III", next.LevelCode);
+        await ActAsync(beto, next.Advisory!.Id, "accept");
+        await AssertPresentableAsync(next.Id, Legal);
+        var modules = (await HistoryAsync(ana)).Modules.ToDictionary(m => m.ModuleId);
+        Assert.Null(modules[Legal].UsedInLevel);
+        Assert.True(modules[Legal].PresentableToday);
+        foreach (var used in new[] { modules[Tierra], modules[Equipos] })
+        {
+            Assert.Equal(new UseItem("IM I-II", "2027-03-06"), used.UsedInLevel);
+            Assert.False(used.PresentableToday);
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE scout_leader_training_level
+            SET withdrawn_at = now(), withdrawn_by_user_id = {GrantingUser}, withdrawal_reason = 'Error'
+            WHERE person_id = {ana}
+            """
+        );
+
+        await AssertPresentableAsync(next.Id, Legal, Tierra, Equipos);
+        Assert.All(
+            (await HistoryAsync(ana)).Modules,
+            m => Assert.True(m is { PresentableToday: true, UsedInLevel: null })
+        );
+    }
+
+    [Fact]
+    public async Task Scenario3_TheLeaderAndTheCurrentAdvisorAreNotifiedOnce()
+    {
+        var booklet = await ApprovedThirdAsync();
+        await ConfirmedAsync(booklet.Id);
+
+        Assert.Equal(
+            "/formacion/cuadernillo",
+            Assert.Single(await NotificationsAsync(ana, Granted)).Link
+        );
+        Assert.Equal(
+            "/formacion/asesorias",
+            Assert.Single(await NotificationsAsync(beto, Granted)).Link
+        );
+    }
+
+    [Fact]
+    public async Task WithoutACurrentAdvisorTheOneWhoMadeTheThirdSubmissionIsNotified()
+    {
+        var booklet = await ApprovedThirdAsync();
+        await ActAsync(ana, booklet.Advisory!.Id, "terminate");
+        var request = await RequestAsync(booklet.Id, Carla);
+        await ActAsync(Carla, request.Id, "accept");
+        await ActAsync(Carla, request.Id, "terminate");
+
+        await ConfirmedAsync(booklet.Id);
+
+        Assert.Single(await NotificationsAsync(beto, Granted));
+        Assert.Empty(await NotificationsAsync(Carla, Granted));
+    }
+
+    [Theory]
+    [InlineData(AdultsCoordinator)]
+    [InlineData("DISTRICT_SECRETARY")]
+    [InlineData("DISTRICT_DIRECTOR")]
+    [InlineData("ADMIN")]
+    [InlineData("SCOUT_LEADER")]
+    public async Task Scenario4_OtherRolesCanNeitherListNorConfirm(string role)
+    {
+        var id = Assert.Single(await PendingOfOthersAsync(1));
+        Authenticate(Eva, role, GrantingUser);
+
+        using var list = await client.GetAsync(Pending);
+        using var confirm = await PostDecisionsAsync((id, "CONFIRM"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, confirm.StatusCode);
+        Assert.Equal([id], await PendingIdsAsync());
+    }
+
+    [Fact]
+    public async Task AnonymousIsUnauthorized()
+    {
+        client.DefaultRequestHeaders.Authorization = null;
+        using var list = await client.GetAsync(Pending);
+        using var confirm = await PostDecisionsAsync((1, "CONFIRM"));
+        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, confirm.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnInvalidDecisionRejectsTheWholeBatch()
+    {
+        var ids = await PendingOfOthersAsync(2);
+        var inProgress = Assert.Single(await LoadAsync(Hugo, 1));
+
+        using (var empty = await DecideAsync())
+            await AssertProblemAsync(empty, HttpStatusCode.BadRequest, null);
+        using (var missing = await client.PostAsJsonAsync(Confirmations, new { }))
+            Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        using (
+            var hollow = await client.PostAsJsonAsync(
+                Confirmations,
+                new { decisions = new object?[] { null } }
+            )
+        )
+            Assert.Equal(HttpStatusCode.BadRequest, hollow.StatusCode);
+        using (var repeated = await DecideAsync((ids[0], "CONFIRM"), (ids[0], "NOT_YET")))
+            await AssertProblemAsync(repeated, HttpStatusCode.BadRequest, null);
+        using (var unknownCode = await DecideAsync((ids[0], "CONFIRM"), (ids[1], "MAYBE")))
+            await AssertProblemAsync(unknownCode, HttpStatusCode.BadRequest, null);
+        using (var unknown = await DecideAsync((ids[0], "CONFIRM"), (99999, "CONFIRM")))
+            await AssertProblemAsync(unknown, HttpStatusCode.NotFound, "urn:dsc:booklet:not-found");
+        foreach (var decision in new[] { "CONFIRM", "NOT_YET" })
+            using (var notPending = await DecideAsync((ids[0], "CONFIRM"), (inProgress, decision)))
+                await AssertProblemAsync(notPending, HttpStatusCode.Conflict, NotPending);
+
+        await AssertNothingConfirmedAsync(ids);
+    }
+
+    [Fact]
+    public async Task AFailureHalfwayLeavesNothingDone()
+    {
+        var ids = await PendingOfOthersAsync(2);
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
+            CREATE FUNCTION fail_notification() RETURNS trigger LANGUAGE plpgsql AS
+                $$ BEGIN RAISE EXCEPTION 'fallo provocado'; END $$;
+            CREATE TRIGGER fail_notification BEFORE INSERT ON notification
+                FOR EACH ROW WHEN (NEW.recipient_person_id = {ids[
+                1
+            ]}) EXECUTE FUNCTION fail_notification();
+            """
+        );
+
+        using var response = await DecideAsync((ids[0], "CONFIRM"), (ids[1], "CONFIRM"));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await AssertNothingConfirmedAsync(ids);
+        Assert.Empty(await NotificationsAsync(ids[0], Granted));
+    }
+
+    [Fact]
+    public async Task OfTwoSimultaneousConfirmationsInOppositeOrderOnlyOneSucceeds()
+    {
+        var ids = await PendingOfOthersAsync(2);
+        AsManager();
+
+        var responses = await CompeteForBookletAsync(
+            ids[0],
+            () => PostDecisionsAsync((ids[0], "CONFIRM"), (ids[1], "CONFIRM")),
+            () => PostDecisionsAsync((ids[1], "CONFIRM"), (ids[0], "CONFIRM"))
+        );
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        await AssertProblemAsync(
+            Assert.Single(responses, r => r.StatusCode != HttpStatusCode.OK),
+            HttpStatusCode.Conflict,
+            NotPending
+        );
+        foreach (var id in ids)
+        {
+            Assert.Single((await HistoryAsync(id)).Levels);
+            Assert.Single(await NotificationsAsync(id, Granted));
+        }
+    }
+
+    [Fact]
+    public async Task ALevelAlreadyCurrentIsKeptWithItsOriginAndTheUsesAreRecordedOnIt()
+    {
+        await ApproveAsync(Recent, Tierra, Equipos);
+        var booklet = await ApprovedThirdAsync(Tierra, Equipos);
+        // Tierra ya figura como usada en ese mismo nivel.
+        await UseInLevelAsync(Tierra, "IM I-II");
+
+        await ConfirmedAsync(booklet.Id);
+
+        var history = await HistoryAsync(ana);
+        var level = Assert.Single(history.Levels);
+        Assert.Equal(("2024-03-01", "MANUAL_REGISTRATION"), (level.GrantedOn, level.Origin));
+        Assert.All(
+            history.Modules,
+            m => Assert.Equal(new UseItem("IM I-II", "2027-03-06"), m.UsedInLevel)
+        );
+        Assert.Equal(
+            2,
+            await ScalarAsync("SELECT count(*) AS \"Value\" FROM voluntary_module_use")
+        );
+        AsManager();
+        var closed = await GetAsync<ClosedBooklet>($"{Booklets}/{booklet.Id}");
+        Assert.Equal(Eva, closed.Closure!.ClosedBy.PersonId);
+        Assert.Single(await NotificationsAsync(ana, Granted));
+    }
+
+    private void AsManager() => Authenticate(Eva, TrainingManager, GrantingUser);
+
+    private Task<HttpResponseMessage> DecideAsync(params (long Id, string Decision)[] decisions)
+    {
+        AsManager();
+        return PostDecisionsAsync(decisions);
+    }
+
+    private Task<HttpResponseMessage> PostDecisionsAsync(
+        params (long Id, string Decision)[] decisions
+    ) =>
+        client.PostAsJsonAsync(
+            Confirmations,
+            new
+            {
+                decisions = decisions.Select(d => new { bookletId = d.Id, decision = d.Decision }),
+            }
+        );
+
+    private async Task ConfirmedAsync(long bookletId)
+    {
+        using var response = await DecideAsync((bookletId, "CONFIRM"));
+        var result = await ReadAsync<Result>(response, HttpStatusCode.OK);
+        Assert.Equal([bookletId], result.ConfirmedBookletIds);
+    }
+
+    private async Task<long[]> PendingIdsAsync()
+    {
+        AsManager();
+        return [.. (await GetAsync<PendingItem[]>(Pending)).Select(p => p.BookletId).Order()];
+    }
+
+    private async Task<History> HistoryAsync(long personId)
+    {
+        Authenticate(personId);
+        return await GetAsync<History>("/api/v1/me/training-history");
+    }
+
+    private async Task AssertNothingConfirmedAsync(long[] bookletIds)
+    {
+        Assert.Equal(bookletIds, await PendingIdsAsync());
+        foreach (var id in bookletIds)
+            Assert.Empty((await HistoryAsync(id)).Levels);
+    }
+
+    /// <summary>Cuadernillo de Ana con el tercer envío aprobado y esos módulos presentados.</summary>
+    private async Task<BookletItem> ApprovedThirdAsync(params long[] moduleIds)
+    {
+        var booklet = await ReadyForThirdAsync();
+        await ReviewedAsync(await ThirdAsync(booklet.Id, 1, moduleIds), "APPROVED");
+        return await BookletAsync(booklet.Id);
+    }
+
+    /// <summary>Cuadernillos de otros dirigentes, sin asesor vigente, con el tercer envío de Beto aprobado.</summary>
+    private async Task<long[]> PendingOfOthersAsync(int count)
+    {
+        var ids = await LoadAsync(Hugo, count, "THIRD_SUBMISSION_APPROVED");
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            WITH third AS (
+                INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
+                SELECT id, 3, 1, 'APPROVED', now(), {beto} FROM unnest({ids}) AS id
+                RETURNING id
+            ), review AS (
+                INSERT INTO submission_review (submission_id, reviewer_person_id, finished_at)
+                SELECT id, {Hugo}, now() FROM third
+            )
+            INSERT INTO submission_module_check (submission_id, as_of) SELECT id, DATE '2027-03-01' FROM third
+            """
+        );
+        return ids;
+    }
+}
