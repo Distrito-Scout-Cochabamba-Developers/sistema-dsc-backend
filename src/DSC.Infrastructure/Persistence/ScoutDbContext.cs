@@ -97,6 +97,10 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<Advisory> Advisories => Set<Advisory>();
     public DbSet<AdvisoryChange> AdvisoryChanges => Set<AdvisoryChange>();
 
+    // Comisión Revisora (#261)
+    public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
+        Set<ReviewCommissionMembership>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 

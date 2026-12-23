@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceListRepository, AttendanceListRepository>();
         services.AddScoped<ILeaderBranchQuery, LeaderBranchQuery>();
         services.AddScoped<IPriorModuleRecordRepository, PriorModuleRecordRepository>();
+        services.AddScoped<IReviewCommissionRepository, ReviewCommissionRepository>();
         services.AddScoped<ILeaderSearchQuery, LeaderSearchQuery>();
         services.AddScoped<ILeaderTrainingLevelRepository, LeaderTrainingLevelRepository>();
         services.AddScoped<ITrainingHistoryReadModel, TrainingHistoryReadModel>();
@@ -74,6 +75,10 @@ public static class DependencyInjection
             sp.GetRequiredService<AccountInvitationDelivery>()
         );
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        services.TryAddSingleton(sp =>
+            KeyDateOptions.From(sp.GetRequiredService<IConfiguration>())
+        );
 
         // Almacenamiento de archivos en disco (sección FileStorage); se valida al resolver IFileStorage.
         services.TryAddSingleton(sp =>
