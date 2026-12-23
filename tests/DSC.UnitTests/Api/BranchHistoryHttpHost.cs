@@ -156,9 +156,9 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
     protected Task<long> ScalarAsync(string sql) =>
         db.Database.SqlQueryRaw<long>(sql).SingleAsync();
 
-    protected void Authenticate(long? personId, string role = "SCOUT_LEADER")
+    protected void Authenticate(long? personId, string role = "SCOUT_LEADER", long userId = 1)
     {
-        var claims = new List<Claim> { new("roles", role), new("sub", "1") };
+        var claims = new List<Claim> { new("roles", role), new("sub", userId.ToString()) };
         if (personId is not null)
             claims.Add(new Claim("personId", personId.Value.ToString()));
         var token = new JwtSecurityToken(
@@ -178,11 +178,12 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
         string branchCode = "SCOUTS",
         string startDate = "2020-03-01",
         string? endDate = null,
-        bool isPrimary = true
+        bool isPrimary = true,
+        long? scoutGroupId = null
     ) =>
         new
         {
-            scoutGroupId = groupId,
+            scoutGroupId = scoutGroupId ?? groupId,
             branchCode,
             positionId = leaderPositionId,
             startDate,
