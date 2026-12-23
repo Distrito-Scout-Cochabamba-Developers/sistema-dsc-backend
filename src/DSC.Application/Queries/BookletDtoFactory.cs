@@ -71,24 +71,13 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, 
     {
         if (booklet.KeyDates is not { } dates)
             return null;
-        var today = clock.GetBoliviaToday();
-        return new BookletKeyDatesDto(
-            dates.StartDate,
-            Dto(KeyDateProgress.ForCycleEnd(dates.CycleEnd, today, rules.DueSoonDays)),
-            Dto(Submission(dates.SecondSubmission, number: 2)),
-            Dto(Submission(dates.ThirdSubmission, number: 3))
+        return BookletKeyDatesDto.From(
+            dates,
+            booklet.FirstSubmittedOn(2),
+            booklet.FirstSubmittedOn(3),
+            clock.GetBoliviaToday(),
+            rules.DueSoonDays
         );
-
-        KeyDateProgress Submission(DateOnly date, int number) =>
-            KeyDateProgress.ForSubmission(
-                date,
-                booklet.FirstSubmittedOn(number),
-                today,
-                rules.DueSoonDays
-            );
-
-        static KeyDateDto Dto(KeyDateProgress progress) =>
-            new(progress.Date, progress.Status.ToCode(), progress.IsOverdue);
     }
 
     private DeadlineRulesDto DeadlineRules(string levelCode, string? branchCode) =>
