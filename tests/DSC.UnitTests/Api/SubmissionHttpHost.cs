@@ -17,7 +17,8 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
     protected const string XlsxType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     protected static readonly byte[] PdfBytes = "%PDF-1.7\ncuadernillo de prueba"u8.ToArray();
-    protected static readonly byte[] ZipBytes = [0x50, 0x4B, 0x03, 0x04, 0x14, 0, 0, 0, 8, 0];
+    protected static readonly byte[] DocxBytes = OoxmlFiles.Docx();
+    protected static readonly byte[] XlsxBytes = OoxmlFiles.Xlsx();
 
     private readonly string root = Path.Combine(
         Path.GetTempPath(),
@@ -51,7 +52,7 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
     protected sealed record Part(string Field, string Name, string Type, byte[] Content);
 
     protected static readonly Part Pdf = new("booklet", "cuadernillo.pdf", PdfType, PdfBytes);
-    protected static readonly Part Excel = new("programCycle", "ciclo.xlsx", XlsxType, ZipBytes);
+    protected static readonly Part Excel = new("programCycle", "ciclo.xlsx", XlsxType, XlsxBytes);
 
     protected int StoredFiles => Directory.Exists(root) ? Directory.GetFiles(root).Length : 0;
 

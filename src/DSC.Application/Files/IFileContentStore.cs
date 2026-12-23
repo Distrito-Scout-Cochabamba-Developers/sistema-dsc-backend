@@ -9,8 +9,10 @@ public interface IFileContentStore
     /// <remarks>Si la escritura falla no queda nada guardado.</remarks>
     Task<string> SaveAsync(Stream content, CancellationToken cancellationToken = default);
 
+    /// <returns>Un stream que admite búsqueda.</returns>
     /// <exception cref="KeyNotFoundException">No hay contenido para la clave.</exception>
     Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken = default);
 
+    /// <remarks>Falla si el contenido existe y no se puede borrar; si no existe, no hace nada.</remarks>
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 }

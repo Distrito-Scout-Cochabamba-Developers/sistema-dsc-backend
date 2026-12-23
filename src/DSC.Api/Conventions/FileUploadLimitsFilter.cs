@@ -17,16 +17,13 @@ public sealed class FileUploadLimitsFilter(FileStorageOptions options) : IResour
     public const long MultipartOverheadBytes = 1024 * 1024;
 
     public void OnResourceExecuting(ResourceExecutingContext context) =>
-        Apply(context, options.MaxFileSizeBytes + MultipartOverheadBytes);
+        Apply(context, options.MaxFileSizeBytes + MultipartOverheadBytes, options.MaxFileSizeBytes);
 
-    internal static void Apply(ResourceExecutingContext context, long limit)
+    internal static void Apply(ResourceExecutingContext context, long limit, long maxFileSizeBytes)
     {
         // Al leer el formulario, MVC convertiría el corte del servidor en un 400.
         if (context.HttpContext.Request.ContentLength > limit)
-            throw new BadHttpRequestException(
-                "La petición supera el tamaño máximo permitido.",
-                StatusCodes.Status413PayloadTooLarge
-            );
+            throw new UploadTooLargeException(maxFileSizeBytes);
 
         var features = context.HttpContext.Features;
 
@@ -45,6 +42,14 @@ public sealed class FileUploadLimitsFilter(FileStorageOptions options) : IResour
     public void OnResourceExecuted(ResourceExecutedContext context) { }
 }
 
+/// <summary>413 de una petición de subida completa; su mensaje indica también el límite por archivo.</summary>
+public sealed class UploadTooLargeException(long maxFileSizeBytes)
+    : BadHttpRequestException(
+        "La petición supera el tamaño máximo permitido. "
+            + $"Cada archivo puede pesar hasta {maxFileSizeBytes / (1024 * 1024)} MB.",
+        StatusCodes.Status413PayloadTooLarge
+    );
+
 /// <summary>
 /// Límites de una petición con varios archivos: el tope por archivo lo comprueba la recepción de cada uno; aquí
 /// solo se acota el cuerpo completo.
@@ -58,7 +63,8 @@ public sealed class MultiFileUploadLimitsFilter(FileStorageOptions options) : IR
         FileUploadLimitsFilter.Apply(
             context,
             options.MaxFileSizeBytes * MaxFullSizeFiles
-                + FileUploadLimitsFilter.MultipartOverheadBytes
+                + FileUploadLimitsFilter.MultipartOverheadBytes,
+            options.MaxFileSizeBytes
         );
 
     public void OnResourceExecuted(ResourceExecutedContext context) { }

@@ -20,10 +20,12 @@ public enum FileSignature
 /// Tipo de archivo admisible: sus extensiones, los Content-Type que lo declaran y la firma binaria que
 /// debe tener el contenido. Los tres deben coincidir para aceptar un archivo.
 /// </summary>
+/// <param name="OoxmlMainPart">Content-Type de la parte principal si es un documento OOXML.</param>
 public sealed record AllowedFileType(
     IReadOnlyList<string> Extensions,
     IReadOnlyList<string> ContentTypes,
-    FileSignature Signature
+    FileSignature Signature,
+    string? OoxmlMainPart = null
 )
 {
     /// <summary>Bytes iniciales suficientes para comprobar cualquier <see cref="FileSignature"/>.</summary>
@@ -40,6 +42,10 @@ public sealed record AllowedFileType(
             FileSignature.Jpeg => header.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }),
             _ => false,
         };
+
+    /// <param name="content">Contenido completo; debe admitir búsqueda.</param>
+    public bool MatchesStructure(Stream content) =>
+        OoxmlMainPart is null || OoxmlPackage.HasMainPart(content, OoxmlMainPart);
 }
 
 /// <summary>
@@ -57,13 +63,15 @@ public static class FileTypes
     public static readonly AllowedFileType Word = new(
         [".docx"],
         ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-        FileSignature.Zip
+        FileSignature.Zip,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
     );
 
     public static readonly AllowedFileType Excel = new(
         [".xlsx"],
         ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
-        FileSignature.Zip
+        FileSignature.Zip,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
     );
 
     public static readonly AllowedFileType Png = new([".png"], ["image/png"], FileSignature.Png);

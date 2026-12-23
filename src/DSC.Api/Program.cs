@@ -254,7 +254,7 @@ public partial class Program
                         );
                     }
 
-                    dbContext.Database.Migrate();
+                    dbContext.MigrateAndReloadTypes();
                 }
                 catch (Exception ex)
                 {

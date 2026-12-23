@@ -131,6 +131,7 @@ public class FilePurposeTests
                 )
                 .Build()
         );
+        services.AddLogging();
         services.AddApplication();
         services.AddInfrastructure();
         services.AddFilePurpose(new FilePurpose("ACTAS", [FileTypes.Pdf]));

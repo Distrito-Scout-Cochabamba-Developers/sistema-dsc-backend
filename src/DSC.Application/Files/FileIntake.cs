@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace DSC.Application.Files;
 
@@ -22,7 +23,8 @@ public sealed class FileIntake(
     IFileAssetRepository files,
     IUserRepository users,
     IFilePurposeRegistry purposes,
-    FileIntakeOptions options
+    FileIntakeOptions options,
+    ILogger<FileIntake> logger
 ) : IFileStorage, IFileReceiver
 {
     private const int MaxNameLength = 255;
@@ -51,7 +53,7 @@ public sealed class FileIntake(
         }
         catch
         {
-            await contents.DeleteAsync(received.StorageKey, CancellationToken.None);
+            await DeleteOrLogAsync(received.StorageKey);
             throw;
         }
         return await ToStoredFileAsync(asset, cancellationToken);
@@ -81,7 +83,7 @@ public sealed class FileIntake(
             throwOnEndOfStream: false,
             cancellationToken
         );
-        var normalizedContentType = filePurpose.Validate(
+        var type = filePurpose.Validate(
             Path.GetExtension(name),
             contentType,
             header.AsSpan(0, headerLength)
@@ -89,10 +91,11 @@ public sealed class FileIntake(
 
         using var measured = new MeasuringStream(content, header[..headerLength], maxBytes);
         var key = await contents.SaveAsync(measured, cancellationToken);
+        await EnsureStructureAsync(key, type, cancellationToken);
         return new ReceivedFile(
             key,
             name,
-            normalizedContentType,
+            FilePurpose.NormalizeContentType(contentType),
             filePurpose.Code,
             measured.Size,
             measured.Hash(),
@@ -108,11 +111,53 @@ public sealed class FileIntake(
             if (!await files.IsRegisteredAsync(file.StorageKey, CancellationToken.None))
                 await contents.DeleteAsync(file.StorageKey, CancellationToken.None);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Sin poder comprobarlo es preferible un archivo huérfano que uno perdido.
+            LogNotDiscarded(ex, file.StorageKey);
         }
     }
+
+    /// <summary>
+    /// Se comprueba sobre lo guardado porque el índice de un ZIP está al final y el contenido recibido puede no
+    /// admitir búsqueda.
+    /// </summary>
+    private async Task EnsureStructureAsync(
+        string key,
+        AllowedFileType type,
+        CancellationToken cancellationToken
+    )
+    {
+        if (type.OoxmlMainPart is null)
+            return;
+        try
+        {
+            await using var saved = await contents.OpenReadAsync(key, cancellationToken);
+            if (!type.MatchesStructure(saved))
+                throw new InvalidFileException(FilePurpose.ContentMismatchMessage);
+        }
+        catch
+        {
+            await DeleteOrLogAsync(key);
+            throw;
+        }
+    }
+
+    /// <summary>No lanza, para no ocultar el error que llevó a borrar los bytes.</summary>
+    private async Task DeleteOrLogAsync(string storageKey)
+    {
+        try
+        {
+            await contents.DeleteAsync(storageKey, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            LogNotDiscarded(ex, storageKey);
+        }
+    }
+
+    private void LogNotDiscarded(Exception ex, string storageKey) =>
+        logger.LogError(ex, "No se pudo descartar el archivo guardado {StorageKey}.", storageKey);
 
     public async Task<StoredFile?> FindAsync(
         long fileId,

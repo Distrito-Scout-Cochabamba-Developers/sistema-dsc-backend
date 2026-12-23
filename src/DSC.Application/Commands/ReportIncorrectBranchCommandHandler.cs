@@ -6,6 +6,9 @@ using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
 
+/// <param name="BranchCode">Rama que vio el asesor al indicar que no es correcta.</param>
+public sealed record ReportIncorrectBranchRequest(string? BranchCode);
+
 /// <summary>El asesor indica que la rama actual del dirigente no es correcta antes del primer envío.</summary>
 public class ReportIncorrectBranchCommandHandler(
     IBookletRepository booklets,
@@ -16,7 +19,12 @@ public class ReportIncorrectBranchCommandHandler(
     TimeProvider clock
 )
 {
-    public Task HandleAsync(long bookletId, CancellationToken cancellationToken = default)
+    /// <exception cref="BranchMismatchException">409: la rama actual ya no es la que vio el asesor.</exception>
+    public Task HandleAsync(
+        long bookletId,
+        ReportIncorrectBranchRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         var advisorId = currentUser.PersonId ?? throw new ResourceAccessDeniedException();
         return unitOfWork.ExecuteInTransactionAsync(
@@ -27,8 +35,12 @@ public class ReportIncorrectBranchCommandHandler(
                     ?? throw new BookletNotFoundException();
                 if (!booklet.IsAdvisedBy(advisorId))
                     throw new ResourceAccessDeniedException();
+                if (string.IsNullOrWhiteSpace(request.BranchCode))
+                    throw new RequestValidationException("Indica la rama que no es correcta.");
 
                 var branch = await branches.GetCurrentAsync(booklet.LeaderPersonId, ct);
+                if (request.BranchCode != branch.Code)
+                    throw new BranchMismatchException();
                 if (booklet.IsBranchUpdatePending(branch.Id))
                     return false;
 

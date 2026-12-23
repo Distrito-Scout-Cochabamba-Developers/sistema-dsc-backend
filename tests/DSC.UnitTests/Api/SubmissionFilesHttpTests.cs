@@ -52,6 +52,8 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
             { "cuadernillo", "urn:dsc:submission:missing-file", ["excel"] },
             { "Cuadernillo", null, ["word-as-booklet", "excel"] },
             { "Ciclo de programa", null, ["pdf", "pdf-as-cycle"] },
+            { "Ciclo de programa", null, ["pdf", "word-renamed-as-cycle"] },
+            { "Ciclo de programa", null, ["pdf", "truncated-cycle"] },
             { "Anexo", null, ["pdf", "excel", "excel-as-attachment"] },
         };
 
@@ -78,9 +80,11 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
         {
             "pdf" => Pdf,
             "excel" => Excel,
-            "word-as-booklet" => new("booklet", "cuadernillo.docx", DocxType, ZipBytes),
+            "word-as-booklet" => new("booklet", "cuadernillo.docx", DocxType, DocxBytes),
+            "word-renamed-as-cycle" => Excel with { Content = DocxBytes },
+            "truncated-cycle" => Excel with { Content = XlsxBytes[..^30] },
             "pdf-as-cycle" => new("programCycle", "ciclo.pdf", PdfType, PdfBytes),
-            _ => new("attachments", "anexo.xlsx", XlsxType, ZipBytes),
+            _ => new("attachments", "anexo.xlsx", XlsxType, XlsxBytes),
         };
 
     [Theory]
@@ -123,6 +127,7 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
         );
 
         await AssertProblemAsync(response, HttpStatusCode.RequestEntityTooLarge, null);
+        Assert.Contains("1 MB", await DetailAsync(response));
         await AssertNothingStoredAsync();
     }
 
@@ -208,7 +213,7 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
     {
         Authenticate(beto);
         var cycle = purpose == "SUBMISSION_PROGRAM_CYCLE";
-        var content = new ByteArrayContent(cycle ? ZipBytes : PdfBytes);
+        var content = new ByteArrayContent(cycle ? XlsxBytes : PdfBytes);
         content.Headers.ContentType = new MediaTypeHeaderValue(cycle ? XlsxType : PdfType);
         using var form = new MultipartFormDataContent
         {

@@ -41,7 +41,7 @@ public sealed class BranchUpdatePendingException()
 /// <summary>409 <c>urn:dsc:submission:branch-mismatch</c>.</summary>
 public sealed class BranchMismatchException()
     : InvalidOperationException(
-        "La rama confirmada no es la rama actual del dirigente. Revísala y confírmala de nuevo."
+        "La rama indicada no es la rama actual del dirigente. Revísala e inténtalo de nuevo."
     );
 
 /// <summary>409 <c>urn:dsc:submission:branch-already-confirmed</c>.</summary>

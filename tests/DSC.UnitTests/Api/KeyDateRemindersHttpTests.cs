@@ -1,4 +1,8 @@
+using System.Net;
+using System.Net.Http.Json;
 using DSC.Api.BackgroundJobs;
+using DSC.Application.Interfaces;
+using DSC.Application.Notifications;
 using DSC.UnitTests.Application;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,12 +19,37 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
     private const string DueSoon = "KEY_DATE_DUE_SOON";
     private const string Overdue = "KEY_DATE_OVERDUE";
 
+    /// <summary>Corre antes de publicar cada recordatorio.</summary>
+    private Func<NotificationMessage, long, Task> beforeReminder = (_, _) => Task.CompletedTask;
+
+    private sealed class HookedPublisher(
+        KeyDateRemindersHttpTests test,
+        INotificationPublisher inner
+    ) : INotificationPublisher
+    {
+        public async Task PublishAsync(
+            NotificationMessage message,
+            IReadOnlyCollection<long> recipientPersonIds,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (message.Type is DueSoon or Overdue)
+                foreach (var personId in recipientPersonIds)
+                    await test.beforeReminder(message, personId);
+            await inner.PublishAsync(message, recipientPersonIds, cancellationToken);
+        }
+    }
+
     protected override void Configure(WebApplicationBuilder builder)
     {
         base.Configure(builder);
         builder.Services.AddSingleton(sp =>
             ActivatorUtilities.CreateInstance<DailyAlertRunner>(sp, builder.Services)
         );
+        builder.Services.AddScoped<INotificationPublisher>(sp => new HookedPublisher(
+            this,
+            ActivatorUtilities.CreateInstance<NotificationPublisher>(sp)
+        ));
     }
 
     [Fact]
@@ -151,6 +180,80 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
         Assert.Equal([DueSoon], await ReminderTypesAsync(Carla));
     }
 
+    [Fact]
+    public async Task AnAdvisoryThatEndsDuringTheRunNoLongerRemindsTheFormerAdvisor()
+    {
+        await BookletWithFirstSubmissionAsync();
+        var second = await DorasBookletWithFirstSubmissionAsync();
+        var ended = false;
+        beforeReminder = async (_, _) =>
+        {
+            if (ended)
+                return;
+            ended = true;
+            await ActAsync(Dora, second.Advisory!.Id, "terminate", new { });
+        };
+
+        await RunOnAsync(new(2027, 4, 10));
+
+        Assert.Equal([DueSoon], await ReminderTypesAsync(Dora));
+        Assert.Contains("Ana Ficticia", Assert.Single(await RemindersAsync(beto)).Text);
+    }
+
+    [Fact]
+    public async Task AFailedReminderLeavesNoneOfItsBookletAndDoesNotStopTheOthers()
+    {
+        await BookletWithFirstSubmissionAsync();
+        await DorasBookletWithFirstSubmissionAsync();
+        beforeReminder = (message, personId) =>
+            personId == beto && message.Text.Contains("Ana Ficticia")
+                ? throw new InvalidOperationException("Fallo al publicar.")
+                : Task.CompletedTask;
+
+        await RunOnAsync(new(2027, 4, 10));
+
+        Assert.Empty(await RemindersAsync(ana));
+        Assert.Equal([DueSoon], await ReminderTypesAsync(Dora));
+        Assert.Contains("Dora Ficticia", Assert.Single(await RemindersAsync(beto)).Text);
+
+        beforeReminder = (_, _) => Task.CompletedTask;
+        await RunOnAsync(new(2027, 4, 11));
+
+        Assert.Equal([DueSoon], await ReminderTypesAsync(ana));
+        Assert.Equal([DueSoon], await ReminderTypesAsync(Dora));
+        Assert.Equal([DueSoon, DueSoon], await ReminderTypesAsync(beto));
+    }
+
+    [Fact]
+    public async Task TheDayAfterInUtcIsStillTheDueDateInBolivia()
+    {
+        await BookletWithFirstSubmissionAsync();
+        await RunOnAsync(new(2027, 4, 10));
+
+        // 02:00 UTC del 18 de abril = 22:00 del 17, el día del vencimiento, en Bolivia.
+        await RunAtAsync(new(2027, 4, 18, 2, 0, 0, TimeSpan.Zero));
+        Assert.Equal([DueSoon], await ReminderTypesAsync(ana));
+        Assert.Equal([DueSoon], await ReminderTypesAsync(beto));
+
+        await RunOnAsync(new(2027, 4, 18));
+        Assert.Equal([DueSoon, Overdue], await ReminderTypesAsync(ana));
+    }
+
+    /// <summary>Otro cuadernillo asesorado por Beto, con las mismas fechas y un id posterior.</summary>
+    private async Task<BookletItem> DorasBookletWithFirstSubmissionAsync()
+    {
+        Authenticate(Dora);
+        await CreateAsync(Write("CUBS"));
+        using var response = await client.PostAsJsonAsync(
+            MyBooklets,
+            new { advisorPersonId = beto }
+        );
+        var booklet = await ReadAsync<BookletItem>(response, HttpStatusCode.Created);
+        await ActAsync(beto, booklet.Advisory!.Id, "accept");
+        await SubmittedAsync(booklet.Id);
+        return booklet;
+    }
+
     private async Task<BookletItem> BookletWithFirstSubmissionAsync()
     {
         var booklet = await AdvisedBookletAsync();
@@ -159,9 +262,12 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
     }
 
     /// <summary>Corre el proceso diario a las 06:00 de Bolivia.</summary>
-    private Task RunOnAsync(DateOnly day)
+    private Task RunOnAsync(DateOnly day) =>
+        RunAtAsync(new(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero));
+
+    private Task RunAtAsync(DateTimeOffset instant)
     {
-        now = new(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
+        now = instant;
         return app.Services.GetRequiredService<DailyAlertRunner>().RunAsync(CancellationToken.None);
     }
 
