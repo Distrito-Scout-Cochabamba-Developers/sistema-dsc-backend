@@ -74,6 +74,16 @@ public sealed class DiskFileContentStoreTests : IDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => store.OpenReadAsync(key));
     }
 
+    [Fact]
+    public async Task DeleteAsync_FailsWhenTheContentCannotBeDeletedButNotWhenItIsMissing()
+    {
+        await Store().DeleteAsync("ausente");
+        Directory.CreateDirectory(Path.Combine(root, "carpeta"));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store().DeleteAsync("carpeta"));
+        await Store().DeleteAsync("ausente");
+    }
+
     [Theory]
     [InlineData("0123456789abcdef0123456789abcdef")]
     [InlineData("../fuera")]

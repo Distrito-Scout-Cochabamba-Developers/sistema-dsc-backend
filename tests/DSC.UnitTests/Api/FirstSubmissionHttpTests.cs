@@ -22,7 +22,7 @@ public class FirstSubmissionHttpTests(RequirementsPostgres postgres) : Submissio
             1,
             Pdf,
             Excel,
-            new Part("attachments", "informe.docx", DocxType, ZipBytes),
+            new Part("attachments", "informe.docx", DocxType, DocxBytes),
             new Part("attachments", "entrevista.pdf", PdfType, PdfBytes)
         );
         var made = await ReadAsync<SubmissionItem>(response, HttpStatusCode.Created);

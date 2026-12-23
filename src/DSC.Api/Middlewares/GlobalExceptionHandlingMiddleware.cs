@@ -1,4 +1,5 @@
 using System.Net;
+using DSC.Api.Conventions;
 using DSC.Application.Queries;
 using DSC.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
@@ -109,6 +110,12 @@ public class GlobalExceptionHandlingMiddleware(
                 HttpStatusCode.BadRequest,
                 "Solicitud Inválida",
                 validationEx.Message
+            ),
+
+            UploadTooLargeException uploadEx => (
+                HttpStatusCode.RequestEntityTooLarge,
+                "Archivo Demasiado Grande",
+                uploadEx.Message
             ),
 
             BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (

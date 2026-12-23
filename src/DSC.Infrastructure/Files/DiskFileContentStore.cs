@@ -75,7 +75,11 @@ public sealed class DiskFileContentStore : IFileContentStore
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
-        TryDelete(ResolvePath(root, key));
+        try
+        {
+            File.Delete(ResolvePath(root, key));
+        }
+        catch (DirectoryNotFoundException) { }
         return Task.CompletedTask;
     }
 
