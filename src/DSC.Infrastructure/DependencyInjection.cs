@@ -57,9 +57,20 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceListRepository, AttendanceListRepository>();
         services.AddScoped<ILeaderBranchQuery, LeaderBranchQuery>();
         services.AddScoped<IPriorModuleRecordRepository, PriorModuleRecordRepository>();
+        services.AddScoped<IReviewCommissionRepository, ReviewCommissionRepository>();
         services.AddScoped<ILeaderSearchQuery, LeaderSearchQuery>();
         services.AddScoped<ILeaderTrainingLevelRepository, LeaderTrainingLevelRepository>();
         services.AddScoped<ITrainingHistoryReadModel, TrainingHistoryReadModel>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IBookletRepository, BookletRepository>();
+        services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+        services.AddScoped<IAdvisoryRepository, AdvisoryRepository>();
+        services.AddScoped<IReviewAssignmentRepository, ReviewAssignmentRepository>();
+        services.AddScoped<IReviewerCandidateQuery, ReviewerCandidateQuery>();
+        services.AddScoped<IRoleHolderQuery, RoleHolderQuery>();
+        services.AddScoped<IEligibleTrainingAdvisorQuery, EligibleTrainingAdvisorQuery>();
+        services.AddScoped<IBookletKeyDatesQuery, BookletKeyDatesQuery>();
+        services.AddScoped<IReviewCommissionCandidateQuery, ReviewCommissionCandidateQuery>();
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AccountActivation>();
@@ -71,6 +82,13 @@ public static class DependencyInjection
             sp.GetRequiredService<AccountInvitationDelivery>()
         );
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        services.TryAddSingleton(sp =>
+            KeyDateOptions.From(sp.GetRequiredService<IConfiguration>())
+        );
+        services.TryAddSingleton(sp =>
+            ReviewCommissionOptionsLoader.From(sp.GetService<IConfiguration>())
+        );
 
         // Almacenamiento de archivos en disco (sección FileStorage); se valida al resolver IFileStorage.
         services.TryAddSingleton(sp =>

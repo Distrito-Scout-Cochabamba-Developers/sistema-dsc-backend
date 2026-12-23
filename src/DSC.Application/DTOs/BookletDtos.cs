@@ -1,0 +1,105 @@
+using DSC.Domain.Entities;
+using DSC.Domain.Enums;
+
+namespace DSC.Application.DTOs;
+
+/// <summary>Cuerpo para iniciar un cuadernillo o elegir otro Asesor Personal de Formación.</summary>
+public record class ChooseAdvisorDto(long? AdvisorPersonId);
+
+public record class TerminateAdvisoryDto(string? Reason);
+
+public record class AdvisoryChangeDto(
+    string Status,
+    PersonRefDto ChangedBy,
+    DateTime ChangedAt,
+    string? Reason
+);
+
+/// <param name="Changes">Historial en orden cronológico, desde la solicitud.</param>
+public record class AdvisoryDto(
+    long Id,
+    long BookletId,
+    PersonRefDto Leader,
+    PersonRefDto Advisor,
+    string LevelCode,
+    string Status,
+    DateTime RequestedAt,
+    IReadOnlyList<AdvisoryChangeDto> Changes
+)
+{
+    public static AdvisoryDto From(Advisory advisory) =>
+        new(
+            advisory.Id,
+            advisory.BookletId,
+            PersonRefDto.From(advisory.Booklet.Leader),
+            PersonRefDto.From(advisory.Advisor),
+            advisory.Booklet.TrainingLevel.Code,
+            advisory.Status.ToCode(),
+            advisory.RequestedAt,
+            advisory
+                .Changes.OrderBy(change => change.ChangedAt)
+                .ThenBy(change => change.Id)
+                .Select(change => new AdvisoryChangeDto(
+                    change.Status.ToCode(),
+                    PersonRefDto.From(change.ChangedBy),
+                    change.ChangedAt,
+                    change.Reason
+                ))
+                .ToArray()
+        );
+}
+
+/// <param name="Overdue">Venció sin cumplirse a tiempo; sigue en true aunque se haya entregado después.</param>
+public record class KeyDateDto(DateOnly Date, string Status, bool Overdue);
+
+public record class BookletKeyDatesDto(
+    DateOnly StartDate,
+    KeyDateDto CycleEnd,
+    KeyDateDto SecondSubmission,
+    KeyDateDto ThirdSubmission
+);
+
+/// <param name="RoversDeadlineMeeting">Solo cuando aún no se conoce la rama.</param>
+public record class DeadlineRulesDto(
+    int DeadlineMeeting,
+    int? RoversDeadlineMeeting,
+    int MeetingsPerCycle,
+    int Cycles,
+    int SecondSubmissionDays,
+    int ThirdSubmissionYears
+);
+
+/// <param name="Available">False si el envío todavía no se puede hacer en el sistema.</param>
+public record class NextSubmissionDto(int Number, int Version, bool Available);
+
+public record class BookletSubmissionDto(int Number, int Version, string Status);
+
+/// <param name="Branch">Rama confirmada en el primer envío.</param>
+/// <param name="Advisory">Solicitud o vínculo más reciente, en cualquier estado.</param>
+/// <param name="Reviewer">Revisor vigente, aunque todavía no haya aceptado.</param>
+public record class BookletDto(
+    long Id,
+    PersonRefDto Leader,
+    string LevelCode,
+    string LevelName,
+    string Status,
+    DateTime StartedAt,
+    BranchDto? Branch,
+    BranchDto? LeaderCurrentBranch,
+    bool BranchUpdatePending,
+    AdvisoryDto? Advisory,
+    PersonRefDto? Reviewer,
+    DeadlineRulesDto DeadlineRules,
+    BookletKeyDatesDto? KeyDates,
+    NextSubmissionDto? NextSubmission,
+    IReadOnlyList<BookletSubmissionDto> Submissions
+);
+
+public record class BookletStartDto(
+    bool CanStart,
+    string? LevelCode,
+    string? LevelName,
+    string? BlockedReason
+);
+
+public record class MyBookletsDto(BookletStartDto Start, IReadOnlyList<BookletDto> Booklets);

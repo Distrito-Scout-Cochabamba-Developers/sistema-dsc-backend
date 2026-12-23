@@ -32,7 +32,7 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
     protected const string HistoryPath = "/api/v1/me/branch-history";
 
     // 02:00 UTC del 15 de junio = 22:00 del 14 de junio en Bolivia: "hoy" es el 14.
-    private static readonly DateTimeOffset Now = new(2026, 6, 15, 2, 0, 0, TimeSpan.Zero);
+    protected DateTimeOffset now = new(2026, 6, 15, 2, 0, 0, TimeSpan.Zero);
 
     private static readonly SymmetricSecurityKey Key = new(
         Encoding.UTF8.GetBytes("test-only-key-not-a-production-secret-1234567890")
@@ -64,12 +64,12 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
 
     protected sealed record HistoryItem(BranchItem? CurrentBranch, RecordItem[] Records);
 
-    private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
+    private sealed class HostClock(BranchHistoryHttpHost host) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => utcNow;
+        public override DateTimeOffset GetUtcNow() => host.now;
     }
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         dbLease = await postgres.CreateDatabase(seed: false);
         db = dbLease.Context;
@@ -84,10 +84,11 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
                 options.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api")))
             )
             .AddApplicationPart(typeof(BranchHistoryController).Assembly);
-        builder.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
+        builder.Services.AddSingleton<TimeProvider>(new HostClock(this));
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddApi();
+        Configure(builder);
         builder
             .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -117,7 +118,12 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
         client = new HttpClient { BaseAddress = new Uri(address) };
     }
 
-    public async Task DisposeAsync()
+    /// <summary>Otra conexión a la misma base, para simular una operación simultánea.</summary>
+    protected ScoutDbContext OpenDb() => postgres.Open(db.Database.GetConnectionString()!);
+
+    protected virtual void Configure(WebApplicationBuilder builder) { }
+
+    public virtual async Task DisposeAsync()
     {
         client.Dispose();
         await app.DisposeAsync();
@@ -147,11 +153,16 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
             );
     }
 
-    private Task<long> ScalarAsync(string sql) => db.Database.SqlQueryRaw<long>(sql).SingleAsync();
+    protected Task<long> ScalarAsync(string sql) =>
+        db.Database.SqlQueryRaw<long>(sql).SingleAsync();
 
-    protected void Authenticate(long? personId)
+    protected virtual void Authenticate(
+        long? personId,
+        string role = "SCOUT_LEADER",
+        long userId = 1
+    )
     {
-        var claims = new List<Claim> { new("roles", "SCOUT_LEADER"), new("sub", "1") };
+        var claims = new List<Claim> { new("roles", role), new("sub", userId.ToString()) };
         if (personId is not null)
             claims.Add(new Claim("personId", personId.Value.ToString()));
         var token = new JwtSecurityToken(
@@ -171,11 +182,12 @@ public abstract class BranchHistoryHttpHost(RequirementsPostgres postgres) : IAs
         string branchCode = "SCOUTS",
         string startDate = "2020-03-01",
         string? endDate = null,
-        bool isPrimary = true
+        bool isPrimary = true,
+        long? scoutGroupId = null
     ) =>
         new
         {
-            scoutGroupId = groupId,
+            scoutGroupId = scoutGroupId ?? groupId,
             branchCode,
             positionId = leaderPositionId,
             startDate,

@@ -6,11 +6,14 @@ namespace DSC.Application.Files;
 public sealed partial class FilePurpose
 {
     public const int MaxCodeLength = 50;
+    internal const string ContentMismatchMessage =
+        "El archivo no es de un tipo permitido o su contenido no corresponde a su extensión.";
 
     public FilePurpose(
         string code,
         IReadOnlyCollection<AllowedFileType> allowedTypes,
-        IFileAccessRule? accessRule = null
+        IFileAccessRule? accessRule = null,
+        bool allowsDirectUpload = true
     )
     {
         if (!CodePattern().IsMatch(code) || code.Length > MaxCodeLength)
@@ -26,6 +29,7 @@ public sealed partial class FilePurpose
         Code = code;
         AllowedTypes = allowedTypes;
         AccessRule = accessRule ?? UploaderOrPrivilegedRolesAccessRule.Default;
+        AllowsDirectUpload = allowsDirectUpload;
     }
 
     public string Code { get; }
@@ -33,9 +37,12 @@ public sealed partial class FilePurpose
 
     public IFileAccessRule AccessRule { get; }
 
-    /// <returns>El Content-Type normalizado.</returns>
+    /// <summary>False si el archivo solo puede entrar por la operación que lo usa, con sus propias reglas.</summary>
+    public bool AllowsDirectUpload { get; }
+
+    /// <returns>El tipo admitido al que corresponde el archivo.</returns>
     /// <exception cref="InvalidFileException">Extensión, Content-Type y firma no coinciden o no están permitidos.</exception>
-    public string Validate(string extension, string contentType, ReadOnlySpan<byte> header)
+    public AllowedFileType Validate(string extension, string contentType, ReadOnlySpan<byte> header)
     {
         var normalizedContentType = NormalizeContentType(contentType);
         var type = AllowedTypes.FirstOrDefault(t =>
@@ -43,10 +50,8 @@ public sealed partial class FilePurpose
             && t.ContentTypes.Contains(normalizedContentType)
         );
         if (type is null || !type.MatchesSignature(header))
-            throw new InvalidFileException(
-                "El archivo no es de un tipo permitido o su contenido no corresponde a su extensión."
-            );
-        return normalizedContentType;
+            throw new InvalidFileException(ContentMismatchMessage);
+        return type;
     }
 
     public static string NormalizeContentType(string? contentType) =>

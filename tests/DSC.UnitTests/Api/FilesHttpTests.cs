@@ -34,7 +34,7 @@ namespace DSC.UnitTests.Api;
 /// sobre un directorio temporal propio de cada caso y la regla de acceso del propósito de prueba
 /// (quien subió el archivo o <c>DISTRICT_DIRECTOR</c>). Usa PostgreSQL real con migraciones.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public sealed class FilesHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Purpose = "TEST_ACTAS";

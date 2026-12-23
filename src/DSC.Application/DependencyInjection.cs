@@ -2,7 +2,9 @@ using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.Files;
 using DSC.Application.Interfaces;
+using DSC.Application.Notifications;
 using DSC.Application.Queries;
+using DSC.Application.ReviewCommission;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -38,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<IFileStorage, FileIntake>();
+        services.AddScoped<IFileReceiver, FileIntake>();
         services.AddScoped<UploadFileCommandHandler>();
         services.AddScoped<DownloadFileQueryHandler>();
         services.AddScoped<IResourceAccessGuard, ResourceAccessGuard>();
@@ -62,6 +65,54 @@ public static class DependencyInjection
         services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
         services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();
         services.AddScoped<GetTrainingHistoryQueryHandler>();
+        services.AddScoped<ListEligibleTrainingAdvisorsQueryHandler>();
+
+        services.AddScoped<BookletAccess>();
+        services.AddScoped<BookletStartQuery>();
+        services.AddScoped<BookletDtoFactory>();
+        services.AddScoped<GetMyBookletsQueryHandler>();
+        services.AddScoped<GetBookletQueryHandler>();
+        services.AddScoped<StartBookletCommandHandler>();
+        services.AddScoped<AdvisoryRequester>();
+        services.AddScoped<RequestAdvisoryCommandHandler>();
+        services.AddScoped<AdvisoryTransition>();
+        services.AddScoped<AcceptAdvisoryCommandHandler>();
+        services.AddScoped<RejectAdvisoryCommandHandler>();
+        services.AddScoped<TerminateAdvisoryCommandHandler>();
+        services.AddScoped<ListMyAdvisoriesQueryHandler>();
+        services.AddScoped<ListAdvisoriesQueryHandler>();
+
+        services.AddScoped<LeaderBranchResolver>();
+        services.AddScoped<MakeSubmissionCommandHandler>();
+        services.AddScoped<ReportIncorrectBranchCommandHandler>();
+        services.AddScoped<WithdrawIncorrectBranchCommandHandler>();
+        services.AddScoped<CurrentBranchChange>();
+        services.AddScoped<ReviewSubmissionCommandHandler>();
+        services.AddScoped<ListSubmissionsQueryHandler>();
+        services.AddScoped<IReviewerAssigner, ReviewerAssigner>();
+        services.AddScoped<ListMyReviewAssignmentsQueryHandler>();
+        services.AddScoped<AcceptReviewAssignmentCommandHandler>();
+        services.AddScoped<RejectReviewAssignmentCommandHandler>();
+        foreach (var kind in SubmissionFiles.Kinds)
+            services.AddSingleton(sp =>
+                SubmissionFiles.PurposeOf(kind, sp.GetRequiredService<IServiceScopeFactory>())
+            );
+
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<IDailyAlertRule, KeyDateRemindersRule>();
+        services.AddScoped<IDailyAlertRule, ReviewOverdueRule>();
+        services.AddScoped<ListMyNotificationsQueryHandler>();
+        services.AddScoped<CountMyUnreadNotificationsQueryHandler>();
+        services.AddScoped<MarkNotificationAsReadCommandHandler>();
+
+        services.AddScoped<ListReviewCommissionMembersQueryHandler>();
+        services.AddScoped<ListReviewCommissionCandidatesQueryHandler>();
+        services.AddScoped<InviteToReviewCommissionCommandHandler>();
+        services.AddScoped<ListMyReviewCommissionInvitationsQueryHandler>();
+        services.AddScoped<AcceptReviewCommissionInvitationCommandHandler>();
+        services.AddScoped<RejectReviewCommissionInvitationCommandHandler>();
+        services.AddScoped<RemoveReviewCommissionMemberCommandHandler>();
+        services.AddScoped<IDailyAlertRule, ExpireReviewCommissionInvitationsRule>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(

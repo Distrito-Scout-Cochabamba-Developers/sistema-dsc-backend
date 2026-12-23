@@ -29,7 +29,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string CandidatesUrl = "/api/v1/admin/instructors/candidates";

@@ -91,6 +91,95 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Advisory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AdvisorPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("advisor_person_id");
+
+                    b.Property<long>("BookletId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("booklet_id");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorPersonId");
+
+                    b.HasIndex(new[] { "BookletId" }, "IX_advisory_booklet_id");
+
+                    b.HasIndex(new[] { "BookletId" }, "ux_advisory_booklet_open")
+                        .IsUnique()
+                        .HasFilter("status IN ('REQUESTED','ACCEPTED')");
+
+                    b.ToTable("advisory", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_advisory_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AdvisoryChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AdvisoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("advisory_id");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long>("ChangedByPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by_person_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByPersonId");
+
+                    b.HasIndex("AdvisoryId", "ChangedAt", "Id");
+
+                    b.ToTable("advisory_change", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_advisory_change_reason", "reason IS NULL OR length(btrim(reason)) > 0");
+
+                            t.HasCheckConstraint("ck_advisory_change_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED')");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
                 {
                     b.Property<long>("Id")
@@ -194,6 +283,86 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("attendance_list_entry", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Booklet", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<short?>("BranchId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTime?>("BranchRejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("branch_rejected_at");
+
+                    b.Property<DateOnly?>("CycleEndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("cycle_end_date");
+
+                    b.Property<long>("LeaderPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leader_person_id");
+
+                    b.Property<DateOnly?>("PracticeStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("practice_start_date");
+
+                    b.Property<short?>("RejectedBranchId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("rejected_branch_id");
+
+                    b.Property<DateOnly?>("SecondSubmissionDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("second_submission_due_date");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateOnly?>("ThirdSubmissionDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("third_submission_due_date");
+
+                    b.Property<short>("TrainingLevelId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("training_level_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("LeaderPersonId");
+
+                    b.HasIndex("RejectedBranchId");
+
+                    b.HasIndex("TrainingLevelId");
+
+                    b.HasIndex("LeaderPersonId", "TrainingLevelId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_booklet_leader_level_active")
+                        .HasFilter("status NOT IN ('LEVEL_CONFIRMED','NOT_APPROVED')");
+
+                    b.ToTable("booklet", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_booklet_first_submission", "num_nulls(branch_id, practice_start_date, cycle_end_date, second_submission_due_date, third_submission_due_date) IN (0, 5)");
+
+                            t.HasCheckConstraint("ck_booklet_rejected_branch", "(rejected_branch_id IS NULL AND branch_rejected_at IS NULL) OR (rejected_branch_id IS NOT NULL AND branch_rejected_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_booklet_status", "status IN ('AWAITING_ADVISOR','IN_PROGRESS','THIRD_SUBMISSION_APPROVED','LEVEL_CONFIRMED','NOT_APPROVED')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>
@@ -568,6 +737,42 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("file", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.FileObservation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ReviewId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("review_id");
+
+                    b.Property<long>("SubmissionFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_file_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewId");
+
+                    b.HasIndex("SubmissionFileId")
+                        .IsUnique();
+
+                    b.ToTable("file_observation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_file_observation_text", "btrim(text) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
                 {
                     b.Property<long>("Id")
@@ -627,6 +832,63 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ModuleAttendances", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("event_key");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("link");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<long>("RecipientPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recipient_person_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientPersonId", "CreatedAt")
+                        .HasDatabaseName("ix_notification_recipient_created_at");
+
+                    b.HasIndex("RecipientPersonId", "EventKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notification_recipient_event_key");
+
+                    b.ToTable("notification", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
@@ -849,6 +1111,179 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_prior_module_record_person_module_date");
 
                     b.ToTable("prior_module_record", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewAssignment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<long>("BookletId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("booklet_id");
+
+                    b.Property<long>("ReviewerPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reviewer_person_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerPersonId");
+
+                    b.HasIndex(new[] { "BookletId" }, "IX_review_assignment_booklet_id");
+
+                    b.HasIndex(new[] { "BookletId" }, "ux_review_assignment_booklet_open")
+                        .IsUnique()
+                        .HasFilter("status IN ('PENDING','ACCEPTED')");
+
+                    b.ToTable("review_assignment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_assignment_status", "status IN ('PENDING','ACCEPTED','REJECTED','REPLACED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewAssignmentChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AssignmentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long?>("ChangedByPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by_person_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignmentId");
+
+                    b.HasIndex("ChangedByPersonId");
+
+                    b.ToTable("review_assignment_change", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_assignment_change_person", "changed_by_person_id IS NOT NULL OR status IN ('PENDING','REPLACED')");
+
+                            t.HasCheckConstraint("ck_review_assignment_change_status", "status IN ('PENDING','ACCEPTED','REJECTED','REPLACED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime>("InvitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invited_at");
+
+                    b.Property<long>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex(new[] { "PersonId" }, "ux_review_commission_membership_open")
+                        .IsUnique()
+                        .HasFilter("status IN ('PENDING','ACCEPTED')");
+
+                    b.ToTable("review_commission_membership", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_commission_membership_expiry", "expires_at > invited_at");
+
+                            t.HasCheckConstraint("ck_review_commission_membership_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembershipChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long?>("ChangedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<long>("MembershipId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("membership_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("MembershipId");
+
+                    b.ToTable("review_commission_membership_change", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_commission_membership_change_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+
+                            t.HasCheckConstraint("ck_review_commission_membership_change_user", "(changed_by_user_id IS NULL) = (status = 'EXPIRED')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Role", b =>
@@ -1160,6 +1595,124 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("scout_position", (string)null);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookletId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("booklet_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<long>("SubmittedByPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submitted_by_person_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByPersonId");
+
+                    b.HasIndex("BookletId", "Number", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_submission_booklet_number_version");
+
+                    b.ToTable("submission", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_submission_sequence", "number BETWEEN 1 AND 3 AND version >= 1 AND (number > 1 OR version = 1)");
+
+                            t.HasCheckConstraint("ck_submission_status", "status IN ('UNDER_REVIEW','OBSERVED','APPROVED')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("FileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId")
+                        .IsUnique();
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("submission_file", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_submission_file_kind", "kind IN ('BOOKLET','PROGRAM_CYCLE','ATTACHMENT')");
+                        });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long>("ReviewerPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reviewer_person_id");
+
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerPersonId");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
+
+                    b.ToTable("submission_review", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -2147,6 +2700,44 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Advisory", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Person", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Booklet", "Booklet")
+                        .WithMany("Advisories")
+                        .HasForeignKey("BookletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
+
+                    b.Navigation("Booklet");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.AdvisoryChange", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Advisory", "Advisory")
+                        .WithMany("Changes")
+                        .HasForeignKey("AdvisoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Person", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedByPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisory");
+
+                    b.Navigation("ChangedBy");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceCorrection", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.AttendanceListEntry", "AttendanceListEntry")
@@ -2204,6 +2795,39 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Enrollment");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Booklet", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.Person", "Leader")
+                        .WithMany()
+                        .HasForeignKey("LeaderPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Branch", "RejectedBranch")
+                        .WithMany()
+                        .HasForeignKey("RejectedBranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.TrainingLevel", "TrainingLevel")
+                        .WithMany()
+                        .HasForeignKey("TrainingLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Leader");
+
+                    b.Navigation("RejectedBranch");
+
+                    b.Navigation("TrainingLevel");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.EvaluationCriterion", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.EvaluatorType", "EvaluatorType")
@@ -2242,6 +2866,21 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("UploadedByUser");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.FileObservation", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.SubmissionReview", null)
+                        .WithMany("Observations")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.SubmissionFile", null)
+                        .WithOne("Observation")
+                        .HasForeignKey("DSC.Domain.Entities.FileObservation", "SubmissionFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
@@ -2270,6 +2909,17 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("ScoutLeader");
 
                     b.Navigation("TrainingModule");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Person", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Recipient");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
@@ -2350,6 +3000,66 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("ScoutLeader");
 
                     b.Navigation("TrainingModule");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewAssignment", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Booklet", "Booklet")
+                        .WithMany("ReviewAssignments")
+                        .HasForeignKey("BookletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Person", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booklet");
+
+                    b.Navigation("Reviewer");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewAssignmentChange", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.ReviewAssignment", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByPersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.ScoutLeader", "ScoutLeader")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ScoutLeader");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembershipChange", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.User", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DSC.Domain.Entities.ReviewCommissionMembership", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ScoutAffiliation", b =>
@@ -2474,6 +3184,61 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("TrainingLevel");
 
                     b.Navigation("WithdrawnByUser");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Booklet", "Booklet")
+                        .WithMany("Submissions")
+                        .HasForeignKey("BookletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Person", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booklet");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.FileAsset", "File")
+                        .WithOne()
+                        .HasForeignKey("DSC.Domain.Entities.SubmissionFile", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Submission", "Submission")
+                        .WithMany("Files")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("File");
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Person", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Submission", null)
+                        .WithOne("Review")
+                        .HasForeignKey("DSC.Domain.Entities.SubmissionReview", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reviewer");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -2849,9 +3614,23 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.Advisory", b =>
+                {
+                    b.Navigation("Changes");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.AttendanceList", b =>
                 {
                     b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Booklet", b =>
+                {
+                    b.Navigation("Advisories");
+
+                    b.Navigation("ReviewAssignments");
+
+                    b.Navigation("Submissions");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Branch", b =>
@@ -2930,6 +3709,16 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Persons");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewAssignment", b =>
+                {
+                    b.Navigation("Changes");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.ReviewCommissionMembership", b =>
+                {
+                    b.Navigation("Changes");
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.Role", b =>
                 {
                     b.Navigation("UserRoles");
@@ -2950,6 +3739,23 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.ScoutPosition", b =>
                 {
                     b.Navigation("Affiliations");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
+                {
+                    b.Navigation("Files");
+
+                    b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.Navigation("Observation");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.Navigation("Observations");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>

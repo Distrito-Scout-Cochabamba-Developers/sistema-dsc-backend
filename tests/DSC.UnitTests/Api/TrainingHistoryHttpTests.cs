@@ -33,7 +33,7 @@ namespace DSC.UnitTests.Api;
 /// Ana además aprobó Métodos el 2024-12-04 (más de 2 años) y Ética el 2024-12-05 (exactamente 2 años).
 /// Programación 935 (Gestión de grupos, GI) abierta, sin inscritos, con sesiones del 21 y 28 de noviembre y 4 de diciembre.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const long AnaPerson = 705;

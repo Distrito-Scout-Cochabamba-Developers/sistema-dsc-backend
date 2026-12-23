@@ -21,7 +21,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Api;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Activation = "/api/v1/auth/activate";

@@ -11,16 +11,30 @@ namespace DSC.Application.Commands;
 /// <summary>Alta de un registro en el historial de rama del dirigente autenticado.</summary>
 public class CreateBranchRecordCommandHandler(
     IBranchHistoryRepository repository,
+    CurrentBranchChange branchChange,
     ICurrentUser currentUser,
     TimeProvider clock
 )
 {
-    public async Task<BranchRecordDto> HandleAsync(
+    public Task<BranchRecordDto> HandleAsync(
         WriteBranchRecordDto request,
         CancellationToken cancellationToken = default
     )
     {
         var personId = currentUser.PersonId ?? throw new ResourceAccessDeniedException();
+        return branchChange.ExecuteAsync(
+            personId,
+            ct => RegisterAsync(personId, request, ct),
+            cancellationToken
+        );
+    }
+
+    private async Task<BranchRecordDto> RegisterAsync(
+        long personId,
+        WriteBranchRecordDto request,
+        CancellationToken cancellationToken
+    )
+    {
         var input = await BranchRecordInput.ResolveAsync(request, repository, cancellationToken);
         var history = await repository.ListByPersonAsync(personId, cancellationToken);
 
@@ -45,6 +59,7 @@ public class CreateBranchRecordCommandHandler(
 /// <summary>Corrección de un registro propio del historial de rama.</summary>
 public class UpdateBranchRecordCommandHandler(
     IBranchHistoryRepository repository,
+    CurrentBranchChange branchChange,
     IResourceAccessGuard access,
     TimeProvider clock
 )
@@ -55,7 +70,21 @@ public class UpdateBranchRecordCommandHandler(
         CancellationToken cancellationToken = default
     )
     {
-        var record = await OwnRecord.FindAsync(id, repository, access, cancellationToken);
+        var personId = await OwnRecord.FindOwnerAsync(id, repository, access, cancellationToken);
+        return await branchChange.ExecuteAsync(
+            personId,
+            ct => CorrectAsync(id, request, ct),
+            cancellationToken
+        );
+    }
+
+    private async Task<BranchRecordDto> CorrectAsync(
+        long id,
+        WriteBranchRecordDto request,
+        CancellationToken cancellationToken
+    )
+    {
+        var record = (await repository.FindAsync(id, cancellationToken))!;
         var input = await BranchRecordInput.ResolveAsync(request, repository, cancellationToken);
         var history = await repository.ListByPersonAsync(record.PersonId, cancellationToken);
 
@@ -78,6 +107,7 @@ public class UpdateBranchRecordCommandHandler(
 /// <summary>Cierre de un registro propio; cambiar de rama es cerrar el vigente y crear otro.</summary>
 public class CloseBranchRecordCommandHandler(
     IBranchHistoryRepository repository,
+    CurrentBranchChange branchChange,
     IResourceAccessGuard access,
     TimeProvider clock
 )
@@ -88,10 +118,23 @@ public class CloseBranchRecordCommandHandler(
         CancellationToken cancellationToken = default
     )
     {
-        var record = await OwnRecord.FindAsync(id, repository, access, cancellationToken);
+        var personId = await OwnRecord.FindOwnerAsync(id, repository, access, cancellationToken);
         if (request?.EndDate is not { } endDate)
             throw new RequestValidationException("La fecha de fin es obligatoria.");
+        return await branchChange.ExecuteAsync(
+            personId,
+            ct => CloseAsync(id, endDate, ct),
+            cancellationToken
+        );
+    }
 
+    private async Task<BranchRecordDto> CloseAsync(
+        long id,
+        DateOnly endDate,
+        CancellationToken cancellationToken
+    )
+    {
+        var record = (await repository.FindAsync(id, cancellationToken))!;
         record.Close(endDate, clock.GetBoliviaToday());
         await repository.SaveChangesAsync(cancellationToken);
         return BranchRecordDto.From(record);
@@ -102,18 +145,18 @@ internal static class OwnRecord
 {
     /// <exception cref="KeyNotFoundException">404</exception>
     /// <exception cref="ResourceAccessDeniedException">403 si el registro es de otra persona.</exception>
-    public static async Task<ScoutAffiliation> FindAsync(
+    public static async Task<long> FindOwnerAsync(
         long id,
         IBranchHistoryRepository repository,
         IResourceAccessGuard access,
         CancellationToken cancellationToken
     )
     {
-        var record =
-            await repository.FindAsync(id, cancellationToken)
+        var personId =
+            await repository.FindPersonIdAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException("No se encontró el registro del historial de rama.");
-        access.EnsureCanAccess(record.PersonId);
-        return record;
+        access.EnsureCanAccess(personId);
+        return personId;
     }
 }
 

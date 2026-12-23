@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 6")]
 public class LeaderBranchQueryTests(RequirementsPostgres postgres)
 {
     [Fact]

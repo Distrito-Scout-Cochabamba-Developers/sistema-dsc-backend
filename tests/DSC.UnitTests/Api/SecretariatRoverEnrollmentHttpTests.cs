@@ -31,7 +31,7 @@ namespace DSC.UnitTests.Api;
 /// #160: alta mínima de un Rover sin cuenta inseparable de su inscripción asistida.
 /// Datos ficticios y PostgreSQL efímero; se prueba por HTTP, sin acceder a internos.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 4")]
 public class SecretariatRoverEnrollmentHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);

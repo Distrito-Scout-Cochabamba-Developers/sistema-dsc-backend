@@ -92,6 +92,28 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     // Módulos aprobados antes del sistema (#227)
     public DbSet<PriorModuleRecord> PriorModuleRecords => Set<PriorModuleRecord>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    // Práctica supervisada: cuadernillos y vínculos de asesoría (#250, #258)
+    public DbSet<Booklet> Booklets => Set<Booklet>();
+    public DbSet<Advisory> Advisories => Set<Advisory>();
+    public DbSet<AdvisoryChange> AdvisoryChanges => Set<AdvisoryChange>();
+
+    // Envíos del cuadernillo (#263)
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
+
+    // Revisión de envíos (#290)
+    public DbSet<SubmissionReview> SubmissionReviews => Set<SubmissionReview>();
+    public DbSet<FileObservation> FileObservations => Set<FileObservation>();
+
+    // Comisión Revisora (#261)
+    public DbSet<ReviewCommissionMembership> ReviewCommissionMemberships =>
+        Set<ReviewCommissionMembership>();
+
+    // Asignación de revisores (#265)
+    public DbSet<ReviewAssignment> ReviewAssignments => Set<ReviewAssignment>();
+
     // Legacy Support (si existen consultas previas)
     public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 

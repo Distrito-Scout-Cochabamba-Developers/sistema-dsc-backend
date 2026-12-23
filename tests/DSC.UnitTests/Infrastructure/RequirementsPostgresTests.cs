@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 2")]
 public class RequirementsPostgresTests(RequirementsPostgres postgres)
 {
     [Fact]

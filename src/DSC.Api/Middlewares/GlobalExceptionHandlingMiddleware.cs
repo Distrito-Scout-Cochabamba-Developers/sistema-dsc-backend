@@ -1,4 +1,5 @@
 using System.Net;
+using DSC.Api.Conventions;
 using DSC.Application.Queries;
 using DSC.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
@@ -76,16 +77,29 @@ public class GlobalExceptionHandlingMiddleware(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Ha ocurrido una excepción no controlada: {Message}", ex.Message);
+            var (statusCode, _, detail) = Describe(ex);
+            if (statusCode >= HttpStatusCode.InternalServerError)
+                logger.LogError(
+                    ex,
+                    "Ha ocurrido una excepción no controlada: {Message}",
+                    ex.Message
+                );
+            else
+                logger.LogWarning(
+                    "Petición rechazada en {Path} con {StatusCode} ({ExceptionType}): {Detail}",
+                    context.Request.Path,
+                    (int)statusCode,
+                    ex.GetType().Name,
+                    detail
+                );
             await HandleExceptionAsync(context, ex);
         }
     }
 
-    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
-    {
-        context.Response.ContentType = "application/problem+json";
-
-        var (statusCode, title, detail) = exception switch
+    private static (HttpStatusCode StatusCode, string Title, string Detail) Describe(
+        Exception exception
+    ) =>
+        exception switch
         {
             InvalidCredentialsException => (
                 HttpStatusCode.Unauthorized,
@@ -109,6 +123,12 @@ public class GlobalExceptionHandlingMiddleware(
                 HttpStatusCode.BadRequest,
                 "Solicitud Inválida",
                 validationEx.Message
+            ),
+
+            UploadTooLargeException uploadEx => (
+                HttpStatusCode.RequestEntityTooLarge,
+                "Archivo Demasiado Grande",
+                uploadEx.Message
             ),
 
             BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (
@@ -156,6 +176,10 @@ public class GlobalExceptionHandlingMiddleware(
             ),
         };
 
+    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
+    {
+        var (statusCode, title, detail) = Describe(exception);
+        context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = (int)statusCode;
 
         var problemDetails = new ProblemDetails
@@ -186,6 +210,52 @@ public class GlobalExceptionHandlingMiddleware(
                 PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
                 DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
                 LeaderSearchTooShortException => "urn:dsc:training-history:search-too-short",
+                NotificationNotFoundException => "urn:dsc:notification:not-found",
+                InvalidNotificationLimitException => "urn:dsc:notification:invalid-limit",
+                BookletLevelCompletedException => "urn:dsc:booklet:level-completed",
+                BookletThirdSubmissionRequiredException =>
+                    "urn:dsc:booklet:third-submission-required",
+                BookletAlreadyActiveException => "urn:dsc:booklet:already-active",
+                BookletClosedException => "urn:dsc:booklet:closed",
+                BookletInvalidTransitionException => "urn:dsc:booklet:invalid-transition",
+                BookletNotFoundException => "urn:dsc:booklet:not-found",
+                AdvisoryNotFoundException => "urn:dsc:advisory:not-found",
+                TrainingAdvisorNotEligibleException => "urn:dsc:advisory:advisor-not-eligible",
+                SelfAdvisoryNotAllowedException => "urn:dsc:advisory:self-not-allowed",
+                InvalidAdvisoryReasonException => "urn:dsc:advisory:invalid-reason",
+                OpenAdvisoryAlreadyExistsException => "urn:dsc:advisory:open-already-exists",
+                AdvisoryAlreadyRespondedException => "urn:dsc:advisory:already-responded",
+                AdvisoryNotActiveException => "urn:dsc:advisory:not-active",
+                MissingSubmissionFileException => "urn:dsc:submission:missing-file",
+                SubmissionOutOfSequenceException => "urn:dsc:submission:out-of-sequence",
+                ThirdSubmissionNotAvailableException => "urn:dsc:submission:third-not-available",
+                SubmissionNotFoundException => "urn:dsc:submission:not-found",
+                SubmissionAlreadyReviewedException => "urn:dsc:submission:already-reviewed",
+                FirstSubmissionCannotBeApprovedException =>
+                    "urn:dsc:submission:first-cannot-be-approved",
+                ObservationRequiredException => "urn:dsc:submission:observation-required",
+                InvalidObservationException => "urn:dsc:submission:invalid-observation",
+                LeaderWithoutBranchException => "urn:dsc:submission:leader-without-branch",
+                BranchUpdatePendingException => "urn:dsc:submission:branch-update-pending",
+                BranchMismatchException => "urn:dsc:submission:branch-mismatch",
+                BranchAlreadyConfirmedException => "urn:dsc:submission:branch-already-confirmed",
+                ReviewCommissionInviteeNotEligibleException =>
+                    "urn:dsc:review-commission:invitee-not-eligible",
+                AlreadyInReviewCommissionException =>
+                    "urn:dsc:review-commission:already-in-commission",
+                ReviewCommissionInvitationAlreadyAnsweredException =>
+                    "urn:dsc:review-commission:invitation-already-answered",
+                ReviewCommissionInvitationExpiredException =>
+                    "urn:dsc:review-commission:invitation-expired",
+                NotAReviewCommissionMemberException => "urn:dsc:review-commission:not-a-member",
+                ReviewCommissionMemberNotFoundException =>
+                    "urn:dsc:review-commission:member-not-found",
+                ReviewAssignmentNotFoundException => "urn:dsc:review-assignment:not-found",
+                ReviewAssignmentNotAcceptedException => "urn:dsc:review-assignment:not-accepted",
+                ReviewAssignmentAlreadyAnsweredException =>
+                    "urn:dsc:review-assignment:already-answered",
+                ReviewCommissionInvitationNotFoundException =>
+                    "urn:dsc:review-commission:invitation-not-found",
                 _ => null,
             },
             Title = title,

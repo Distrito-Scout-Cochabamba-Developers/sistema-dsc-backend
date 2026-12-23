@@ -100,6 +100,17 @@ public partial class Program
                         "Historial de rama del dirigente y sus catálogos de solo lectura: grupos scout, ramas y cargos. Requiere JWT."
                     );
 
+                    EnsureTag(
+                        document,
+                        OpenApiTags.Notifications,
+                        "Notificaciones dentro del sistema de la persona autenticada: lista, contador de no leídas y marcar como leída. Requiere JWT."
+                    );
+                    EnsureTag(
+                        document,
+                        OpenApiTags.ReviewCommission,
+                        "Conformación de la Comisión Revisora: consulta de miembros, candidatos elegibles, invitaciones y respuestas. Requiere JWT."
+                    );
+
                     foreach (
                         var leftover in document
                             .Tags.Where(tag =>
@@ -150,6 +161,7 @@ public partial class Program
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(connectionString);
         builder.Services.AddApi();
+        builder.Services.AddDailyAlerts();
         builder.Services.AddProblemDetails();
         builder
             .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -242,7 +254,7 @@ public partial class Program
                         );
                     }
 
-                    dbContext.Database.Migrate();
+                    dbContext.MigrateAndReloadTypes();
                 }
                 catch (Exception ex)
                 {

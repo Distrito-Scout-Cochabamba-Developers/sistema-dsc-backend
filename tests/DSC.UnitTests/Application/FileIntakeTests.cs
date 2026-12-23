@@ -7,6 +7,7 @@ using DSC.Domain.Repositories;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace DSC.UnitTests.Application;
 
@@ -22,7 +23,6 @@ public sealed class FileIntakeTests : IDisposable
     private static readonly byte[] PdfHeader = "%PDF-1.7\n"u8.ToArray();
     private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] JpegHeader = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
-    private static readonly byte[] ZipHeader = [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00];
 
     private const string DocxType =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -30,6 +30,7 @@ public sealed class FileIntakeTests : IDisposable
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly InMemoryFileContentStore contents = new();
+    private readonly Logs logs = new();
     private readonly ScoutDbContext db = new(
         new DbContextOptionsBuilder<ScoutDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -51,7 +52,8 @@ public sealed class FileIntakeTests : IDisposable
                 new FilePurpose(Documents, [FileTypes.Pdf, FileTypes.Word, FileTypes.Excel]),
                 new FilePurpose(Images, FileTypes.Images),
             ]),
-            new FileIntakeOptions(maxBytes)
+            new FileIntakeOptions(maxBytes),
+            logs
         );
 
     [Fact]
@@ -81,6 +83,76 @@ public sealed class FileIntakeTests : IDisposable
         Assert.Equal(Documents, asset.Purpose);
         Assert.Equal(7, asset.UploadedByUserId);
         Assert.Equal(bytes, contents.Get(asset.StoragePath));
+    }
+
+    [Fact]
+    public async Task DiscardAsync_DeletesOnlyTheBytesThatNoRecordUses()
+    {
+        var intake = Intake();
+        var unused = await ReceiveAsync();
+        var registered = await ReceiveAsync();
+        db.Files.Add(registered.ToAsset());
+        await db.SaveChangesAsync();
+        Assert.Equal(2, contents.Count);
+
+        await intake.DiscardAsync(unused);
+        await intake.DiscardAsync(registered);
+
+        Assert.Equal(1, contents.Count);
+        Assert.NotEmpty(contents.Get(registered.StorageKey));
+
+        Task<ReceivedFile> ReceiveAsync() =>
+            intake.ReceiveAsync(Content(PdfHeader), "a.pdf", "application/pdf", Documents, 7);
+    }
+
+    [Fact]
+    public async Task DiscardAsync_KeepsTheBytesWhenItCannotTellIfTheyAreUsed()
+    {
+        var intake = Intake(files: new FailingFileAssetRepository());
+        var file = await intake.ReceiveAsync(
+            Content(PdfHeader),
+            "a.pdf",
+            "application/pdf",
+            Documents,
+            7
+        );
+
+        await intake.DiscardAsync(file);
+
+        Assert.Equal(1, contents.Count);
+        AssertLoggedError(file.StorageKey);
+    }
+
+    [Fact]
+    public async Task DiscardAsync_LogsTheKeyOfTheBytesItCouldNotDelete()
+    {
+        var intake = Intake();
+        var file = await intake.ReceiveAsync(
+            Content(PdfHeader),
+            "a.pdf",
+            "application/pdf",
+            Documents,
+            7
+        );
+        contents.FailsToDelete = true;
+
+        await intake.DiscardAsync(file);
+
+        AssertLoggedError(file.StorageKey);
+    }
+
+    [Fact]
+    public async Task SaveAsync_KeepsTheOriginalErrorAndLogsTheKeyWhenTheBytesCannotBeDeleted()
+    {
+        contents.FailsToDelete = true;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Intake(files: new FailingFileAssetRepository())
+                .SaveAsync(Content(PdfHeader), "a.pdf", "application/pdf", Documents, 1)
+        );
+
+        Assert.Equal("Fallo al guardar el registro.", ex.Message);
+        AssertLoggedError(contents.Keys.Single());
     }
 
     [Fact]
@@ -143,12 +215,12 @@ public sealed class FileIntakeTests : IDisposable
     [Theory]
     [InlineData("hoja.xlsx", XlsxType)]
     [InlineData("carta.docx", DocxType)]
-    public async Task SaveAsync_AcceptsOoxmlDocumentsByExtensionContentTypeAndZipSignature(
-        string name,
-        string contentType
-    )
+    public async Task SaveAsync_AcceptsOoxmlDocuments(string name, string contentType)
     {
-        var stored = await Intake().SaveAsync(Content(ZipHeader), name, contentType, Documents, 1);
+        var bytes = contentType == DocxType ? OoxmlFiles.Docx() : OoxmlFiles.Xlsx();
+
+        var stored = await Intake()
+            .SaveAsync(new MemoryStream(bytes), name, contentType, Documents, 1);
 
         Assert.Equal(contentType, stored.ContentType);
     }
@@ -203,6 +275,10 @@ public sealed class FileIntakeTests : IDisposable
             { "foto.png", "image/png", JpegHeader, Images },
             { "foto.jpg", "image/jpeg", PngHeader, Images },
             { "hoja.xlsx", XlsxType, PdfHeader, Documents },
+            // Documento de Office renombrado o cortado.
+            { "hoja.xlsx", XlsxType, OoxmlFiles.Docx(), Documents },
+            { "carta.docx", DocxType, OoxmlFiles.Xlsx(), Documents },
+            { "hoja.xlsx", XlsxType, OoxmlFiles.Xlsx()[..^30], Documents },
             // Archivo vacío o más corto que la firma.
             { "informe.pdf", "application/pdf", [], Documents },
             { "informe.pdf", "application/pdf", "%P"u8.ToArray(), Documents },
@@ -415,6 +491,31 @@ public sealed class FileIntakeTests : IDisposable
     private static MemoryStream Content(byte[] header, int extra = 100) =>
         new([.. header, .. new byte[extra]]);
 
+    private void AssertLoggedError(string storageKey)
+    {
+        var (level, message) = Assert.Single(logs.Entries);
+        Assert.Equal(LogLevel.Error, level);
+        Assert.Contains(storageKey, message);
+    }
+
+    private sealed class Logs : ILogger<FileIntake>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Entries.Add((logLevel, formatter(state, exception)));
+    }
+
     private void AssertNothingStored()
     {
         Assert.Empty(db.Files.ToList());
@@ -488,6 +589,11 @@ public sealed class FileIntakeTests : IDisposable
 
         public Task<FileAsset?> FindAsync(long id, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<bool> IsRegisteredAsync(
+            string storagePath,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     private sealed class FailingUserRepository : IUserRepository
@@ -509,6 +615,8 @@ public sealed class FileIntakeTests : IDisposable
         private readonly Dictionary<string, byte[]> stored = [];
 
         public int Count => stored.Count;
+        public IEnumerable<string> Keys => stored.Keys;
+        public bool FailsToDelete { get; set; }
 
         public byte[] Get(string key) => stored[key];
 
@@ -536,6 +644,8 @@ public sealed class FileIntakeTests : IDisposable
 
         public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         {
+            if (FailsToDelete)
+                throw new IOException("Archivo en uso.");
             stored.Remove(key);
             return Task.CompletedTask;
         }

@@ -21,6 +21,12 @@ public interface IScoutLeaderRepository
     );
     Task<Person?> GetByIdAsync(long id, CancellationToken cancellationToken);
     Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bloquea la fila del dirigente (<c>FOR UPDATE</c>) hasta el fin de la transacción. Se toma antes que
+    /// cualquier cuadernillo. No falla si la persona no es dirigente.
+    /// </summary>
+    Task LockLeaderAsync(long personId, CancellationToken cancellationToken);
     Task AddAsync(Person person, CancellationToken cancellationToken);
     Task UpdateAsync(Person person, CancellationToken cancellationToken);
 

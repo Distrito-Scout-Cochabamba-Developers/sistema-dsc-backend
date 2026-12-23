@@ -2,6 +2,18 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Revisión de envíos (#290)
+
+`20261223133107_AddSubmissionReview` crea `submission_review` (una por envío y versión, con revisor y fecha UTC en que terminó; el resultado es `submission.status`) y `file_observation` (texto de hasta 4000 caracteres, no vacío, uno por archivo de envío). Los índices únicos sobre `submission_id` y `submission_file_id` impiden dos revisiones del mismo envío y dos observaciones del mismo archivo. Todas las FK son `RESTRICT`. Es aditiva. Rollback: elimina ambas tablas con las observaciones, por lo que deben respaldarse antes.
+
+## Notificaciones (#245)
+
+`20261223105215_AddNotification` crea `notification`: persona destinataria, tipo, texto, enlace interno, clave de evento, fecha UTC de creación y de lectura (nula si no se leyó). El índice único `ux_notification_recipient_event_key` sobre (`recipient_person_id`, `event_key`) impide repetir un evento para el mismo destinatario, aun con publicaciones concurrentes. La FK hacia `person` es `RESTRICT`. Es aditiva. Rollback: elimina las notificaciones.
+
+## Comisión Revisora (#261)
+
+`20261223044431_AddReviewCommissionMembership` crea `review_commission_membership` (una fila por invitación: dirigente, estado `PENDING` | `ACCEPTED` | `REJECTED` | `EXPIRED` | `REMOVED`, fecha de invitación y de vencimiento en UTC) y `review_commission_membership_change` (historial: estado, usuario, fecha UTC y motivo opcional de hasta 255 caracteres). El índice único parcial `ux_review_commission_membership_open` sobre `person_id` `WHERE status IN ('PENDING','ACCEPTED')` impide dos invitaciones o membresías abiertas por persona, aun con peticiones concurrentes; las cerradas se conservan. Los CHECK validan los estados, que el vencimiento sea posterior a la invitación y que solo el vencimiento carezca de usuario. Todas las FK son `RESTRICT`. Es aditiva. Rollback: elimina ambas tablas con las membresías y su historial, por lo que deben respaldarse antes.
+
 ## Módulo previo al sistema (#227)
 
 `20261205153049_AddPriorModuleRecord` crea `prior_module_record`: dirigente (`scout_leader.person_id`), módulo, fecha de aprobación, certificado (`file`), notas opcionales de hasta 500 caracteres, usuario que lo registró y fecha UTC del registro. Todas las FK son `RESTRICT`. El índice único `ux_prior_module_record_certificate` impide reutilizar un certificado y `ux_prior_module_record_person_module_date` impide registrar dos veces el mismo módulo con la misma fecha para un dirigente. Es aditiva. Rollback: elimina los registros manuales, por lo que deben respaldarse antes.

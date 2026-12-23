@@ -13,4 +13,10 @@ public static class BookletSupervisionRoles
     /// Valor de <c>[Authorize(Roles = ...)]</c>: cualquiera de los dos roles basta.
     /// </summary>
     public const string PolicyRoles = $"{DistrictTrainingManager},{AdultResourcesCoordinator}";
+
+    public static readonly IReadOnlyCollection<string> All =
+    [
+        DistrictTrainingManager,
+        AdultResourcesCoordinator,
+    ];
 }

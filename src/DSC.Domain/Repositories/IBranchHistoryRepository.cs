@@ -12,6 +12,9 @@ public interface IBranchHistoryRepository
 
     Task<ScoutAffiliation?> FindAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>Persona a la que pertenece el registro, o null si no existe.</summary>
+    Task<long?> FindPersonIdAsync(long id, CancellationToken cancellationToken);
+
     Task<ScoutGroup?> FindScoutGroupAsync(long id, CancellationToken cancellationToken);
 
     Task<Branch?> FindBranchByCodeAsync(string code, CancellationToken cancellationToken);

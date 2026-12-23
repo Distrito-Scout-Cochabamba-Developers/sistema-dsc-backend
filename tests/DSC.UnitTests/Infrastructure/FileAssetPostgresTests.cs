@@ -5,12 +5,13 @@ using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace DSC.UnitTests.Infrastructure;
 
 /// <summary>El registro del archivo contra el esquema real de PostgreSQL (migraciones aplicadas).</summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 5")]
 public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDisposable
 {
     private readonly string root = Path.Combine(
@@ -30,7 +31,8 @@ public sealed class FileAssetPostgresTests(RequirementsPostgres postgres) : IDis
             new FileAssetRepository(db),
             new UserRepository(db),
             new FilePurposeRegistry([new FilePurpose("ACTAS", [FileTypes.Pdf])]),
-            new FileIntakeOptions(FileStorageOptions.DefaultMaxFileSizeBytes)
+            new FileIntakeOptions(FileStorageOptions.DefaultMaxFileSizeBytes),
+            NullLogger<FileIntake>.Instance
         );
 
     private static async Task<long> CreateUserAsync(ScoutDbContext db)

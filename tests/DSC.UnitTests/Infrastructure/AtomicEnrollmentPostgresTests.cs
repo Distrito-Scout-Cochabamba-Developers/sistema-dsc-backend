@@ -49,7 +49,8 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         await using var transaction = await expanding.Database.BeginTransactionAsync();
         await new TrainingModuleSessionRepository(expanding).ExpandCapacityAsync(
             fixture.SessionId,
-            1
+            1,
+            new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero)
         );
         var attempt = CreateHandler(db)
             .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false));

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Infrastructure;
 
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class BranchHistoryRepositoryTests(RequirementsPostgres postgres)
 {
     [Fact]

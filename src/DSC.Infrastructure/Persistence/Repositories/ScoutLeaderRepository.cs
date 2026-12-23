@@ -19,6 +19,16 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
     public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
         dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
 
+    public async Task LockLeaderAsync(long personId, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.IsRelational())
+            await dbContext
+                .Database.SqlQuery<long>(
+                    $"SELECT person_id AS \"Value\" FROM scout_leader WHERE person_id = {personId} FOR UPDATE"
+                )
+                .ToListAsync(cancellationToken);
+    }
+
     public Task<PersonCatalogIds> GetPersonCatalogIdsAsync(CancellationToken cancellationToken) =>
         PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
 

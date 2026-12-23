@@ -35,7 +35,7 @@ namespace DSC.UnitTests.Api;
 /// Seams: HTTP de Secretaría, canje público y la frontera <see cref="IAccountInvitationMailer"/>
 /// (sustituida por un transporte ficticio). PostgreSQL efímero y datos ficticios.
 /// </summary>
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 2")]
 public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres) : IAsyncLifetime
 {
     private const string Origin = "https://dsc.example.test";

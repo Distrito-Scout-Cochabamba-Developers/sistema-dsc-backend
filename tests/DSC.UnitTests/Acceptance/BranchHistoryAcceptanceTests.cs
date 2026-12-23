@@ -10,7 +10,7 @@ namespace DSC.UnitTests.Acceptance;
 
 /// <summary>Escenarios de aceptación de la historia 3.2 (#169) de punta a punta por HTTP.</summary>
 [Trait("Category", "Acceptance")]
-[Collection("Training requirements PostgreSQL")]
+[Collection("Training requirements PostgreSQL 3")]
 public class BranchHistoryAcceptanceTests(RequirementsPostgres postgres)
     : BranchHistoryHttpHost(postgres)
 {
