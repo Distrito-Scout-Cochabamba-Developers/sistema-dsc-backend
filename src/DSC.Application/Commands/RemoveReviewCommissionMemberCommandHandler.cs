@@ -5,7 +5,7 @@ using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
 
-/// <summary>Da de baja a un miembro de la Comisión Revisora y reasigna sus revisiones en curso.</summary>
+/// <summary>Da de baja a un miembro de la Comisión Revisora y reasigna sus revisiones en curso, salvo las que ya terminaron.</summary>
 public class RemoveReviewCommissionMemberCommandHandler(
     IReviewCommissionRepository commission,
     IReviewAssignmentRepository assignments,
@@ -44,13 +44,16 @@ public class RemoveReviewCommissionMemberCommandHandler(
 
     private async Task ReassignReviewsAsync(long personId, CancellationToken cancellationToken)
     {
-        var bookletIds = await assignments.ListActiveBookletIdsAsync(personId, cancellationToken);
+        var bookletIds = await assignments.ListBookletIdsNeedingReviewerAsync(
+            personId,
+            cancellationToken
+        );
         await booklets.LockManyForUpdateAsync(bookletIds, cancellationToken);
         foreach (var bookletId in bookletIds)
         {
             var booklet = (await booklets.FindByIdForUpdateAsync(bookletId, cancellationToken))!;
-            // Pudo cerrarse mientras se esperaba su bloqueo.
-            if (booklet.IsActive && booklet.IsReviewedBy(personId))
+            // Pudo cerrarse o aprobarse su tercer envío mientras se esperaba su bloqueo.
+            if (booklet.NeedsReviewer && booklet.IsReviewedBy(personId))
                 await reviewers.ReassignAsync(booklet, currentUser.PersonId, cancellationToken);
         }
     }

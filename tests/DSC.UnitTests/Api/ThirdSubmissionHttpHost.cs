@@ -118,6 +118,14 @@ public abstract class ThirdSubmissionHttpHost(RequirementsPostgres postgres)
         return await ReadAsync<SubmissionItem>(response, HttpStatusCode.Created);
     }
 
+    /// <summary>Cuadernillo de Ana con el tercer envío aprobado y esos módulos presentados.</summary>
+    protected async Task<BookletItem> ApprovedThirdAsync(params long[] moduleIds)
+    {
+        var booklet = await ReadyForThirdAsync();
+        await ReviewedAsync(await ThirdAsync(booklet.Id, 1, moduleIds), "APPROVED");
+        return await BookletAsync(booklet.Id);
+    }
+
     protected async Task<ModuleCheckItem> PresentableAsync(long bookletId)
     {
         Authenticate(beto);

@@ -18,15 +18,14 @@ public class ListMyAdvisoriesQueryHandler(IAdvisoryRepository advisories, ICurre
     }
 }
 
-public class ListAdvisoriesQueryHandler(IAdvisoryRepository advisories, ICurrentUser currentUser)
+public class ListAdvisoriesQueryHandler(IAdvisoryRepository advisories, BookletAccess access)
 {
     public async Task<IReadOnlyList<AdvisoryDto>> HandleAsync(
         long? bookletId,
         CancellationToken cancellationToken = default
     )
     {
-        if (!BookletSupervisionRoles.All.Any(currentUser.IsInRole))
-            throw new ResourceAccessDeniedException();
+        access.EnsureSupervision();
         var all = await advisories.ListAsync(bookletId, cancellationToken);
         return all.Select(AdvisoryDto.From).ToArray();
     }

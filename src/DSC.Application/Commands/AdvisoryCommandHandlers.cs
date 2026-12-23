@@ -5,7 +5,7 @@ using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
 
-/// <summary>El asesor acepta; si era el revisor del cuadernillo, la revisión pasa a otro candidato.</summary>
+/// <summary>El asesor acepta; si era el revisor y quedan envíos por revisar, la revisión pasa a otro candidato.</summary>
 public class AcceptAdvisoryCommandHandler(
     AdvisoryTransition transition,
     IReviewCommissionRepository commission,
@@ -28,7 +28,7 @@ public class AcceptAdvisoryCommandHandler(
                 );
                 var advisorId = accepted.Advisor.PersonId;
                 var booklet = (await booklets.FindByIdForUpdateAsync(accepted.BookletId, ct))!;
-                if (booklet.IsReviewedBy(advisorId))
+                if (booklet.NeedsReviewer && booklet.IsReviewedBy(advisorId))
                     await reviewers.ReassignAsync(booklet, advisorId, ct);
                 return accepted;
             },

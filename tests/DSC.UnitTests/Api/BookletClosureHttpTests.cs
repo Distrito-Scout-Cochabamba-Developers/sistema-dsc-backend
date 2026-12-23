@@ -67,7 +67,10 @@ public class BookletClosureHttpTests(RequirementsPostgres postgres)
                 await client.PostAsJsonAsync($"{Booklets}/{booklet.Id}/not-approved", new { })
             ).StatusCode
         );
-        Assert.Equal(HttpStatusCode.OK, (await Close(booklet.Id, new string('x', 500))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await Close(booklet.Id, $" {new string('x', 500)} ")).StatusCode
+        );
         Assert.Empty(await NotificationsAsync(beto, "BOOKLET_NOT_APPROVED"));
         Assert.Equal(
             "NOT_APPROVED",

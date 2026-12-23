@@ -57,6 +57,9 @@ public class Booklet
 
     public bool IsClosed => !IsActive;
 
+    /// <summary>Puede haber envíos por revisar: ni está cerrado ni tiene el tercer envío aprobado.</summary>
+    public bool NeedsReviewer => IsActive && Status != BookletStatus.ThirdSubmissionApproved;
+
     public bool HasOpenAdvisory =>
         Advisories.Any(a => a.Status is AdvisoryStatus.Requested or AdvisoryStatus.Accepted);
 
@@ -196,11 +199,7 @@ public class Booklet
 
     public void EnsureReassignable()
     {
-        if (
-            IsClosed
-            || Status == BookletStatus.ThirdSubmissionApproved
-            || !Submissions.Any(s => s.Number == 1)
-        )
+        if (!NeedsReviewer || !Submissions.Any(s => s.Number == 1))
             throw new BookletNotReassignableException();
     }
 
@@ -402,9 +401,11 @@ public class Booklet
         if (IsClosed)
             throw new BookletClosedException();
 
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 500)
             throw new DomainException("Indica el motivo del cierre (hasta 500 caracteres).");
-        Close(BookletStatus.NotApproved, actorPersonId, closedAtUtc, reason.Trim());
+        ReleaseReviewer(actorPersonId, closedAtUtc);
+        Close(BookletStatus.NotApproved, actorPersonId, closedAtUtc, trimmed);
     }
 
     private void Close(
@@ -414,7 +415,6 @@ public class Booklet
         string? reason
     )
     {
-        ReleaseReviewer(actorPersonId, closedAtUtc);
         ClosedByPersonId = actorPersonId;
         ClosedAt = closedAtUtc;
         ClosureReason = reason;

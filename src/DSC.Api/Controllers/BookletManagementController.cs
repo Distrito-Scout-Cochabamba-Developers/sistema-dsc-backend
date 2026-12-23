@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
@@ -6,6 +7,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DSC.Api.Controllers;
+
+/// <param name="ExpectedAssignmentId">Asignación vigente que se vio; null si no había. Omitirlo es un error.</param>
+public sealed record AssignReviewerRequest(
+    long ReviewerPersonId,
+    string Reason,
+    [property: JsonRequired] long? ExpectedAssignmentId
+)
+{
+    public AssignReviewerDto ToDto() => new(ReviewerPersonId, Reason, ExpectedAssignmentId);
+}
 
 [ApiController]
 [Authorize(Roles = SystemRoles.DistrictTrainingManager)]
@@ -34,10 +45,10 @@ public class BookletManagementController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<BookletDto>> Assign(
         long id,
-        AssignReviewerDto request,
+        AssignReviewerRequest request,
         [FromServices] AssignReviewerCommandHandler handler,
         CancellationToken ct
-    ) => Ok(await handler.HandleAsync(id, request, ct));
+    ) => Ok(await handler.HandleAsync(id, request.ToDto(), ct));
 
     [HttpPost("not-approved")]
     [EndpointSummary("Cierra el cuadernillo como no aprobado")]

@@ -9,10 +9,10 @@ public interface IReviewAssignmentRepository
     Task<long?> FindBookletIdAsync(long id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Cuadernillos sin cerrar que la persona tiene asignados, por id. Para que no cambien por reasignaciones,
+    /// Cuadernillos que la persona tiene asignados y siguen necesitando revisor, por id. Para que no cambien por reasignaciones,
     /// llámalo con la Comisión Revisora bloqueada.
     /// </summary>
-    Task<IReadOnlyList<long>> ListActiveBookletIdsAsync(
+    Task<IReadOnlyList<long>> ListBookletIdsNeedingReviewerAsync(
         long reviewerPersonId,
         CancellationToken cancellationToken = default
     );

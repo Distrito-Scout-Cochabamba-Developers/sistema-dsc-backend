@@ -142,11 +142,7 @@ public record BookletClosureDto(
 
 public record MarkNotApprovedDto(string Reason);
 
-public record AssignReviewerDto(
-    long ReviewerPersonId,
-    string Reason,
-    [property: System.Text.Json.Serialization.JsonRequired] long? ExpectedAssignmentId
-);
+public record AssignReviewerDto(long ReviewerPersonId, string Reason, long? ExpectedAssignmentId);
 
 public record ReviewerCandidateDto(
     long PersonId,

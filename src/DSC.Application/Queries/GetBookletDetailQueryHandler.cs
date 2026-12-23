@@ -12,7 +12,7 @@ public class GetBookletDetailQueryHandler(
     IAdvisoryRepository advisories,
     IBookletReviewAssignmentsQuery reviewAssignments,
     BookletDtoFactory bookletDtos,
-    ICurrentUser currentUser
+    BookletAccess access
 )
 {
     public async Task<BookletDetailDto> HandleAsync(
@@ -20,8 +20,7 @@ public class GetBookletDetailQueryHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (!BookletSupervisionRoles.All.Any(currentUser.IsInRole))
-            throw new ResourceAccessDeniedException();
+        access.EnsureSupervision();
 
         var booklet =
             await booklets.FindByIdAsync(id, cancellationToken)
