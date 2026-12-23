@@ -107,6 +107,13 @@ public class MakeSubmissionCommandHandler(
 
         if (IsFirst(slot))
             await reviewers.AssignAsync(booklet, submission, cancellationToken);
+        // En el primer envío le avisa su asignación.
+        else if (booklet.CurrentReviewAssignment is { } assignment)
+            await notifications.PublishAsync(
+                SubmissionNotifications.ReadyForReview(booklet, submission),
+                [assignment.ReviewerPersonId],
+                cancellationToken
+            );
         await notifications.PublishAsync(
             SubmissionNotifications.Made(
                 booklet,

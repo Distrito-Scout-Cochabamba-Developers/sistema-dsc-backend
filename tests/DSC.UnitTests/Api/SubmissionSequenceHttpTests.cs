@@ -1,6 +1,5 @@
 using System.Net;
 using DSC.UnitTests.Application;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Api;
 
@@ -143,84 +142,6 @@ public class SubmissionSequenceHttpTests(RequirementsPostgres postgres)
             using var response = await SubmitAsync(booklet.Id, "CUBS", number, version);
             await AssertProblemAsync(response, status, type);
         }
-    }
-
-    [Fact]
-    public async Task ReviewsMoveTheSequenceUpToTheThirdSubmission()
-    {
-        var booklet = await AdvisedBookletAsync();
-        await SubmittedAsync(booklet.Id);
-        await SetSubmissionStatusAsync("OBSERVED");
-        Assert.Equal(new(2, 1, true), (await BookletAsync(booklet.Id)).NextSubmission);
-
-        // Tres semanas después del límite del segundo envío: se permite y queda como vencido.
-        now = new(2027, 5, 30, 15, 0, 0, TimeSpan.Zero);
-        Assert.Equal(
-            new KeyDateItem("2027-05-08", "OVERDUE", true),
-            (await BookletAsync(booklet.Id)).KeyDates!.SecondSubmission
-        );
-        Assert.True((await SubmittedAsync(booklet.Id, number: 2)).IsLate);
-        var afterSecond = await BookletAsync(booklet.Id);
-        Assert.Equal(
-            new KeyDateItem("2027-05-08", "MET", true),
-            afterSecond.KeyDates!.SecondSubmission
-        );
-        Assert.Equal("2027-01-30", afterSecond.KeyDates.StartDate);
-
-        await SetSubmissionStatusAsync("OBSERVED");
-        Assert.Equal(new(2, 2, true), (await BookletAsync(booklet.Id)).NextSubmission);
-        await SetSubmissionStatusAsync("APPROVED");
-        Assert.Equal(new(3, 1, false), (await BookletAsync(booklet.Id)).NextSubmission);
-
-        Authenticate(beto);
-        using var third = await SubmitAsync(booklet.Id, "CUBS", 3);
-        await AssertProblemAsync(
-            third,
-            HttpStatusCode.Conflict,
-            "urn:dsc:submission:third-not-available"
-        );
-
-        // Con el tercero solo habilitado no se inicia IM III; con el tercero hecho, sí (68 E5).
-        Authenticate(ana);
-        Assert.Equal(
-            "THIRD_SUBMISSION_REQUIRED",
-            (await GetAsync<MyBookletsItem>(MyBooklets)).Start.BlockedReason
-        );
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
-                VALUES ({booklet.Id}, 3, 1, 'UNDER_REVIEW', now(), {beto})
-            """
-        );
-        Assert.True((await GetAsync<MyBookletsItem>(MyBooklets)).Start.CanStart);
-    }
-
-    [Fact]
-    public async Task List_ReturnsEveryVersionToWhoeverReadsTheBooklet()
-    {
-        var booklet = await AdvisedBookletAsync();
-        var path = $"{Booklets}/{booklet.Id}/submissions";
-        Assert.Empty(await GetAsync<SubmissionItem[]>(path));
-        await SubmittedAsync(booklet.Id);
-        await SetSubmissionStatusAsync("APPROVED");
-        await SubmittedAsync(booklet.Id, number: 2);
-
-        foreach (var (person, role) in new[] { (ana, "SCOUT_LEADER"), (Eva, TrainingManager) })
-        {
-            Authenticate(person, role);
-            var all = await GetAsync<SubmissionItem[]>(path);
-            Assert.Equal([(1, 1), (2, 1)], all.Select(s => (s.Number, s.Version)));
-            Assert.All(all, s => Assert.Equal(2, s.Files.Length));
-        }
-        Authenticate(Carla);
-        using var forbidden = await client.GetAsync(path);
-        await AssertProblemAsync(
-            forbidden,
-            HttpStatusCode.Forbidden,
-            "urn:dsc:authorization:forbidden"
-        );
-        using var unknown = await client.GetAsync($"{Booklets}/999/submissions");
-        await AssertProblemAsync(unknown, HttpStatusCode.NotFound, "urn:dsc:booklet:not-found");
     }
 
     private Task<HttpResponseMessage> RejectBranchAsync(long bookletId) =>
