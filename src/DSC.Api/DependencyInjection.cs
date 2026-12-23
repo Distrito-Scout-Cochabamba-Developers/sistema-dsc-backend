@@ -1,3 +1,4 @@
+using DSC.Api.BackgroundJobs;
 using DSC.Api.Conventions;
 using DSC.Application.Interfaces;
 
@@ -10,6 +11,15 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<FileUploadLimitsFilter>();
+
+        return services;
+    }
+
+    /// <summary>Proceso diario de alertas. Va aparte de AddApi para que los hosts de prueba no lo arranquen.</summary>
+    public static IServiceCollection AddDailyAlerts(this IServiceCollection services)
+    {
+        services.AddSingleton<DailyAlertRunner>();
+        services.AddHostedService<DailyAlertService>();
 
         return services;
     }
