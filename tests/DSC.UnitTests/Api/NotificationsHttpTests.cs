@@ -101,6 +101,97 @@ public class NotificationsHttpTests(RequirementsPostgres postgres) : BranchHisto
     }
 
     [Fact]
+    public async Task List_WithBeforeId_ReachesTheOldestWithoutRepeatingOrSkipping()
+    {
+        foreach (var i in Enumerable.Range(1, 5))
+            await PublishAsync($"evento-{i}", ana, beto);
+        // El primero pasa a ser el más reciente: el id no sigue el orden de fechas. El resto empata.
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE notification SET created_at = created_at + interval '1 hour' WHERE event_key = 'evento-1'"
+        );
+        Authenticate(ana);
+
+        var seen = new List<string>();
+        var page = await ListAsync("?limit=2");
+        while (page.Length > 0)
+        {
+            Assert.True(seen.Count < 5, "La paginación repite notificaciones.");
+            seen.AddRange(page.Select(x => x.Text));
+            page = await ListAsync($"?limit=2&beforeId={page[^1].Id}");
+        }
+
+        Assert.Equal(
+            [
+                "Texto evento-1",
+                "Texto evento-5",
+                "Texto evento-4",
+                "Texto evento-3",
+                "Texto evento-2",
+            ],
+            seen
+        );
+    }
+
+    [Fact]
+    public async Task List_BeforeANotificationOfAnotherPersonOrMissing_IsTheSame404()
+    {
+        await PublishAsync("de-beto", beto);
+        var id = await db.Notifications.Select(x => x.Id).SingleAsync();
+        Authenticate(ana);
+
+        foreach (var target in new[] { id, id + 1000 })
+        {
+            using var response = await client.GetAsync($"{Path}?beforeId={target}");
+            await AssertProblemAsync(
+                response,
+                HttpStatusCode.NotFound,
+                "urn:dsc:notification:not-found"
+            );
+        }
+    }
+
+    [Fact]
+    public async Task Read_WhileAnotherRequestMarksIt_KeepsTheFirstReadDate()
+    {
+        await PublishAsync("uno", ana);
+        Authenticate(ana);
+        var id = (await ListAsync())[0].Id;
+        var firstReadAt = new DateTime(2026, 6, 15, 1, 0, 0, DateTimeKind.Utc);
+
+        Task<HttpResponseMessage> second;
+        await using (var first = await db.Database.BeginTransactionAsync())
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE notification SET read_at = {firstReadAt} WHERE id = {id}"
+            );
+            second = ReadAsync(id);
+            await WaitUntilBlockedAsync(second);
+            await first.CommitAsync();
+        }
+
+        using var response = await second;
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(firstReadAt, await db.Notifications.Select(x => x.ReadAt).SingleAsync());
+    }
+
+    private async Task WaitUntilBlockedAsync(Task request)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (
+            await db
+                .Database.SqlQueryRaw<long>(
+                    "SELECT count(*) AS \"Value\" FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.datname = current_database()"
+                )
+                .SingleAsync() == 0
+        )
+        {
+            Assert.False(request.IsCompleted, "La segunda petición no esperó a la primera.");
+            Assert.True(DateTime.UtcNow < deadline, "La segunda petición no llegó a la base.");
+            await Task.Delay(50);
+        }
+    }
+
+    [Fact]
     public async Task Read_MarksItOnceAndLowersTheCount()
     {
         await PublishAsync("uno", ana);

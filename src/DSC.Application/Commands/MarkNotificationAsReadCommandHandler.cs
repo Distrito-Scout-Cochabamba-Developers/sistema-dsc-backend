@@ -15,11 +15,13 @@ public class MarkNotificationAsReadCommandHandler(
         var personId = currentUser.PersonId ?? throw new ResourceAccessDeniedException();
 
         // Buscar por destinatario: una notificación ajena responde igual que una inexistente.
-        var notification =
-            await repository.FindForRecipientAsync(id, personId, cancellationToken)
-            ?? throw new NotificationNotFoundException();
-
-        notification.MarkAsRead(clock.GetUtcNow().UtcDateTime);
-        await repository.SaveChangesAsync(cancellationToken);
+        var found = await repository.MarkAsReadAsync(
+            id,
+            personId,
+            clock.GetUtcNow().UtcDateTime,
+            cancellationToken
+        );
+        if (!found)
+            throw new NotificationNotFoundException();
     }
 }

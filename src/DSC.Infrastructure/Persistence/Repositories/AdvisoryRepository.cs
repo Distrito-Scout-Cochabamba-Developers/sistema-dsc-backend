@@ -10,7 +10,7 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
 {
     public Task<Advisory?> FindByIdAsync(long id, CancellationToken cancellationToken = default) =>
-        WithDetails().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        WithDetails().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<Advisory?> FindByIdForUpdateAsync(
         long id,
@@ -32,9 +32,10 @@ public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
                     $"SELECT id AS \"Value\" FROM booklet WHERE id = {bookletId.Value} FOR UPDATE"
                 )
                 .ToListAsync(cancellationToken);
+            dbContext.ForgetBooklet(bookletId.Value);
         }
 
-        return await FindByIdAsync(id, cancellationToken);
+        return await WithDetails().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
     public async Task<IReadOnlyList<Advisory>> ListByBookletAsync(
@@ -46,6 +47,17 @@ public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
             .Where(x => x.BookletId == bookletId)
             .OrderBy(x => x.RequestedAt)
             .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Advisory>> ListAsync(
+        long? bookletId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await WithDetails()
+            .AsNoTracking()
+            .Where(x => bookletId == null || x.BookletId == bookletId)
+            .OrderByDescending(x => x.RequestedAt)
+            .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Advisory>> ListByAdvisorAsync(

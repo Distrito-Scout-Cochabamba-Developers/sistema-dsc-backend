@@ -181,9 +181,91 @@ public class BookletAndAdvisoryPostgresTests(RequirementsPostgres postgres)
 
         await uow.ExecuteInTransactionAsync(async ct =>
         {
+            Assert.True(await CanLockAsync(b1.Id));
+            Assert.True(await CanLockAsync(b2.Id));
+
             await repo.LockManyForUpdateAsync([b2.Id, b1.Id, b2.Id], ct);
+
+            Assert.False(await CanLockAsync(b1.Id));
+            Assert.False(await CanLockAsync(b2.Id));
             return true;
         });
+
+        async Task<bool> CanLockAsync(long bookletId)
+        {
+            await using var other = new NpgsqlConnection(db.Database.GetConnectionString());
+            await other.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                "SELECT id FROM booklet WHERE id = $1 FOR UPDATE NOWAIT",
+                other
+            );
+            command.Parameters.Add(new NpgsqlParameter<long> { TypedValue = bookletId });
+            try
+            {
+                Assert.Equal(bookletId, await command.ExecuteScalarAsync());
+                return true;
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.LockNotAvailable)
+            {
+                return false;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LockedReadReturnsFreshStateWhenTheContextHadLoadedItBefore(
+        bool lockThroughAdvisory
+    )
+    {
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
+        await SeedAsync(db);
+        var booklet = Booklet.Start(LeaderId, ImI_II, T0);
+        var advisory = Advisory.Request(booklet, AdvisorA, T0);
+        db.Booklets.Add(booklet);
+        await db.SaveChangesAsync();
+
+        await using var preloaded = postgres.Open(db.Database.GetConnectionString()!);
+        await preloaded.Booklets.Include(b => b.Advisories).ThenInclude(a => a.Changes).LoadAsync();
+        advisory.Accept(AdvisorA, T0.AddHours(1));
+        await db.SaveChangesAsync();
+
+        var fresh = await new UnitOfWork(preloaded).ExecuteInTransactionAsync(async ct =>
+        {
+            if (lockThroughAdvisory)
+                return (
+                    await new AdvisoryRepository(preloaded).FindByIdForUpdateAsync(advisory.Id, ct)
+                )!;
+            var locked = await new BookletRepository(preloaded).FindByIdForUpdateAsync(
+                booklet.Id,
+                ct
+            );
+            return Assert.Single(locked!.Advisories);
+        });
+
+        Assert.Equal(AdvisoryStatus.Accepted, fresh.Status);
+        Assert.Equal(BookletStatus.InProgress, fresh.Booklet.Status);
+        Assert.Equal(2, fresh.Changes.Count);
+    }
+
+    [Fact]
+    public async Task PlainReadsAreNotTracked()
+    {
+        await using var dbLease = await postgres.CreateDatabase(seed: false);
+        var db = dbLease.Context;
+        await SeedAsync(db);
+        var booklet = Booklet.Start(LeaderId, ImI_II, T0);
+        var advisory = Advisory.Request(booklet, AdvisorA, T0);
+        db.Booklets.Add(booklet);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        Assert.NotNull(await new BookletRepository(db).FindByIdAsync(booklet.Id));
+        Assert.NotNull(await new AdvisoryRepository(db).FindByIdAsync(advisory.Id));
+
+        Assert.Empty(db.ChangeTracker.Entries());
     }
 
     [Fact]

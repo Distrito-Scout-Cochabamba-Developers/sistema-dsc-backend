@@ -22,6 +22,19 @@ public sealed class BookletClosedException()
 public sealed class BookletInvalidTransitionException(string message)
     : InvalidOperationException(message);
 
+/// <summary>404 <c>urn:dsc:booklet:not-found</c>.</summary>
+public sealed class BookletNotFoundException() : KeyNotFoundException("El cuadernillo no existe.");
+
+/// <summary>404 <c>urn:dsc:advisory:not-found</c>.</summary>
+public sealed class AdvisoryNotFoundException()
+    : KeyNotFoundException("El vínculo de asesoría no existe.");
+
+/// <summary>400 <c>urn:dsc:advisory:advisor-not-eligible</c>.</summary>
+public sealed class TrainingAdvisorNotEligibleException()
+    : DomainException(
+        "Solo puedes elegir a dirigentes con IM III y el nivel Asesor Personal de Formación."
+    );
+
 /// <summary>400 <c>urn:dsc:advisory:self-not-allowed</c>.</summary>
 public sealed class SelfAdvisoryNotAllowedException()
     : DomainException("No puedes seleccionarte a ti mismo como Asesor Personal de Formación.");

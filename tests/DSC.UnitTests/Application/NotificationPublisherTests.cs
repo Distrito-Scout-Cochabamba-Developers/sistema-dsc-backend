@@ -138,22 +138,21 @@ public class NotificationPublisherTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<Notification>> ListByRecipientAsync(
+        public Task<IReadOnlyList<Notification>?> ListByRecipientAsync(
             long personId,
             int limit,
+            long? beforeId,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
 
         public Task<int> CountUnreadAsync(long personId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<Notification?> FindForRecipientAsync(
+        public Task<bool> MarkAsReadAsync(
             long id,
             long personId,
+            DateTime readAtUtc,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
-
-        public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
     }
 }
