@@ -2,6 +2,10 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Revisión de envíos (#290)
+
+`20261223133107_AddSubmissionReview` crea `submission_review` (una por envío y versión, con revisor y fecha UTC en que terminó; el resultado es `submission.status`) y `file_observation` (texto de hasta 4000 caracteres, no vacío, uno por archivo de envío). Los índices únicos sobre `submission_id` y `submission_file_id` impiden dos revisiones del mismo envío y dos observaciones del mismo archivo. Todas las FK son `RESTRICT`. Es aditiva. Rollback: elimina ambas tablas con las observaciones, por lo que deben respaldarse antes.
+
 ## Notificaciones (#245)
 
 `20261223105215_AddNotification` crea `notification`: persona destinataria, tipo, texto, enlace interno, clave de evento, fecha UTC de creación y de lectura (nula si no se leyó). El índice único `ux_notification_recipient_event_key` sobre (`recipient_person_id`, `event_key`) impide repetir un evento para el mismo destinatario, aun con publicaciones concurrentes. La FK hacia `person` es `RESTRICT`. Es aditiva. Rollback: elimina las notificaciones.

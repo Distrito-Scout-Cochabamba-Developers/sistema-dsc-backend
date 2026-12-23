@@ -16,6 +16,15 @@ public sealed record MakeSubmissionRequest(
     IReadOnlyList<SubmissionUpload> Attachments
 );
 
+/// <param name="Result"><c>OBSERVED</c> o <c>APPROVED</c>; el primer envío solo admite el primero.</param>
+/// <param name="Observations">Una por archivo como máximo; obligatoria al menos una si es observado.</param>
+public sealed record ReviewSubmissionRequest(
+    string? Result,
+    IReadOnlyList<FileObservationRequest?>? Observations
+);
+
+public sealed record FileObservationRequest(long SubmissionFileId, string? Text);
+
 /// <param name="FileId">Identificador para descargarlo con <c>GET /files/{fileId}</c>.</param>
 public record class SubmissionFileDto(
     long Id,
@@ -61,9 +70,15 @@ public record class SubmissionDto(
                     file.Kind.ToCode(),
                     file.File.OriginalName,
                     file.File.FileSizeBytes,
-                    Observation: null
+                    file.Observation?.Text
                 ))
                 .ToArray(),
-            Review: null
+            submission.Review is { } review
+                ? new SubmissionReviewDto(
+                    submission.Status.ToCode(),
+                    PersonRefDto.From(review.Reviewer),
+                    review.FinishedAt
+                )
+                : null
         );
 }

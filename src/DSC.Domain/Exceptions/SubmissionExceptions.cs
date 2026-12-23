@@ -47,3 +47,21 @@ public sealed class BranchMismatchException()
 /// <summary>409 <c>urn:dsc:submission:branch-already-confirmed</c>.</summary>
 public sealed class BranchAlreadyConfirmedException()
     : InvalidOperationException("La rama del cuadernillo ya quedó confirmada en el primer envío.");
+
+/// <summary>404 <c>urn:dsc:submission:not-found</c>.</summary>
+public sealed class SubmissionNotFoundException() : KeyNotFoundException("El envío no existe.");
+
+/// <summary>409 <c>urn:dsc:submission:already-reviewed</c>.</summary>
+public sealed class SubmissionAlreadyReviewedException()
+    : InvalidOperationException("La revisión de este envío ya terminó.");
+
+/// <summary>400 <c>urn:dsc:submission:first-cannot-be-approved</c>.</summary>
+public sealed class FirstSubmissionCannotBeApprovedException()
+    : DomainException("El primer envío siempre termina observado.");
+
+/// <summary>400 <c>urn:dsc:submission:observation-required</c>.</summary>
+public sealed class ObservationRequiredException()
+    : DomainException("Escribe al menos una observación para marcar el envío como observado.");
+
+/// <summary>400 <c>urn:dsc:submission:invalid-observation</c>.</summary>
+public sealed class InvalidObservationException(string message) : DomainException(message);

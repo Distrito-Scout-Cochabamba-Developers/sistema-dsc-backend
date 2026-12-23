@@ -737,6 +737,42 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.ToTable("file", (string)null);
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.FileObservation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ReviewId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("review_id");
+
+                    b.Property<long>("SubmissionFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_file_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewId");
+
+                    b.HasIndex("SubmissionFileId")
+                        .IsUnique();
+
+                    b.ToTable("file_observation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_file_observation_text", "btrim(text) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
                 {
                     b.Property<long>("Id")
@@ -1646,6 +1682,37 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_submission_file_kind", "kind IN ('BOOKLET','PROGRAM_CYCLE','ATTACHMENT')");
                         });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long>("ReviewerPersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reviewer_person_id");
+
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerPersonId");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
+
+                    b.ToTable("submission_review", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -2799,6 +2866,21 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("UploadedByUser");
                 });
 
+            modelBuilder.Entity("DSC.Domain.Entities.FileObservation", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.SubmissionReview", null)
+                        .WithMany("Observations")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.SubmissionFile", null)
+                        .WithOne("Observation")
+                        .HasForeignKey("DSC.Domain.Entities.FileObservation", "SubmissionFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
@@ -3140,6 +3222,23 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Person", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerPersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Submission", null)
+                        .WithOne("Review")
+                        .HasForeignKey("DSC.Domain.Entities.SubmissionReview", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reviewer");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>
@@ -3645,6 +3744,18 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.Submission", b =>
                 {
                     b.Navigation("Files");
+
+                    b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionFile", b =>
+                {
+                    b.Navigation("Observation");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.SubmissionReview", b =>
+                {
+                    b.Navigation("Observations");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingLevel", b =>

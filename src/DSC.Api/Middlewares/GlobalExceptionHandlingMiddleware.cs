@@ -205,6 +205,12 @@ public class GlobalExceptionHandlingMiddleware(
                 MissingSubmissionFileException => "urn:dsc:submission:missing-file",
                 SubmissionOutOfSequenceException => "urn:dsc:submission:out-of-sequence",
                 ThirdSubmissionNotAvailableException => "urn:dsc:submission:third-not-available",
+                SubmissionNotFoundException => "urn:dsc:submission:not-found",
+                SubmissionAlreadyReviewedException => "urn:dsc:submission:already-reviewed",
+                FirstSubmissionCannotBeApprovedException =>
+                    "urn:dsc:submission:first-cannot-be-approved",
+                ObservationRequiredException => "urn:dsc:submission:observation-required",
+                InvalidObservationException => "urn:dsc:submission:invalid-observation",
                 LeaderWithoutBranchException => "urn:dsc:submission:leader-without-branch",
                 BranchUpdatePendingException => "urn:dsc:submission:branch-update-pending",
                 BranchMismatchException => "urn:dsc:submission:branch-mismatch",
@@ -221,6 +227,7 @@ public class GlobalExceptionHandlingMiddleware(
                 ReviewCommissionMemberNotFoundException =>
                     "urn:dsc:review-commission:member-not-found",
                 ReviewAssignmentNotFoundException => "urn:dsc:review-assignment:not-found",
+                ReviewAssignmentNotAcceptedException => "urn:dsc:review-assignment:not-accepted",
                 ReviewAssignmentAlreadyAnsweredException =>
                     "urn:dsc:review-assignment:already-answered",
                 ReviewCommissionInvitationNotFoundException =>

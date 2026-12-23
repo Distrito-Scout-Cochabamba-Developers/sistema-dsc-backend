@@ -55,7 +55,7 @@ public class SubmissionsController(
     [HttpGet("submissions")]
     [EndpointSummary("Lista los envíos de un cuadernillo")]
     [EndpointDescription(
-        "Todas las versiones con sus archivos, por número y versión. Para quien puede ver el cuadernillo."
+        "Todas las versiones con sus archivos, observaciones y revisión, por número y versión. Para quien puede ver el cuadernillo."
     )]
     [ProducesResponseType(typeof(IReadOnlyList<SubmissionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

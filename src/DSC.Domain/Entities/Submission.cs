@@ -29,6 +29,7 @@ public class Submission
     public Booklet Booklet { get; private set; } = null!;
     public Person SubmittedBy { get; private set; } = null!;
     public ICollection<SubmissionFile> Files { get; private set; } = [];
+    public SubmissionReview? Review { get; private set; }
 
     private Submission() { }
 
@@ -56,6 +57,30 @@ public class Submission
         };
     }
 
+    /// <summary>Pasó el plazo de revisión sin terminarla. El último día del plazo aún no está vencida.</summary>
+    public bool IsReviewOverdue(DateOnly today, int reviewDays) =>
+        Status == SubmissionStatus.UnderReview && SubmittedOn.AddDays(reviewDays) < today;
+
+    internal void FinishReview(
+        SubmissionStatus result,
+        long reviewerPersonId,
+        IReadOnlyCollection<ObservedFile> observed,
+        DateTime finishedAtUtc
+    )
+    {
+        if (Status != SubmissionStatus.UnderReview)
+            throw new SubmissionAlreadyReviewedException();
+        if (result == SubmissionStatus.UnderReview)
+            throw new DomainException("Una revisión termina como observada o aprobada.");
+        if (Number == 1 && result == SubmissionStatus.Approved)
+            throw new FirstSubmissionCannotBeApprovedException();
+        if (result == SubmissionStatus.Observed && observed.Count == 0)
+            throw new ObservationRequiredException();
+
+        Review = SubmissionReview.Create(this, reviewerPersonId, observed, finishedAtUtc);
+        Status = result;
+    }
+
     private static void EnsureSingle(
         IReadOnlyCollection<SubmissionFile> files,
         SubmissionFileKind kind
@@ -79,6 +104,7 @@ public class SubmissionFile
 
     public Submission Submission { get; private set; } = null!;
     public FileAsset File { get; private set; } = null!;
+    public FileObservation? Observation { get; private set; }
 
     private SubmissionFile() { }
 

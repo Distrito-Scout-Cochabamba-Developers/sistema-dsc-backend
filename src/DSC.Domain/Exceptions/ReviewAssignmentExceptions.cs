@@ -7,3 +7,7 @@ public sealed class ReviewAssignmentNotFoundException()
 /// <summary>409 <c>urn:dsc:review-assignment:already-answered</c>.</summary>
 public sealed class ReviewAssignmentAlreadyAnsweredException()
     : InvalidOperationException("Esta asignación ya fue respondida o reemplazada.");
+
+/// <summary>409 <c>urn:dsc:review-assignment:not-accepted</c>.</summary>
+public sealed class ReviewAssignmentNotAcceptedException()
+    : InvalidOperationException("Acepta la asignación antes de revisar el envío.");

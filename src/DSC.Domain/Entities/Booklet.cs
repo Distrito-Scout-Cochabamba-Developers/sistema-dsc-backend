@@ -235,6 +235,33 @@ public class Booklet
         return submission;
     }
 
+    /// <summary>Termina la revisión de un envío, cargado con sus archivos.</summary>
+    /// <exception cref="ResourceAccessDeniedException">403: no es el revisor vigente.</exception>
+    /// <exception cref="ReviewAssignmentNotAcceptedException">409</exception>
+    /// <exception cref="BookletClosedException">409</exception>
+    /// <exception cref="SubmissionAlreadyReviewedException">409</exception>
+    public Submission FinishReview(
+        long submissionId,
+        long reviewerPersonId,
+        SubmissionStatus result,
+        IReadOnlyCollection<ObservedFile> observed,
+        DateTime finishedAtUtc
+    )
+    {
+        if (!IsReviewedBy(reviewerPersonId))
+            throw new ResourceAccessDeniedException();
+        if (CurrentReviewAssignment!.Status != ReviewAssignmentStatus.Accepted)
+            throw new ReviewAssignmentNotAcceptedException();
+        if (IsClosed)
+            throw new BookletClosedException();
+
+        var submission = Submissions.Single(x => x.Id == submissionId);
+        submission.FinishReview(result, reviewerPersonId, observed, finishedAtUtc);
+        if (submission is { Number: SubmissionSlot.LastNumber, Status: SubmissionStatus.Approved })
+            MarkThirdSubmissionApproved();
+        return submission;
+    }
+
     /// <summary>Fecha límite del envío indicado, o null si no tiene.</summary>
     public DateOnly? DueDateOf(int submissionNumber) =>
         submissionNumber switch
@@ -278,7 +305,8 @@ public class Booklet
     {
         if (IsClosed)
             throw new BookletClosedException();
-        if (Status != BookletStatus.InProgress)
+        // El vínculo puede terminar con el tercer envío en revisión.
+        if (Status is not (BookletStatus.InProgress or BookletStatus.AwaitingAdvisor))
             throw new BookletInvalidTransitionException(
                 "Solo un cuadernillo en curso puede marcar el tercer envío como aprobado."
             );

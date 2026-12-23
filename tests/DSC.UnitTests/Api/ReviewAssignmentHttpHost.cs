@@ -183,6 +183,112 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
         return client.PostAsJsonAsync($"{Members}/{membershipId}/remove", new { reason });
     }
 
+    /// <summary>Cuadernillo de Ana con el primer envío hecho y a Hugo como revisor que ya aceptó.</summary>
+    protected async Task<(BookletItem Booklet, SubmissionItem First)> UnderReviewByHugoAsync()
+    {
+        await MemberAsync(Hugo);
+        var booklet = await AdvisedBookletAsync();
+        var first = await SubmittedAsync(booklet.Id);
+        await AnswerAsync(Hugo, "accept");
+        return (booklet, first);
+    }
+
+    protected Task<HttpResponseMessage> ReviewAsync(
+        long submissionId,
+        string? result,
+        params (long FileId, string? Text)[] observations
+    ) =>
+        client.PostAsJsonAsync(
+            $"/api/v1/submissions/{submissionId}/review",
+            new
+            {
+                result,
+                observations = observations.Select(x => new
+                {
+                    submissionFileId = x.FileId,
+                    text = x.Text,
+                }),
+            }
+        );
+
+    /// <summary>Hugo termina la revisión; observado, con una observación sobre el Excel.</summary>
+    protected async Task<SubmissionItem> ReviewedAsync(
+        SubmissionItem submission,
+        string result = "OBSERVED",
+        string text = "Corrige el ciclo de programa."
+    )
+    {
+        Authenticate(Hugo);
+        using var response = await ReviewAsync(
+            submission.Id,
+            result,
+            result == "OBSERVED" ? [(ExcelOf(submission), text)] : []
+        );
+        return await ReadAsync<SubmissionItem>(response, HttpStatusCode.OK);
+    }
+
+    protected static long ExcelOf(SubmissionItem submission) =>
+        submission.Files.Single(f => f.Kind == "PROGRAM_CYCLE").Id;
+
+    /// <summary>Cuenta activa de una persona nueva con el rol indicado.</summary>
+    protected async Task RoleHolderAsync(long id, string role)
+    {
+        var card = $"94{id}";
+        var username = $"rol{id}";
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO role (code, name) VALUES ({role}, {role}) ON CONFLICT (code) DO NOTHING;
+            INSERT INTO person (id, id_card, first_name, first_last_name, person_status_id)
+                SELECT {id}, {card}, 'Cuenta', 'Ficticia', id FROM person_status WHERE code = 'ACTIVE';
+            INSERT INTO "user" (id, person_id, username, email, password, user_status_id)
+                SELECT {id}, {id}, {username}, {username + "@example.test"}, 'hash', id
+                FROM user_status WHERE code = 'ACTIVE';
+            INSERT INTO user_role (user_id, role_id, valid_from)
+                SELECT {id}, id, DATE '2026-01-01' FROM role WHERE code = {role};
+            """
+        );
+    }
+
+    /// <summary>
+    /// Retiene el cuadernillo hasta que todas las peticiones esperan su fila, en el orden recibido, y lo suelta.
+    /// </summary>
+    protected async Task<HttpResponseMessage[]> CompeteForBookletAsync(
+        long bookletId,
+        params Func<Task<HttpResponseMessage>>[] requests
+    )
+    {
+        await using var other = OpenDb();
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await new BookletRepository(other).LockManyForUpdateAsync([bookletId]);
+
+        var pending = new List<Task<HttpResponseMessage>>();
+        foreach (var send in requests)
+        {
+            pending.Add(send());
+            await WaitForBlockedAsync(pending.Count);
+        }
+
+        await transaction.RollbackAsync();
+        return await Task.WhenAll(pending);
+    }
+
+    protected async Task WaitForBlockedAsync(int expected)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (
+            await ScalarAsync(
+                """
+                SELECT count(*) AS "Value" FROM pg_stat_activity
+                WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0
+                """
+            ) < expected
+        )
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Nadie esperó el bloqueo del cuadernillo.");
+            await Task.Delay(20);
+        }
+    }
+
     /// <summary>
     /// Retiene la Comisión Revisora hasta que todas las peticiones esperan su bloqueo y las suelta a la vez.
     /// </summary>

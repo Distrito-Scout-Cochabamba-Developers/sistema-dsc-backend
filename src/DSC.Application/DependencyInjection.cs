@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<LeaderBranchResolver>();
         services.AddScoped<MakeSubmissionCommandHandler>();
         services.AddScoped<ReportIncorrectBranchCommandHandler>();
+        services.AddScoped<ReviewSubmissionCommandHandler>();
         services.AddScoped<ListSubmissionsQueryHandler>();
         services.AddScoped<IReviewerAssigner, ReviewerAssigner>();
         services.AddScoped<ListMyReviewAssignmentsQueryHandler>();

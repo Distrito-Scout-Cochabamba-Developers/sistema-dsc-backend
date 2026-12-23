@@ -42,8 +42,11 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
         DateTime SubmittedAt,
         PersonItem SubmittedBy,
         bool IsLate,
-        FileItem[] Files
+        FileItem[] Files,
+        ReviewItem? Review
     );
+
+    protected sealed record ReviewItem(string Result, PersonItem Reviewer, DateTime FinishedAt);
 
     protected sealed record Part(string Field, string Name, string Type, byte[] Content);
 
