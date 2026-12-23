@@ -38,4 +38,36 @@ public class NotificationRepository(ScoutDbContext dbContext) : INotificationRep
             cancellationToken
         );
     }
+
+    public async Task<IReadOnlyList<Notification>> ListByRecipientAsync(
+        long personId,
+        int limit,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .Notifications.AsNoTracking()
+            .Where(x => x.RecipientPersonId == personId)
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountUnreadAsync(long personId, CancellationToken cancellationToken) =>
+        dbContext.Notifications.CountAsync(
+            x => x.RecipientPersonId == personId && x.ReadAt == null,
+            cancellationToken
+        );
+
+    public Task<Notification?> FindForRecipientAsync(
+        long id,
+        long personId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.Notifications.SingleOrDefaultAsync(
+            x => x.Id == id && x.RecipientPersonId == personId,
+            cancellationToken
+        );
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
+        dbContext.SaveChangesAsync(cancellationToken);
 }

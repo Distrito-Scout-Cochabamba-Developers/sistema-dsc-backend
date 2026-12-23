@@ -186,6 +186,8 @@ public class GlobalExceptionHandlingMiddleware(
                 PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
                 DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
                 LeaderSearchTooShortException => "urn:dsc:training-history:search-too-short",
+                NotificationNotFoundException => "urn:dsc:notification:not-found",
+                InvalidNotificationLimitException => "urn:dsc:notification:invalid-limit",
                 _ => null,
             },
             Title = title,

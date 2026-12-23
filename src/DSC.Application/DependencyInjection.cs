@@ -65,6 +65,9 @@ public static class DependencyInjection
         services.AddScoped<GetTrainingHistoryQueryHandler>();
 
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<ListMyNotificationsQueryHandler>();
+        services.AddScoped<CountMyUnreadNotificationsQueryHandler>();
+        services.AddScoped<MarkNotificationAsReadCommandHandler>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(

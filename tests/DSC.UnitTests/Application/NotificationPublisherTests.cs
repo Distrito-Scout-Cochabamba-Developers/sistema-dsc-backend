@@ -137,5 +137,23 @@ public class NotificationPublisherTests
                 Items.Add(notification);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<Notification>> ListByRecipientAsync(
+            long personId,
+            int limit,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<int> CountUnreadAsync(long personId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<Notification?> FindForRecipientAsync(
+            long id,
+            long personId,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }
