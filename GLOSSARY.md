@@ -79,7 +79,7 @@ _Avoid_: Invitación (sin calificar), recuperación de contraseña, invitación 
 
 **Notificación**:
 Aviso dentro del sistema para una persona sobre un hecho o un plazo, con un enlace a lo que debe atender y la marca de leída. Solo la ve su destinatario y el mismo hecho no se le avisa dos veces.
-_Avoid_: Correo, mensaje, alerta.
+_Avoid_: Correo, mensaje.
 
 ## Práctica supervisada
 
