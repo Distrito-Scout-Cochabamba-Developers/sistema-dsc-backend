@@ -4,6 +4,7 @@ using DSC.Application.Files;
 using DSC.Application.Interfaces;
 using DSC.Application.Notifications;
 using DSC.Application.Queries;
+using DSC.Application.ReviewCommission;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -76,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<ListMyReviewCommissionInvitationsQueryHandler>();
         services.AddScoped<AcceptReviewCommissionInvitationCommandHandler>();
         services.AddScoped<RejectReviewCommissionInvitationCommandHandler>();
+        services.AddScoped<IDailyAlertRule, ExpireReviewCommissionInvitationsRule>();
 
         // Propósitos de archivo: cada historia añade el suyo con services.AddFilePurpose(...).
         services.TryAddSingleton<IFilePurposeRegistry>(sp => new FilePurposeRegistry(

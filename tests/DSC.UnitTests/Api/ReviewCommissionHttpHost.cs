@@ -6,6 +6,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using DSC.Api;
+using DSC.Api.BackgroundJobs;
 using DSC.Api.Controllers;
 using DSC.Api.Conventions;
 using DSC.Api.Middlewares;
@@ -124,6 +125,7 @@ public abstract class ReviewCommissionHttpHost(RequirementsPostgres postgres) : 
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddApi();
+        builder.Services.AddSingleton<DailyAlertRunner>();
         builder
             .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -162,6 +164,8 @@ public abstract class ReviewCommissionHttpHost(RequirementsPostgres postgres) : 
         if (db is not null)
             await dbLease.DisposeAsync();
     }
+
+    protected ScoutDbContext OpenSeparateDb() => postgres.Open(db.Database.GetConnectionString()!);
 
     protected HttpClient CreateClient(long? userId, long? personId, params string[] roles)
     {
