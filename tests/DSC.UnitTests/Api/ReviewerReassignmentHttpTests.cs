@@ -78,7 +78,8 @@ public class ReviewerReassignmentHttpTests(RequirementsPostgres postgres)
         Assert.Equal((Hugo, "REMOVED"), (removed.Person.PersonId, removed.Status));
         var change = Assert.Single(removed.Changes);
         Assert.Equal(("REMOVED", "Cambio de distrito"), (change.Status, change.Reason));
-        Assert.NotNull(change.ChangedBy);
+        Assert.Equal(Eva, change.ChangedBy?.PersonId);
+        Assert.Equal(now.UtcDateTime, change.ChangedAt);
         // Con la misma prioridad, la segunda reasignación ya cuenta la primera.
         Assert.Equal(
             [Iris, Juan],

@@ -19,7 +19,7 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
     protected const long Hugo = 911;
     protected const long Iris = 912;
     protected const long Juan = 913;
-    private const long OtherGroup = 500;
+    protected const long OtherGroup = 500;
     private long nextLeader = 2000;
 
     protected sealed record AssignedBookletItem(
@@ -40,6 +40,7 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
     protected sealed record MembershipChangeItem(
         string Status,
         PersonItem? ChangedBy,
+        DateTime ChangedAt,
         string? Reason
     );
 
@@ -179,7 +180,7 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
 
     protected Task<HttpResponseMessage> RemoveAsync(long membershipId, string? reason = null)
     {
-        Authenticate(Eva, TrainingManager);
+        Authenticate(Eva, TrainingManager, GrantingUser);
         return client.PostAsJsonAsync($"{Members}/{membershipId}/remove", new { reason });
     }
 

@@ -22,7 +22,7 @@ public abstract class BookletHttpHost(RequirementsPostgres postgres)
     protected const long Eva = 903;
     protected const string TrainingManager = "DISTRICT_TRAINING_MANAGER";
     protected const string AdultsCoordinator = "ADULT_RESOURCES_COORDINATOR";
-    private const long GrantingUser = 990;
+    protected const long GrantingUser = 990;
 
     protected sealed record PersonItem(long PersonId, string FullName);
 

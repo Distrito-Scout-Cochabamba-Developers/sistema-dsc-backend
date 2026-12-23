@@ -68,18 +68,30 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
         Assert.Equal("REJECTED", Assert.Single(await AssignmentsAsync(Hugo)).Status);
     }
 
-    [Fact]
-    public async Task Scenario3_TheLeastLoadedOfTwoEqualCandidatesIsAssigned()
+    [Theory]
+    [InlineData("PENDING", "ACCEPTED")]
+    [InlineData("ACCEPTED", "PENDING")]
+    public async Task BothActiveStatesCountTowardsLoad(string two, string one)
     {
         await MemberAsync(Hugo);
         await MemberAsync(Iris);
-        await LoadAsync(Hugo, 2, assignmentStatus: "PENDING");
-        await LoadAsync(Hugo, 2);
-        await LoadAsync(Iris, 1);
-        // Nada de esto es una revisión activa.
-        await LoadAsync(Iris, 2, bookletStatus: "LEVEL_CONFIRMED");
-        await LoadAsync(Iris, 2, bookletStatus: "NOT_APPROVED");
-        await LoadAsync(Iris, 2, assignmentStatus: "REPLACED");
+        await LoadAsync(Hugo, 2, assignmentStatus: two);
+        await LoadAsync(Iris, 1, assignmentStatus: one);
+
+        Assert.Equal(Iris, (await SubmittedBookletAsync()).Reviewer!.PersonId);
+    }
+
+    [Theory]
+    [InlineData("LEVEL_CONFIRMED", "ACCEPTED")]
+    [InlineData("NOT_APPROVED", "ACCEPTED")]
+    [InlineData("IN_PROGRESS", "REPLACED")]
+    [InlineData("IN_PROGRESS", "REJECTED")]
+    public async Task InactiveReviewsDoNotCountTowardsLoad(string booklet, string assignment)
+    {
+        await MemberAsync(Hugo);
+        await MemberAsync(Iris);
+        await LoadAsync(Hugo, 1);
+        await LoadAsync(Iris, 2, booklet, assignment);
 
         Assert.Equal(Iris, (await SubmittedBookletAsync()).Reviewer!.PersonId);
     }
@@ -109,19 +121,21 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
         await AccountAsync(923, "BLOCKED", TrainingManager);
         await AccountAsync(924, "ACTIVE", TrainingManager, validUntil: new DateOnly(2027, 3, 5));
         await AccountAsync(925, "ACTIVE", AdultsCoordinator);
+        await AccountAsync(926, "ACTIVE", TrainingManager, validFrom: new DateOnly(2027, 3, 7));
+        await AccountAsync(927, "ACTIVE", TrainingManager, validUntil: new DateOnly(2027, 3, 6));
 
         var booklet = await SubmittedBookletAsync();
 
         Assert.Null(booklet.Reviewer);
         Assert.Single(booklet.Submissions);
-        foreach (var manager in new long[] { 921, 922 })
+        foreach (var manager in new long[] { 921, 922, 927 })
         {
             var alert = Assert.Single(await NotificationsAsync(manager));
             Assert.Equal("NO_REVIEWER_AVAILABLE", alert.Type);
             Assert.Contains("Ana Ficticia", alert.Text);
             Assert.Equal($"/formacion/cuadernillo/{booklet.Id}/envios", alert.Link);
         }
-        foreach (var other in new long[] { 923, 924, 925 })
+        foreach (var other in new long[] { 923, 924, 925, 926 })
             Assert.Empty(await NotificationsAsync(other));
     }
 
@@ -295,7 +309,8 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
         long id,
         string status,
         string role,
-        DateOnly? validUntil = null
+        DateOnly? validUntil = null,
+        DateOnly? validFrom = null
     )
     {
         var card = $"93{id}";
@@ -311,7 +326,8 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
                 SELECT {id}, {id}, {username}, {email}, 'hash', id
                 FROM user_status WHERE code = {status};
             INSERT INTO user_role (user_id, role_id, valid_from)
-                SELECT {id}, id, DATE '2026-01-01' FROM role WHERE code = {role};
+                SELECT {id}, id, {validFrom
+                ?? new DateOnly(2026, 1, 1)} FROM role WHERE code = {role};
             """
         );
         if (validUntil is { } until)
