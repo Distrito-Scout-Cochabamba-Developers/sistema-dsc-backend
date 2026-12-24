@@ -1,5 +1,6 @@
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
+using DSC.Domain.Entities;
 using DSC.Domain.Enums;
 using DSC.Domain.Services;
 using DSC.Infrastructure.Persistence;
@@ -73,13 +74,36 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         ];
     }
 
-    public async Task<IReadOnlyDictionary<long, VoluntaryModuleUseRow>> ListUsesAsync(
+    public async Task<IReadOnlyList<VoluntaryModuleCommitment>> ListCommitmentsAsync(
         long personId,
         CancellationToken cancellationToken = default
     )
     {
+        // Las reservas se leen antes que los usos: una confirmación simultánea convierte unas en otros.
+        var reserved = await db
+            .Submissions.AsNoTracking()
+            .Where(x =>
+                x.Booklet.LeaderPersonId == personId
+                && x.Booklet.Status != BookletStatus.LevelConfirmed
+                && x.Booklet.Status != BookletStatus.NotApproved
+                && x.Number == SubmissionSlot.LastNumber
+                && !x.Booklet.Submissions.Any(later =>
+                    later.Number == x.Number && later.Version > x.Version
+                )
+            )
+            .SelectMany(
+                x => x.ModuleCheck!.Modules.Where(module => !module.Mandatory),
+                (x, module) =>
+                    new
+                    {
+                        module.TrainingModuleId,
+                        x.Booklet.TrainingLevelId,
+                        x.Booklet.TrainingLevel.Code,
+                    }
+            )
+            .ToListAsync(cancellationToken);
         // Un nivel que ya estaba vigente conserva su fecha de obtención: la de confirmación es la del cierre.
-        var uses = await db
+        var used = await db
             .VoluntaryModuleUses.AsNoTracking()
             .Where(use =>
                 use.Confirmation.PersonId == personId
@@ -93,18 +117,22 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
                 ConfirmedAt = use.Confirmation.Booklet.ClosedAt!.Value,
             })
             .ToListAsync(cancellationToken);
-        return uses.GroupBy(use => use.TrainingModuleId)
-            .ToDictionary(
-                group => group.Key,
-                group =>
-                    group
-                        .Select(use => new VoluntaryModuleUseRow(
-                            use.TrainingLevelId,
-                            use.Code,
-                            use.ConfirmedAt.ToBoliviaDate()
-                        ))
-                        .MaxBy(use => use.ConfirmedOn)!
-            );
+
+        return
+        [
+            .. reserved.Select(x => new VoluntaryModuleCommitment(
+                x.TrainingModuleId,
+                x.TrainingLevelId,
+                x.Code,
+                ConfirmedOn: null
+            )),
+            .. used.Select(x => new VoluntaryModuleCommitment(
+                x.TrainingModuleId,
+                x.TrainingLevelId,
+                x.Code,
+                x.ConfirmedAt.ToBoliviaDate()
+            )),
+        ];
     }
 
     private sealed record ModuleInfo(

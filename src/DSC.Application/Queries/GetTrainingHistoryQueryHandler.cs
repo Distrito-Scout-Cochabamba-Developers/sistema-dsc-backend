@@ -48,9 +48,11 @@ public class GetTrainingHistoryQueryHandler(
                 level.GrantedBy
             ))
             .ToArray();
-        var uses = await readModel.ListUsesAsync(personId, cancellationToken);
+        var commitments = (
+            await readModel.ListCommitmentsAsync(personId, cancellationToken)
+        ).ToLookup(commitment => commitment.ModuleId);
         var modules = (await readModel.ListModulesAsync(personId, cancellationToken))
-            .Select(row => ToDto(row, uses.GetValueOrDefault(row.ModuleId), asOf))
+            .Select(row => ToDto(row, commitments[row.ModuleId], asOf))
             .OrderBy(module => module.ApprovalDate is null)
             .ThenByDescending(module => module.ApprovalDate)
             .ThenBy(module => module.ModuleName, StringComparer.CurrentCulture)
@@ -61,13 +63,14 @@ public class GetTrainingHistoryQueryHandler(
 
     private static TrainingHistoryModuleDto ToDto(
         TrainingHistoryModuleRow row,
-        VoluntaryModuleUseRow? use,
+        IEnumerable<VoluntaryModuleCommitment> moduleCommitments,
         DateOnly asOf
     )
     {
-        // El uso es del módulo aprobado, no de los intentos fallidos del mismo módulo.
-        if (!row.Approved)
-            use = null;
+        // El uso y la reserva son del módulo aprobado, no de los intentos fallidos del mismo módulo.
+        VoluntaryModuleCommitment[] commitments = row.Approved ? [.. moduleCommitments] : [];
+        var use = commitments.Where(x => x.ConfirmedOn is not null).MaxBy(x => x.ConfirmedOn);
+        var reservation = commitments.FirstOrDefault(x => x.ConfirmedOn is null);
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
@@ -82,11 +85,14 @@ public class GetTrainingHistoryQueryHandler(
                     row.ApprovalDate,
                     [],
                     mandatory,
-                    use is null ? [] : [use.LevelId]
+                    [.. commitments.Select(x => x.LevelId)]
                 ),
                 asOf
             ),
-            use is null ? null : new UsedInLevelDto(use.LevelCode, use.ConfirmedOn),
+            use is { ConfirmedOn: { } confirmedOn }
+                ? new UsedInLevelDto(use.LevelCode, confirmedOn)
+                : null,
+            reservation?.LevelCode,
             row.RegisteredBy is null
                 ? TrainingOriginCodes.System
                 : TrainingOriginCodes.ManualRegistration,

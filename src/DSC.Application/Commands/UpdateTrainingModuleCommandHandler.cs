@@ -2,6 +2,7 @@ using DSC.Application.DTOs;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.ValueObjects;
 
 namespace DSC.Application.Commands;
 
@@ -9,10 +10,11 @@ public record class UpdateTrainingModuleCommand(long Id, WriteTrainingModuleDto 
 
 public class UpdateTrainingModuleCommandHandler(
     ITrainingModuleRepository moduleRepository,
-    ITrainingLineRepository trainingLineRepository
+    ITrainingLineRepository trainingLineRepository,
+    ITrainingLevelRepository trainingLevelRepository
 )
 {
-    public async Task<TrainingModuleDto> HandleAsync(
+    public async Task<UpdatedTrainingModuleDto> HandleAsync(
         UpdateTrainingModuleCommand command,
         CancellationToken cancellationToken = default
     )
@@ -44,11 +46,10 @@ public class UpdateTrainingModuleCommandHandler(
         module.Name = name;
         module.Description = NormalizeOptional(command.Body.Description);
         var lineIds = lines.Select(line => line.Id).ToHashSet();
-        foreach (
-            var link in module
-                .ModuleLines.Where(link => !lineIds.Contains(link.TrainingLineId))
-                .ToArray()
-        )
+        var removedLinks = module
+            .ModuleLines.Where(link => !lineIds.Contains(link.TrainingLineId))
+            .ToArray();
+        foreach (var link in removedLinks)
             module.ModuleLines.Remove(link);
         foreach (
             var lineId in lineIds.Where(id =>
@@ -65,7 +66,47 @@ public class UpdateTrainingModuleCommandHandler(
                 "El módulo se actualizó pero no se pudo recargar."
             );
 
-        return TrainingModuleMapping.ToDto(updated);
+        var dto = TrainingModuleMapping.ToDto(updated);
+        return new(
+            dto.Id,
+            dto.Name,
+            dto.Description,
+            dto.TrainingLines,
+            await ListUnreachableLevelsAsync(
+                command.Id,
+                [.. removedLinks.Select(link => link.TrainingLineId)],
+                cancellationToken
+            )
+        );
+    }
+
+    private async Task<IReadOnlyList<UnreachableLevelDto>> ListUnreachableLevelsAsync(
+        long moduleId,
+        IReadOnlyCollection<TrainingLineId> removedLineIds,
+        CancellationToken cancellationToken
+    )
+    {
+        if (removedLineIds.Count == 0)
+            return [];
+
+        var levels = await trainingLevelRepository.ListRequiringModuleAsync(
+            moduleId,
+            cancellationToken
+        );
+        return
+        [
+            .. from level in levels
+            where removedLineIds.Contains(level.TrainingLineId)
+            from requirement in level.Requirements
+            where !requirement.IsMinimumReachableIn(level.TrainingLineId)
+            select new UnreachableLevelDto(
+                level.Code,
+                level.Name,
+                level.TrainingLine.Code,
+                requirement.MinMandatoryModulesCount,
+                requirement.CountEligibleIn(level.TrainingLineId)
+            ),
+        ];
     }
 
     private static string NormalizeRequired(string? value, string message)

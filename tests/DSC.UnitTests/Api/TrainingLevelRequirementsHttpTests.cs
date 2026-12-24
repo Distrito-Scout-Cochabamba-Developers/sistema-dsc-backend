@@ -4,11 +4,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using DSC.Api.Controllers;
 using DSC.Api.Conventions;
 using DSC.Api.Middlewares;
 using DSC.Application;
 using DSC.Application.DTOs;
+using DSC.Domain.Entities;
+using DSC.Domain.ValueObjects;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
 using DSC.UnitTests.Application;
@@ -274,6 +277,94 @@ public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) :
             HttpStatusCode.NoContent,
             (await client.DeleteAsync("/api/v1/admin/modules/3")).StatusCode
         );
+    }
+
+    [Fact]
+    public async Task MinimumOutOfReachInTheLevelLine_IsSavedAndReported()
+    {
+        await MoveModulesToAnotherLineAsync(2, 3, 4);
+        Authenticate("DISTRICT_SECRETARY");
+
+        using var response = await client.PutAsJsonAsync(Write, Valid);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertReach(await response.Content.ReadFromJsonAsync<JsonElement>(), 1, reachable: false);
+        AssertReach(await client.GetFromJsonAsync<JsonElement>(Read), 1, reachable: false);
+    }
+
+    [Fact]
+    public async Task MinimumWithinReachInTheLevelLine_IsNotReported()
+    {
+        await MoveModulesToAnotherLineAsync(3, 4);
+        Authenticate("DISTRICT_SECRETARY");
+
+        using var response = await client.PutAsJsonAsync(Write, Valid);
+
+        AssertReach(await response.Content.ReadFromJsonAsync<JsonElement>(), 2, reachable: true);
+    }
+
+    [Fact]
+    public async Task RemovingAModuleFromTheLevelLine_IsSavedAndReportsTheLevelsLeftOutOfReach()
+    {
+        await MoveModulesToAnotherLineAsync(3, 4);
+        Authenticate("DISTRICT_SECRETARY");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Write, Valid)).StatusCode);
+
+        Assert.Empty(await UnreachableLevelsAsync(2, "PJ", "GI"));
+        var level = Assert.Single(await UnreachableLevelsAsync(2, "GI"));
+
+        Assert.Equal("IM-I-II", level.GetProperty("code").GetString());
+        Assert.Equal("Insignia de Madera I-II", level.GetProperty("name").GetString());
+        Assert.Equal("PJ", level.GetProperty("trainingLineCode").GetString());
+        Assert.Equal(2, level.GetProperty("minMandatoryModulesCount").GetInt32());
+        Assert.Equal(1, level.GetProperty("eligibleInLineCount").GetInt32());
+        AssertReach(await client.GetFromJsonAsync<JsonElement>(Read), 1, reachable: false);
+    }
+
+    [Fact]
+    public async Task RemovingAModuleThatTheLevelDoesNotListOrNeed_ReportsNothing()
+    {
+        await MoveModulesToAnotherLineAsync();
+        Authenticate("DISTRICT_SECRETARY");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Write, Valid)).StatusCode);
+
+        Assert.Empty(await UnreachableLevelsAsync(5, "GI"));
+        Assert.Empty(await UnreachableLevelsAsync(4, "GI"));
+    }
+
+    /// <summary>Edita las líneas de un módulo y devuelve los niveles que el servidor advierte.</summary>
+    private async Task<JsonElement[]> UnreachableLevelsAsync(long moduleId, params string[] lines)
+    {
+        using var response = await client.PutAsJsonAsync(
+            $"/api/v1/admin/modules/{moduleId}",
+            new WriteTrainingModuleDto($"Módulo {moduleId}", null, lines)
+        );
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            lines.Order(),
+            body.GetProperty("trainingLines")
+                .EnumerateArray()
+                .Select(line => line.GetProperty("code").GetString())
+        );
+        return [.. body.GetProperty("unreachableLevels").EnumerateArray()];
+    }
+
+    private async Task MoveModulesToAnotherLineAsync(params long[] moduleIds)
+    {
+        db.TrainingLines.Add(new TrainingLine(2, "GI", "Gestión Institucional"));
+        await db.SaveChangesAsync();
+        await db
+            .TrainingModuleLines.Where(link => moduleIds.Contains(link.TrainingModuleId))
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.TrainingLineId, (TrainingLineId)2));
+    }
+
+    private static void AssertReach(JsonElement response, int eligibleInLine, bool reachable)
+    {
+        var modules = response.GetProperty("modules");
+        Assert.Equal(4, modules.GetProperty("mandatoryModules").GetArrayLength());
+        Assert.Equal(eligibleInLine, modules.GetProperty("eligibleInLineCount").GetInt32());
+        Assert.Equal(reachable, modules.GetProperty("isMinimumReachable").GetBoolean());
     }
 
     public async Task DisposeAsync()
