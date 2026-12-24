@@ -24,14 +24,15 @@ public class Advisory
 
     /// <summary>Envío que el asesor puede hacer ahora, o null si no le toca ninguno o está bloqueado.</summary>
     /// <param name="leaderBranchCode">Rama actual del dirigente; el primer envío la exige.</param>
-    public SubmissionSlot? NextSubmission(string? leaderBranchCode)
-    {
-        if (Status != AdvisoryStatus.Accepted || Booklet.NextSubmission is not { } next)
-            return null;
-        if (next.IsFirst && leaderBranchCode is null)
-            return null;
-        return Booklet.IsBranchUpdatePending(leaderBranchCode) ? null : next;
-    }
+    public SubmissionSlot? NextSubmission(string? leaderBranchCode) =>
+        Status == AdvisoryStatus.Accepted && Booklet.FindSubmissionBlocker(leaderBranchCode) is null
+            ? Booklet.NextSubmission
+            : null;
+
+    /// <summary>Qué impide al asesor hacer el envío que le toca, o null si nada lo impide.</summary>
+    /// <param name="leaderBranchCode">Rama actual del dirigente.</param>
+    public SubmissionBlocker? FindSubmissionBlocker(string? leaderBranchCode) =>
+        Status == AdvisoryStatus.Accepted ? Booklet.FindSubmissionBlocker(leaderBranchCode) : null;
 
     public static Advisory Request(Booklet booklet, long advisorPersonId, DateTime requestedAtUtc)
     {

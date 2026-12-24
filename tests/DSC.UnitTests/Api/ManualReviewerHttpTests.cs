@@ -18,6 +18,12 @@ public class ManualReviewerHttpTests(RequirementsPostgres postgres)
         bool LedBranch
     );
 
+    private sealed record ChangeItem(string Status, PersonItem? ChangedBy, string? Reason);
+
+    private sealed record HistoryItem(PersonItem Reviewer, string Status, ChangeItem[] Changes);
+
+    private sealed record DetailItem(HistoryItem[] ReviewAssignments);
+
     [Fact]
     public async Task Allows_previous_rejecter_when_automatic_assignment_found_no_replacement()
     {
@@ -245,5 +251,117 @@ public class ManualReviewerHttpTests(RequirementsPostgres postgres)
         );
         Assert.Equal(HttpStatusCode.OK, results[1].StatusCode);
         Assert.Null(await ReviewerOfAsync(booklet.Id));
+    }
+
+    [Fact]
+    public async Task Two_managers_with_the_same_view_replace_the_reviewer_only_once()
+    {
+        const long otherManager = 961;
+        await RoleHolderAsync(otherManager, TrainingManager);
+        var (booklet, _) = await UnderReviewByHugoAsync();
+        var current = Assert.Single(await AssignmentsAsync(Hugo));
+        await MemberAsync(Iris);
+        await MemberAsync(Juan);
+
+        var responses = await CompeteForBookletAsync(
+            booklet.Id,
+            () =>
+            {
+                Authenticate(Eva, TrainingManager);
+                return Assign(booklet.Id, Iris, current.Id, "Motivo de Eva");
+            },
+            () =>
+            {
+                Authenticate(otherManager, TrainingManager);
+                return Assign(booklet.Id, Juan, current.Id, "Motivo del otro");
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.OK, responses[0].StatusCode);
+        await AssertProblemAsync(
+            responses[1],
+            HttpStatusCode.Conflict,
+            "urn:dsc:review-assignment:changed"
+        );
+        var history = await HistoryAsync(booklet.Id);
+        Assert.Equal(
+            [(Hugo, "REPLACED"), (Iris, "PENDING")],
+            history.Select(x => (x.Reviewer.PersonId, x.Status))
+        );
+        Assert.Equal(
+            [("PENDING", null), ("ACCEPTED", Hugo), ("REPLACED", Eva)],
+            history[0].Changes.Select(x => (x.Status, x.ChangedBy?.PersonId))
+        );
+        var assigned = Assert.Single(history[1].Changes);
+        Assert.Equal((Eva, "Motivo de Eva"), (assigned.ChangedBy!.PersonId, assigned.Reason));
+        Assert.Single(await NotificationsAsync(Hugo, "REVIEWER_REPLACED"));
+        Assert.Empty(await NotificationsAsync(Juan));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Rejection_and_reassignment_leave_a_single_reviewer(bool rejectFirst)
+    {
+        await MemberAsync(Hugo);
+        var booklet = await SubmittedBookletAsync();
+        var current = Assert.Single(await AssignmentsAsync(Hugo));
+        await MemberAsync(Iris);
+        await MemberAsync(Juan, "SCOUTS", sameGroup: true);
+        Func<Task<HttpResponseMessage>> reject = () =>
+        {
+            Authenticate(Hugo);
+            return client.PostAsync($"{Assignments}/{current.Id}/reject", null);
+        };
+        Func<Task<HttpResponseMessage>> assign = () =>
+        {
+            Authenticate(Eva, TrainingManager);
+            return Assign(booklet.Id, Juan, current.Id);
+        };
+
+        var responses = await CompeteForBookletAsync(
+            booklet.Id,
+            rejectFirst ? [reject, assign] : [assign, reject]
+        );
+
+        Assert.Equal(HttpStatusCode.OK, responses[0].StatusCode);
+        await AssertProblemAsync(
+            responses[1],
+            HttpStatusCode.Conflict,
+            rejectFirst
+                ? "urn:dsc:review-assignment:changed"
+                : "urn:dsc:review-assignment:already-answered"
+        );
+        Assert.Equal(
+            rejectFirst
+                ? [(Hugo, "REJECTED"), (Iris, "PENDING")]
+                : [(Hugo, "REPLACED"), (Juan, "PENDING")],
+            (await HistoryAsync(booklet.Id)).Select(x => (x.Reviewer.PersonId, x.Status))
+        );
+    }
+
+    [Fact]
+    public async Task Manual_choice_does_not_lift_the_exclusion_of_who_rejected()
+    {
+        await MemberAsync(Hugo);
+        var booklet = await SubmittedBookletAsync();
+        await AnswerAsync(Hugo, "reject");
+        Authenticate(Eva, TrainingManager);
+        Assert.Equal(HttpStatusCode.OK, (await Assign(booklet.Id, Hugo, null)).StatusCode);
+        var manual = Assert.Single(await AssignmentsAsync(Hugo), a => a.Status == "PENDING");
+        var iris = await MemberAsync(Iris, "SCOUTS", sameGroup: true);
+        Authenticate(Eva, TrainingManager);
+        Assert.Equal(HttpStatusCode.OK, (await Assign(booklet.Id, Iris, manual.Id)).StatusCode);
+
+        // Hugo cumple todas las preferencias y su última asignación no fue rechazada.
+        Assert.Equal(HttpStatusCode.OK, (await RemoveAsync(iris)).StatusCode);
+
+        Assert.Null(await ReviewerOfAsync(booklet.Id));
+    }
+
+    private async Task<HistoryItem[]> HistoryAsync(long bookletId)
+    {
+        Authenticate(Eva, TrainingManager);
+        return (await GetAsync<DetailItem>($"{Booklets}/{bookletId}/detail")).ReviewAssignments;
     }
 }

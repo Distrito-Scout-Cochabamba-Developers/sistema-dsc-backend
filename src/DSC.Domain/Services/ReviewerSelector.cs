@@ -10,40 +10,37 @@ public sealed record ReviewerCandidate(
     int ActiveReviews
 );
 
-/// <param name="AdvisorPersonId">Asesor Personal de Formación del cuadernillo; nulo si no tiene uno vigente.</param>
-/// <param name="SubmittedByPersonIds">Quienes hicieron algún envío del cuadernillo.</param>
-/// <param name="RejectedByPersonIds">Quienes ya rechazaron este cuadernillo.</param>
-public sealed record ReviewerSelectionRequest(
-    long LeaderPersonId,
-    long? AdvisorPersonId,
-    long? LeaderScoutGroupId,
-    string BranchCode,
-    IReadOnlyCollection<long> SubmittedByPersonIds,
-    IReadOnlyCollection<long> RejectedByPersonIds
-);
+/// <summary>Preferencias al elegir revisor; ordenan a los candidatos, pero no excluyen a ninguno.</summary>
+/// <param name="LeaderScoutGroupId">Grupo scout actual del dirigente, o nulo si no tiene uno vigente.</param>
+/// <param name="BranchCode">Rama confirmada del cuadernillo.</param>
+public sealed record ReviewerPreferences(long? LeaderScoutGroupId, string BranchCode)
+{
+    public bool IsSameScoutGroup(ReviewerCandidate candidate) =>
+        LeaderScoutGroupId is { } group && candidate.ScoutGroupId == group;
+
+    public bool HasLedBranch(ReviewerCandidate candidate) =>
+        candidate.LedBranchCodes.Contains(BranchCode);
+}
 
 /// <summary>
 /// Elige el revisor de un cuadernillo: otro grupo scout, rama dirigida, menos revisiones activas y azar.
-/// Son preferencias, no requisitos; solo excluyen al dirigente, a su asesor, a quien
-/// hizo algún envío y a quien ya rechazó.
+/// Quién puede revisar lo decide <see cref="Entities.Booklet.CanAssignAutomatically"/>.
 /// </summary>
 public static class ReviewerSelector
 {
-    /// <param name="candidates">Miembros de la Comisión Revisora que aceptaron la invitación.</param>
+    /// <param name="candidates">Miembros de la Comisión Revisora que pueden revisar el cuadernillo.</param>
     /// <returns>El mejor candidato, o nulo si no queda ninguno.</returns>
     public static ReviewerCandidate? Select(
-        ReviewerSelectionRequest request,
+        ReviewerPreferences preferences,
         IEnumerable<ReviewerCandidate> candidates,
         Random random
     )
     {
         var best = candidates
-            .Where(candidate => IsAllowed(request, candidate))
             .GroupBy(candidate =>
                 (
-                    SameGroup: request.LeaderScoutGroupId is { } group
-                        && candidate.ScoutGroupId == group,
-                    OtherBranch: !candidate.LedBranchCodes.Contains(request.BranchCode),
+                    SameGroup: preferences.IsSameScoutGroup(candidate),
+                    OtherBranch: !preferences.HasLedBranch(candidate),
                     candidate.ActiveReviews
                 )
             )
@@ -55,10 +52,4 @@ public static class ReviewerSelector
         var tiedCandidates = best.OrderBy(candidate => candidate.PersonId).ToArray();
         return tiedCandidates[random.Next(tiedCandidates.Length)];
     }
-
-    private static bool IsAllowed(ReviewerSelectionRequest request, ReviewerCandidate candidate) =>
-        candidate.PersonId != request.LeaderPersonId
-        && candidate.PersonId != request.AdvisorPersonId
-        && !request.SubmittedByPersonIds.Contains(candidate.PersonId)
-        && !request.RejectedByPersonIds.Contains(candidate.PersonId);
 }

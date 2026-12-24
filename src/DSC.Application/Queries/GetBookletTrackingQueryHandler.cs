@@ -39,7 +39,7 @@ public class GetBookletTrackingQueryHandler(
             )
             .ToArray();
 
-        return new BookletTrackingDto(items, snapshot.Options);
+        return new BookletTrackingDto(items, snapshot.Options, reviewOptions.ReviewDays);
     }
 
     private static TrackingItemDto MapItem(

@@ -96,11 +96,12 @@ public class ReviewAssignmentTests
     }
 
     [Fact]
-    public void WhoRejectedCannotBeAssignedAgainButWhoWasReplacedCan()
+    public void WhoRejectedIsOnlyAssignableByHandButWhoWasReplacedIsAlwaysAssignable()
     {
         var booklet = AdvisedBooklet();
         booklet.AssignReviewer(Reviewer, T0).Reject(Reviewer, T0);
-        Assert.Equal([Reviewer], booklet.RejectedByPersonIds);
+        Assert.False(booklet.CanAssignAutomatically(Reviewer));
+        Assert.True(booklet.CanAssignManually(Reviewer));
         Assert.Throws<InvalidOperationException>(() => booklet.AssignReviewer(Reviewer, T0));
 
         booklet.AssignReviewer(Other, T0);

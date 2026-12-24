@@ -58,11 +58,26 @@ public record class MyAdvisoryDto : AdvisoryDto
     /// <summary>Envío que puede hacer ahora, o null si no hay ninguno.</summary>
     public NextSubmissionDto? NextSubmission { get; }
 
-    private MyAdvisoryDto(AdvisoryDto advisory, NextSubmissionDto? nextSubmission)
-        : base(advisory) => NextSubmission = nextSubmission;
+    /// <summary>Qué impide hacer el envío que sigue, o null si nada lo impide.</summary>
+    public string? SubmissionBlocker { get; }
+
+    private MyAdvisoryDto(
+        AdvisoryDto advisory,
+        NextSubmissionDto? nextSubmission,
+        string? submissionBlocker
+    )
+        : base(advisory)
+    {
+        NextSubmission = nextSubmission;
+        SubmissionBlocker = submissionBlocker;
+    }
 
     public static MyAdvisoryDto From(Advisory advisory, string? leaderBranchCode) =>
-        new(From(advisory), NextSubmissionDto.From(advisory.NextSubmission(leaderBranchCode)));
+        new(
+            From(advisory),
+            NextSubmissionDto.From(advisory.NextSubmission(leaderBranchCode)),
+            advisory.FindSubmissionBlocker(leaderBranchCode)?.ToCode()
+        );
 }
 
 /// <param name="Overdue">Venció sin cumplirse a tiempo; sigue en true aunque se haya entregado después.</param>
@@ -131,6 +146,8 @@ public record class BookletSubmissionDto(int Number, int Version, string Status)
 /// <param name="Branch">Rama confirmada en el primer envío.</param>
 /// <param name="Advisory">Solicitud o vínculo más reciente, en cualquier estado.</param>
 /// <param name="Reviewer">Revisor vigente, aunque todavía no haya aceptado.</param>
+/// <param name="NextSubmission">Envío que sigue, aunque algo impida hacerlo todavía.</param>
+/// <param name="SubmissionBlocker">Qué impide hacer el envío que sigue, o null si nada lo impide.</param>
 public record class BookletDto(
     long Id,
     PersonRefDto Leader,
@@ -146,6 +163,7 @@ public record class BookletDto(
     DeadlineRulesDto DeadlineRules,
     BookletKeyDatesDto? KeyDates,
     NextSubmissionDto? NextSubmission,
+    string? SubmissionBlocker,
     IReadOnlyList<BookletSubmissionDto> Submissions,
     BookletClosureDto? Closure
 );
