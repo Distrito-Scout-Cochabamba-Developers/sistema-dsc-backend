@@ -366,6 +366,10 @@ public class Booklet
     public bool IsBranchUpdatePending(short? branchId) =>
         RejectedBranchId is not null && branchId == RejectedBranchId;
 
+    /// <summary>Igual que con el identificador; exige <see cref="RejectedBranch"/> cargada.</summary>
+    public bool IsBranchUpdatePending(string? branchCode) =>
+        RejectedBranch is { } rejected && rejected.Code == branchCode;
+
     public void ClearRejectedBranch()
     {
         RejectedBranchId = null;

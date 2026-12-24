@@ -21,6 +21,17 @@ public class Advisory
 
     private Advisory() { }
 
+    /// <summary>Envío que el asesor puede hacer ahora, o null si no le toca ninguno o está bloqueado.</summary>
+    /// <param name="leaderBranchCode">Rama actual del dirigente; el primer envío la exige.</param>
+    public SubmissionSlot? NextSubmission(string? leaderBranchCode)
+    {
+        if (Status != AdvisoryStatus.Accepted || Booklet.NextSubmission is not { } next)
+            return null;
+        if (next.IsFirst && leaderBranchCode is null)
+            return null;
+        return Booklet.IsBranchUpdatePending(leaderBranchCode) ? null : next;
+    }
+
     public static Advisory Request(Booklet booklet, long advisorPersonId, DateTime requestedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(booklet);

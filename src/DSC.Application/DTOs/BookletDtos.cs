@@ -52,6 +52,19 @@ public record class AdvisoryDto(
         );
 }
 
+/// <summary>Asesoría vista por su asesor, con el envío que le toca hacer.</summary>
+public record class MyAdvisoryDto : AdvisoryDto
+{
+    /// <summary>Envío que puede hacer ahora, o null si no hay ninguno.</summary>
+    public NextSubmissionDto? NextSubmission { get; }
+
+    private MyAdvisoryDto(AdvisoryDto advisory, NextSubmissionDto? nextSubmission)
+        : base(advisory) => NextSubmission = nextSubmission;
+
+    public static MyAdvisoryDto From(Advisory advisory, string? leaderBranchCode) =>
+        new(From(advisory), NextSubmissionDto.From(advisory.NextSubmission(leaderBranchCode)));
+}
+
 /// <param name="Overdue">Venció sin cumplirse a tiempo; sigue en true aunque se haya entregado después.</param>
 public record class KeyDateDto(DateOnly Date, string Status, bool Overdue);
 
@@ -107,7 +120,11 @@ public record class DeadlineRulesDto(
 );
 
 /// <param name="Available">Siempre true: los tres envíos se hacen en el sistema.</param>
-public record class NextSubmissionDto(int Number, int Version, bool Available);
+public record class NextSubmissionDto(int Number, int Version, bool Available)
+{
+    public static NextSubmissionDto? From(SubmissionSlot? slot) =>
+        slot is { } next ? new(next.Number, next.Version, Available: true) : null;
+}
 
 public record class BookletSubmissionDto(int Number, int Version, string Status);
 

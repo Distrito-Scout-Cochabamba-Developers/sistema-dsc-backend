@@ -11,6 +11,12 @@ public interface ILeaderBranchQuery
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Rama actual de cada persona; quien no tiene una no aparece.</summary>
+    Task<IReadOnlyDictionary<long, BranchDto>> GetCurrentBranchesAsync(
+        IReadOnlyCollection<long> personIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Ramas distintas de sus registros cerrados, de Lobatos a Rovers.</summary>
     Task<IReadOnlyList<BranchDto>> GetPastBranchesAsync(
         long personId,

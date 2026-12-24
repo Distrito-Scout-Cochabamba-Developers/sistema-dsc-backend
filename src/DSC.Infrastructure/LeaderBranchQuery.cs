@@ -17,6 +17,22 @@ public sealed class LeaderBranchQuery(ScoutDbContext db) : ILeaderBranchQuery
             .Select(a => new BranchDto(a.Branch.Code, a.Branch.Name))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<long, BranchDto>> GetCurrentBranchesAsync(
+        IReadOnlyCollection<long> personIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        personIds.Count == 0
+            ? new Dictionary<long, BranchDto>()
+            : await db
+                .ScoutAffiliations.AsNoTracking()
+                .Where(a => personIds.Contains(a.PersonId) && a.IsPrimary && a.ValidUntil == null)
+                .Select(a => new
+                {
+                    a.PersonId,
+                    Branch = new BranchDto(a.Branch.Code, a.Branch.Name),
+                })
+                .ToDictionaryAsync(a => a.PersonId, a => a.Branch, cancellationToken);
+
     public async Task<IReadOnlyList<BranchDto>> GetPastBranchesAsync(
         long personId,
         CancellationToken cancellationToken = default

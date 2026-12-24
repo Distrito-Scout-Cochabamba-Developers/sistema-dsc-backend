@@ -25,6 +25,7 @@ public interface IAdvisoryRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Las del asesor, con los envíos de cada cuadernillo; la solicitud más reciente primero.</summary>
     Task<IReadOnlyList<Advisory>> ListByAdvisorAsync(
         long advisorPersonId,
         CancellationToken cancellationToken = default
