@@ -244,11 +244,19 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_schedule_id");
 
+                    b.Property<long>("TrainingModuleSessionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_session_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RecordedByUserId");
 
-                    b.HasIndex(new[] { "TrainingModuleScheduleId" }, "ux_attendance_list_schedule")
+                    b.HasIndex("TrainingModuleScheduleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_attendance_list_schedule");
+
+                    b.HasIndex("TrainingModuleScheduleId", "TrainingModuleSessionId")
                         .IsUnique();
 
                     b.ToTable("attendance_list", (string)null);
@@ -275,12 +283,20 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_enrollment_id");
 
+                    b.Property<long>("TrainingModuleSessionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("training_module_session_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TrainingModuleEnrollmentId");
 
                     b.HasIndex("AttendanceListId", "TrainingModuleEnrollmentId")
                         .IsUnique();
+
+                    b.HasIndex("AttendanceListId", "TrainingModuleSessionId");
+
+                    b.HasIndex("TrainingModuleEnrollmentId", "TrainingModuleSessionId");
 
                     b.ToTable("attendance_list_entry", (string)null);
                 });
@@ -372,6 +388,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.ToTable("booklet", null, t =>
                         {
+                            t.HasCheckConstraint("ck_booklet_closure", "CASE status WHEN 'LEVEL_CONFIRMED' THEN num_nulls(closed_at, closed_by_person_id) = 0 WHEN 'NOT_APPROVED' THEN num_nulls(closed_at, closed_by_person_id) = 0 AND btrim(coalesce(closure_reason, '')) <> '' ELSE num_nonnulls(closed_at, closed_by_person_id, closure_reason) = 0 END");
+
                             t.HasCheckConstraint("ck_booklet_first_submission", "num_nulls(branch_id, practice_start_date, cycle_end_date, second_submission_due_date, third_submission_due_date) IN (0, 5)");
 
                             t.HasCheckConstraint("ck_booklet_rejected_branch", "(rejected_branch_id IS NULL AND branch_rejected_at IS NULL) OR (rejected_branch_id IS NOT NULL AND branch_rejected_at IS NOT NULL)");
@@ -769,6 +787,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("submission_file_id");
 
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -777,15 +799,58 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReviewId");
-
                     b.HasIndex("SubmissionFileId")
+                        .IsUnique();
+
+                    b.HasIndex("ReviewId", "SubmissionId");
+
+                    b.HasIndex("SubmissionFileId", "SubmissionId")
                         .IsUnique();
 
                     b.ToTable("file_observation", null, t =>
                         {
                             t.HasCheckConstraint("ck_file_observation_text", "btrim(text) <> ''");
                         });
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.LevelConfirmation", b =>
+                {
+                    b.Property<long>("SubmissionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("submission_id");
+
+                    b.Property<long>("BookletId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("booklet_id");
+
+                    b.Property<long>("GrantedLevelId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("granted_level_id");
+
+                    b.Property<long>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<short>("TrainingLevelId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("training_level_id");
+
+                    b.HasKey("SubmissionId");
+
+                    b.HasIndex("BookletId")
+                        .IsUnique();
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex("SubmissionId", "BookletId")
+                        .IsUnique();
+
+                    b.HasIndex("BookletId", "PersonId", "TrainingLevelId")
+                        .IsUnique();
+
+                    b.HasIndex("GrantedLevelId", "PersonId", "TrainingLevelId");
+
+                    b.ToTable("level_confirmation", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
@@ -822,31 +887,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_module_approval_date", "(approved AND approval_date IS NOT NULL) OR (NOT approved AND approval_date IS NULL)");
                         });
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("RegisteredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<long>("ScoutLeaderId")
-                        .HasColumnType("bigint");
-
-                    b.Property<long>("TrainingModuleId")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ScoutLeaderId");
-
-                    b.HasIndex("TrainingModuleId", "ScoutLeaderId")
-                        .IsUnique();
-
-                    b.ToTable("ModuleAttendances", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
@@ -984,7 +1024,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasIndex("IdCard", "IdCardExtension")
                         .IsUnique();
 
-                    b.ToTable("person", (string)null);
+                    b.ToTable("person", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_person_formation_condition", "formation_condition IN ('ROVER','LEADER')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.PersonContactMechanism", b =>
@@ -1685,6 +1728,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BookletId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_submission_booklet_under_review")
+                        .HasFilter("status = 'UNDER_REVIEW'");
+
                     b.HasIndex("SubmittedByPersonId");
 
                     b.HasIndex("BookletId", "Number", "Version")
@@ -1693,6 +1741,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.ToTable("submission", null, t =>
                         {
+                            t.HasCheckConstraint("ck_submission_first_not_approved", "number <> 1 OR status <> 'APPROVED'");
+
                             t.HasCheckConstraint("ck_submission_sequence", "number BETWEEN 1 AND 3 AND version >= 1 AND (number > 1 OR version = 1)");
 
                             t.HasCheckConstraint("ck_submission_status", "status IN ('UNDER_REVIEW','OBSERVED','APPROVED')");
@@ -1967,16 +2017,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<DateTime?>("AttendanceRegisteredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("attendance_registered_at");
-
-                    b.Property<bool>("Attended")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("attended");
-
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1992,6 +2032,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("formation_condition");
 
+                    b.Property<bool>("HadAccount")
+                        .HasColumnType("boolean")
+                        .HasColumnName("had_account");
+
                     b.Property<long>("PersonId")
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
@@ -1999,10 +2043,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Property<long?>("RegisteredByUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("registered_by_user_id");
-
-                    b.Property<bool?>("RoverWithoutAccount")
-                        .HasColumnType("boolean")
-                        .HasColumnName("rover_without_account");
 
                     b.Property<long>("TrainingModuleSessionId")
                         .HasColumnType("bigint")
@@ -2025,7 +2065,10 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasIndex("TrainingModuleSessionId", "PersonId")
                         .IsUnique();
 
-                    b.ToTable("training_module_enrollment", (string)null);
+                    b.ToTable("training_module_enrollment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_training_module_enrollment_formation_condition", "formation_condition IN ('ROVER','LEADER')");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleEvaluation", b =>
@@ -2165,13 +2208,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("person_id");
 
-                    b.Property<long?>("TrainingModuleScheduleId")
+                    b.Property<long>("TrainingModuleScheduleId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_schedule_id");
-
-                    b.Property<long>("TrainingModuleSessionId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("training_module_session_id");
 
                     b.Property<long?>("UserId")
                         .HasColumnType("bigint")
@@ -2182,12 +2221,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasIndex("PersonId");
 
                     b.HasIndex("TrainingModuleScheduleId")
-                        .IsUnique()
-                        .HasFilter("training_module_schedule_id IS NOT NULL");
+                        .IsUnique();
 
                     b.HasIndex("UserId");
-
-                    b.HasIndex("TrainingModuleSessionId", "PersonId");
 
                     b.ToTable("training_module_instructor", null, t =>
                         {
@@ -2440,6 +2476,19 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<long?>("CancelledByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cancelled_by_user_id");
+
                     b.Property<string>("CustomLocation")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -2452,6 +2501,12 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Property<long?>("FacilityId")
                         .HasColumnType("bigint")
                         .HasColumnName("facility_id");
+
+                    b.Property<string>("Modality")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modality");
 
                     b.Property<short>("PartNumber")
                         .ValueGeneratedOnAdd()
@@ -2472,17 +2527,30 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("start_time");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
                     b.Property<long>("TrainingModuleSessionId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_session_id");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CancelledByUserId");
+
                     b.HasIndex("FacilityId");
 
                     b.HasIndex("TrainingModuleSessionId");
 
-                    b.ToTable("training_module_schedule", (string)null);
+                    b.ToTable("training_module_schedule", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_training_module_schedule_modality", "modality IN ('IN_PERSON','VIRTUAL')");
+
+                            t.HasCheckConstraint("ck_training_module_schedule_status", "(status = 'SCHEDULED' AND num_nonnulls(cancelled_at, cancelled_by_user_id, cancellation_reason) = 0) OR (status = 'CANCELLED' AND num_nulls(cancelled_at, cancelled_by_user_id) = 0)");
+                        });
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSession", b =>
@@ -2510,12 +2578,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_registration_open");
 
-                    b.Property<Guid>("QrToken")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("qr_token")
-                        .HasDefaultValueSql("gen_random_uuid()");
-
                     b.Property<long>("TrainingModuleId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_id");
@@ -2525,9 +2587,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("training_module_session_status_id");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("QrToken")
-                        .IsUnique();
 
                     b.HasIndex("TrainingModuleId");
 
@@ -2764,33 +2823,15 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.VoluntaryModuleUse", b =>
                 {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<long>("SubmissionId")
                         .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("GrantedLevelId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("granted_level_id");
-
-                    b.Property<long>("PersonId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("person_id");
+                        .HasColumnName("submission_id");
 
                     b.Property<long>("TrainingModuleId")
                         .HasColumnType("bigint")
                         .HasColumnName("training_module_id");
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("PersonId");
-
-                    b.HasIndex("TrainingModuleId");
-
-                    b.HasIndex("GrantedLevelId", "TrainingModuleId")
-                        .IsUnique();
+                    b.HasKey("SubmissionId", "TrainingModuleId");
 
                     b.ToTable("voluntary_module_use", (string)null);
                 });
@@ -2880,8 +2921,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.HasOne("DSC.Domain.Entities.TrainingModuleSchedule", "Schedule")
-                        .WithMany()
-                        .HasForeignKey("TrainingModuleScheduleId")
+                        .WithOne("AttendanceList")
+                        .HasForeignKey("DSC.Domain.Entities.AttendanceList", "TrainingModuleScheduleId", "TrainingModuleSessionId")
+                        .HasPrincipalKey("DSC.Domain.Entities.TrainingModuleSchedule", "Id", "TrainingModuleSessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2894,13 +2936,15 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("DSC.Domain.Entities.AttendanceList", "AttendanceList")
                         .WithMany("Entries")
-                        .HasForeignKey("AttendanceListId")
+                        .HasForeignKey("AttendanceListId", "TrainingModuleSessionId")
+                        .HasPrincipalKey("Id", "TrainingModuleSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
                         .WithMany()
-                        .HasForeignKey("TrainingModuleEnrollmentId")
+                        .HasForeignKey("TrainingModuleEnrollmentId", "TrainingModuleSessionId")
+                        .HasPrincipalKey("Id", "TrainingModuleSessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2991,15 +3035,47 @@ namespace DSC.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("DSC.Domain.Entities.SubmissionReview", null)
                         .WithMany("Observations")
-                        .HasForeignKey("ReviewId")
+                        .HasForeignKey("ReviewId", "SubmissionId")
+                        .HasPrincipalKey("Id", "SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DSC.Domain.Entities.SubmissionFile", null)
                         .WithOne("Observation")
-                        .HasForeignKey("DSC.Domain.Entities.FileObservation", "SubmissionFileId")
+                        .HasForeignKey("DSC.Domain.Entities.FileObservation", "SubmissionFileId", "SubmissionId")
+                        .HasPrincipalKey("DSC.Domain.Entities.SubmissionFile", "Id", "SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.LevelConfirmation", b =>
+                {
+                    b.HasOne("DSC.Domain.Entities.Submission", "Submission")
+                        .WithOne()
+                        .HasForeignKey("DSC.Domain.Entities.LevelConfirmation", "SubmissionId", "BookletId")
+                        .HasPrincipalKey("DSC.Domain.Entities.Submission", "Id", "BookletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.Booklet", "Booklet")
+                        .WithOne()
+                        .HasForeignKey("DSC.Domain.Entities.LevelConfirmation", "BookletId", "PersonId", "TrainingLevelId")
+                        .HasPrincipalKey("DSC.Domain.Entities.Booklet", "Id", "LeaderPersonId", "TrainingLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DSC.Domain.Entities.ScoutLeaderTrainingLevel", "GrantedLevel")
+                        .WithMany()
+                        .HasForeignKey("GrantedLevelId", "PersonId", "TrainingLevelId")
+                        .HasPrincipalKey("Id", "PersonId", "TrainingLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booklet");
+
+                    b.Navigation("GrantedLevel");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.ModuleApproval", b =>
@@ -3011,25 +3087,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Enrollment");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.ModuleAttendance", b =>
-                {
-                    b.HasOne("DSC.Domain.Entities.Person", "ScoutLeader")
-                        .WithMany()
-                        .HasForeignKey("ScoutLeaderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("DSC.Domain.Entities.TrainingModule", "TrainingModule")
-                        .WithMany()
-                        .HasForeignKey("TrainingModuleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ScoutLeader");
-
-                    b.Navigation("TrainingModule");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Notification", b =>
@@ -3523,11 +3580,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.TrainingModuleSchedule", "Schedule")
                         .WithOne("Instructor")
                         .HasForeignKey("DSC.Domain.Entities.TrainingModuleInstructor", "TrainingModuleScheduleId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("DSC.Domain.Entities.TrainingModuleSession", "Session")
-                        .WithMany("Instructors")
-                        .HasForeignKey("TrainingModuleSessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3539,8 +3591,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("Person");
 
                     b.Navigation("Schedule");
-
-                    b.Navigation("Session");
 
                     b.Navigation("User");
                 });
@@ -3659,6 +3709,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
                 {
+                    b.HasOne("DSC.Domain.Entities.User", "CancelledByUser")
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DSC.Domain.Entities.Facility", "Facility")
                         .WithMany("Schedules")
                         .HasForeignKey("FacilityId")
@@ -3669,6 +3724,8 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TrainingModuleSessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("CancelledByUser");
 
                     b.Navigation("Facility");
 
@@ -3761,25 +3818,19 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.VoluntaryModuleUse", b =>
                 {
-                    b.HasOne("DSC.Domain.Entities.ScoutLeaderTrainingLevel", "GrantedLevel")
-                        .WithMany()
-                        .HasForeignKey("GrantedLevelId")
+                    b.HasOne("DSC.Domain.Entities.LevelConfirmation", "Confirmation")
+                        .WithMany("VoluntaryUses")
+                        .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("DSC.Domain.Entities.ScoutLeader", null)
-                        .WithMany()
-                        .HasForeignKey("PersonId")
+                    b.HasOne("DSC.Domain.Entities.PresentedModule", null)
+                        .WithOne()
+                        .HasForeignKey("DSC.Domain.Entities.VoluntaryModuleUse", "SubmissionId", "TrainingModuleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("DSC.Domain.Entities.TrainingModule", null)
-                        .WithMany()
-                        .HasForeignKey("TrainingModuleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("GrantedLevel");
+                    b.Navigation("Confirmation");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Advisory", b =>
@@ -3849,6 +3900,11 @@ namespace DSC.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DSC.Domain.Entities.FacilityType", b =>
                 {
                     b.Navigation("Facilities");
+                });
+
+            modelBuilder.Entity("DSC.Domain.Entities.LevelConfirmation", b =>
+                {
+                    b.Navigation("VoluntaryUses");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.Person", b =>
@@ -3992,14 +4048,14 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSchedule", b =>
                 {
+                    b.Navigation("AttendanceList");
+
                     b.Navigation("Instructor");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.TrainingModuleSession", b =>
                 {
                     b.Navigation("Enrollments");
-
-                    b.Navigation("Instructors");
 
                     b.Navigation("LessonPlan");
 

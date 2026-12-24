@@ -21,9 +21,10 @@ public sealed class ApprovedModulesQuery(ScoutDbContext db, ITrainingHistoryRead
             .ToDictionaryAsync(x => x.Code, x => x.Id, cancellationToken);
         var used = await db
             .VoluntaryModuleUses.Where(x =>
-                x.PersonId == personId && x.GrantedLevel.WithdrawnAt == null
+                x.Confirmation.PersonId == personId
+                && x.Confirmation.GrantedLevel.WithdrawnAt == null
             )
-            .Select(x => new { x.TrainingModuleId, x.GrantedLevel.TrainingLevelId })
+            .Select(x => new { x.TrainingModuleId, x.Confirmation.TrainingLevelId })
             .ToListAsync(cancellationToken);
         var reserved = await db
             .Submissions.Where(x =>

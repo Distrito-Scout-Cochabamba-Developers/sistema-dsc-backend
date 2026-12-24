@@ -5,7 +5,7 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Clave del advisory lock transaccional que serializa el alta de personas por Carnet de Identidad en todos los canales
-/// (asistencia digital, inscripción asistida y alta de Rover). Usa la forma de dos enteros
+/// (inscripción asistida y alta de Rover). Usa la forma de dos enteros
 /// <c>pg_advisory_xact_lock(int, int)</c>: el primero es el espacio de nombres reservado de la aplicación
 /// y el segundo <c>hashtext(clave)</c>. Así no choca con otros usos de la forma de un bigint y no depende
 /// del largo del Carnet de Identidad. Una colisión de hash solo serializa de más dos Carnet de Identidad distintos; la unicidad la garantiza

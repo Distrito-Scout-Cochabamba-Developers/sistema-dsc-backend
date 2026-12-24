@@ -16,6 +16,9 @@ public class SubmissionReviewConfiguration : IEntityTypeConfiguration<Submission
         builder.Property(x => x.ReviewerPersonId).HasColumnName("reviewer_person_id").IsRequired();
         builder.Property(x => x.FinishedAt).HasColumnName("finished_at").IsRequired();
 
+        // Destino de la clave compuesta de la observación.
+        builder.HasAlternateKey(x => new { x.Id, x.SubmissionId });
+
         // El índice único de la relación impide dos revisiones del mismo envío.
         builder
             .HasOne<Submission>()
@@ -30,7 +33,8 @@ public class SubmissionReviewConfiguration : IEntityTypeConfiguration<Submission
         builder
             .HasMany(x => x.Observations)
             .WithOne()
-            .HasForeignKey(x => x.ReviewId)
+            .HasForeignKey(x => new { x.ReviewId, x.SubmissionId })
+            .HasPrincipalKey(x => new { x.Id, x.SubmissionId })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -47,7 +51,9 @@ public class FileObservationConfiguration : IEntityTypeConfiguration<FileObserva
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
         builder.Property(x => x.ReviewId).HasColumnName("review_id").IsRequired();
+        builder.Property(x => x.SubmissionId).HasColumnName("submission_id").IsRequired();
         builder.Property(x => x.SubmissionFileId).HasColumnName("submission_file_id").IsRequired();
+        builder.HasIndex(x => x.SubmissionFileId).IsUnique();
         builder
             .Property(x => x.Text)
             .HasColumnName("text")
@@ -57,7 +63,8 @@ public class FileObservationConfiguration : IEntityTypeConfiguration<FileObserva
         builder
             .HasOne<SubmissionFile>()
             .WithOne(f => f.Observation)
-            .HasForeignKey<FileObservation>(x => x.SubmissionFileId)
+            .HasForeignKey<FileObservation>(x => new { x.SubmissionFileId, x.SubmissionId })
+            .HasPrincipalKey<SubmissionFile>(x => new { x.Id, x.SubmissionId })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -2,7 +2,7 @@
 -- NO es una migración ni un seed de producción. Úsese solo en una base local o efímera.
 -- Rango de ids propio: 933000–933999. Contraseña de todas las cuentas: Prueba2026!
 -- Las aprobaciones y el registro manual NO se insertan aquí: los produce scripts/datos-prueba-us33.sh
--- por HTTP (inscripción, listas de asistencia y registro de módulo previo).
+-- por HTTP (listas de asistencia y registro de módulo previo).
 
 \set ON_ERROR_STOP on
 BEGIN;
@@ -97,22 +97,40 @@ INSERT INTO scout_leader_training_level
 SELECT 933601, 933001, id, 'MANUAL_REGISTRATION', DATE '2025-08-10', 933511, TIMESTAMPTZ '2025-08-11 12:00:00Z'
 FROM training_level WHERE code = 'PJ_BASIC';
 
--- Programaciones abiertas: la inscripción y las listas se hacen por HTTP.
+-- Programaciones ya finalizadas: no admiten inscripción, así que se insertan aquí; las listas se hacen por HTTP.
 -- 933401: Introducción al Programa de Jóvenes, 3 sesiones de noviembre de 2026 (Ana asiste a todas, Diego falta a la 2.ª).
 -- 933402: Métodos educativos, 1 sesión de junio de 2024 (Marta asiste: aprobado hace más de 2 años).
--- 933403: Gestión de grupos, 2 sesiones de noviembre de 2026 sin inscritos (para probar a mano el flujo completo).
+-- 933403: Gestión de grupos, 2 sesiones de noviembre de 2026 sin inscritos (ya finalizada).
 INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id, is_registration_open)
 SELECT s.id, s.module_id, st.id, true
 FROM training_module_session_status st,
      (VALUES (933401, 933101), (933402, 933102), (933403, 933103)) AS s(id, module_id)
 WHERE st.code = 'PLANNED';
 
-INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time)
-VALUES (933411, 933401, 1, DATE '2026-11-14', '09:00', '12:00'),
+INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time, modality, status)
+SELECT s.*, 'IN_PERSON', 'SCHEDULED' FROM (
+VALUES (933411, 933401, 1, DATE '2026-11-14', TIME '09:00', TIME '12:00'),
        (933412, 933401, 2, DATE '2026-11-21', '09:00', '12:00'),
        (933413, 933401, 3, DATE '2026-11-28', '09:00', '12:00'),
        (933421, 933402, 1, DATE '2024-06-15', '09:00', '12:00'),
        (933431, 933403, 1, DATE '2026-11-22', '09:00', '12:00'),
-       (933432, 933403, 2, DATE '2026-11-29', '09:00', '12:00');
+       (933432, 933403, 2, DATE '2026-11-29', '09:00', '12:00')) AS s;
+
+INSERT INTO training_module_instructor (training_module_schedule_id, instructor_type, external_name, external_phone)
+SELECT id, 'EXTERNAL', 'Elena Disertante', '70000033'
+FROM training_module_schedule WHERE id BETWEEN 933411 AND 933432;
+
+INSERT INTO enrollment_source (code, name)
+VALUES ('AUTHENTICATED_USER', 'Usuario autenticado')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO training_module_enrollment
+    (id, training_module_session_id, person_id, enrollment_source_id, formation_condition, had_account, registered_by_user_id)
+SELECT e.id, e.session_id, e.person_id, s.id, 'LEADER', true, e.user_id
+FROM enrollment_source s,
+     (VALUES (933701, 933401, 933001, 933501),
+             (933702, 933401, 933002, 933502),
+             (933703, 933402, 933003, 933503)) AS e(id, session_id, person_id, user_id)
+WHERE s.code = 'AUTHENTICATED_USER';
 
 COMMIT;

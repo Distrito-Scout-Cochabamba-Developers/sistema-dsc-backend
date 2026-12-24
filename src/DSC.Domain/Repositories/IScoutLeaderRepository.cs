@@ -7,7 +7,6 @@ namespace DSC.Domain.Repositories;
 /// </summary>
 public interface IScoutLeaderRepository
 {
-    Task<Person?> GetByCiNumberAsync(string ciNumber, CancellationToken cancellationToken);
     Task<IReadOnlyList<Person>> FindByCiAsync(
         string ciNumber,
         string? extension,
@@ -27,14 +26,10 @@ public interface IScoutLeaderRepository
     /// cualquier cuadernillo. No falla si la persona no es dirigente.
     /// </summary>
     Task LockLeaderAsync(long personId, CancellationToken cancellationToken);
-    Task AddAsync(Person person, CancellationToken cancellationToken);
-    Task UpdateAsync(Person person, CancellationToken cancellationToken);
 
-    /// <summary>Serializa altas por número de Carnet de Identidad; con <paramref name="required"/> falso se omite en proveedores no PostgreSQL.</summary>
-    Task LockCiAsync(string ciNumber, CancellationToken cancellationToken, bool required = true);
+    /// <summary>Serializa altas por número de Carnet de Identidad.</summary>
+    Task LockCiAsync(string ciNumber, CancellationToken cancellationToken);
 
-    /// <summary>Resuelve por código los catálogos de alta de persona; lanza <see cref="DSC.Domain.Exceptions.CatalogMissingException"/> si faltan.</summary>
-    Task<PersonCatalogIds> GetPersonCatalogIdsAsync(CancellationToken cancellationToken);
     Task<Person> CreateSecretariatLeaderAsync(
         string ci,
         string? extension,

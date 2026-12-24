@@ -50,7 +50,7 @@ internal static class AttendanceSchedule
     }
 
     public static bool IsRecordable(TrainingModuleSchedule schedule, DateOnly today) =>
-        !schedule.Session.IsCancelled && schedule.SessionDate <= today;
+        !schedule.IsEffectivelyCancelled && schedule.SessionDate <= today;
 
     public static AttendanceListDto ToDto(
         TrainingModuleSchedule schedule,

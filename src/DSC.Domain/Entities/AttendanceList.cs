@@ -9,6 +9,9 @@ public class AttendanceList
 {
     public long Id { get; set; }
     public long TrainingModuleScheduleId { get; set; }
+
+    /// <summary>Programación de la sesión; las claves compuestas impiden mezclarla con otra.</summary>
+    public long TrainingModuleSessionId { get; init; }
     public long RecordedByUserId { get; set; }
     public DateTime RecordedAt { get; set; }
 
@@ -28,7 +31,7 @@ public class AttendanceList
         DateOnly today
     )
     {
-        if (schedule.Session.IsCancelled)
+        if (schedule.IsEffectivelyCancelled)
             throw new AttendanceSessionCancelledException();
         if (schedule.SessionDate > today)
             throw new AttendanceSessionNotStartedException();
@@ -47,12 +50,14 @@ public class AttendanceList
         return new AttendanceList
         {
             TrainingModuleScheduleId = schedule.Id,
+            TrainingModuleSessionId = schedule.TrainingModuleSessionId,
             Schedule = schedule,
             RecordedByUserId = recordedByUserId,
             RecordedAt = recordedAtUtc,
             Entries = presence
                 .Select(p => new AttendanceListEntry
                 {
+                    TrainingModuleSessionId = schedule.TrainingModuleSessionId,
                     TrainingModuleEnrollmentId = p.EnrollmentId,
                     Present = p.Present,
                 })

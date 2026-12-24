@@ -19,25 +19,17 @@ login() {
         sed -E 's/.*"token":"([^"]+)".*/\1/'
 }
 
-enroll() {
-    curl -sf -X POST "$API/api/v1/calendar/sessions/$2/enrollments" -H "Authorization: Bearer $1" |
-        sed -E 's/.*"enrollmentId":([0-9]+).*/\1/'
-}
-
 record_list() {
     curl -sf -o /dev/null "$API/api/v1/sessions/$2/attendance-list" \
         -H "Authorization: Bearer $1" -H 'Content-Type: application/json' -d "$3"
 }
 
-ANA=$(login ana.quispe)
-DIEGO=$(login diego.flores)
-MARTA=$(login marta.choque)
 SARA=$(login sara.vidal)
 RITA=$(login rita.paz)
 
-ANA_INTRO=$(enroll "$ANA" 933401)
-DIEGO_INTRO=$(enroll "$DIEGO" 933401)
-MARTA_METHODS=$(enroll "$MARTA" 933402)
+ANA_INTRO=933701
+DIEGO_INTRO=933702
+MARTA_METHODS=933703
 
 for schedule in 933411 933412 933413; do
     diego_present=true

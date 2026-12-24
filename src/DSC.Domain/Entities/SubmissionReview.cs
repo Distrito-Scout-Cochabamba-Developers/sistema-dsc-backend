@@ -35,7 +35,7 @@ public class SubmissionReview
                 throw new InvalidObservationException(
                     "Cada observación debe ser de un archivo distinto de este envío."
                 );
-            observations.Add(FileObservation.Create(fileId, text));
+            observations.Add(FileObservation.Create(submission.Id, fileId, text));
         }
         return new SubmissionReview
         {
@@ -57,12 +57,15 @@ public class FileObservation
 
     public long Id { get; private set; }
     public long ReviewId { get; private set; }
+
+    /// <summary>Envío común a la revisión y al archivo; las claves compuestas impiden mezclar envíos.</summary>
+    public long SubmissionId { get; private set; }
     public long SubmissionFileId { get; private set; }
     public string Text { get; private set; } = null!;
 
     private FileObservation() { }
 
-    internal static FileObservation Create(long submissionFileId, string? text)
+    internal static FileObservation Create(long submissionId, long submissionFileId, string? text)
     {
         var trimmed = text?.Trim();
         if (string.IsNullOrEmpty(trimmed))
@@ -71,6 +74,11 @@ public class FileObservation
             throw new InvalidObservationException(
                 $"Una observación admite hasta {TextMaxLength} caracteres."
             );
-        return new() { SubmissionFileId = submissionFileId, Text = trimmed };
+        return new()
+        {
+            SubmissionId = submissionId,
+            SubmissionFileId = submissionFileId,
+            Text = trimmed,
+        };
     }
 }

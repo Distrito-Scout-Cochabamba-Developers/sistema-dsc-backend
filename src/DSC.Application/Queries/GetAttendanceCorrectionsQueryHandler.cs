@@ -38,9 +38,7 @@ public class GetAttendanceCorrectionsQueryHandler(
                 c.Id,
                 c.AttendanceListEntry.TrainingModuleEnrollmentId,
                 c.AttendanceListEntry.Enrollment.Person.FullName,
-                c.AttendanceListEntry.Enrollment.RoverWithoutAccount == true
-                    ? AttendeeDto.RoverWithoutAccount
-                    : AttendeeDto.Leader,
+                AttendeeDto.TypeOf(c.AttendanceListEntry.Enrollment),
                 c.PreviousPresent,
                 c.NewPresent,
                 c.Reason,

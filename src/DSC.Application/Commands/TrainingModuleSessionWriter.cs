@@ -72,9 +72,38 @@ internal static class TrainingModuleSessionWriter
             throw new RequestValidationException(
                 "La ubicación o enlace no puede superar los 200 caracteres."
             );
+
+        _ = ParseModality(block.Modality);
     }
 
-    public static async Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveInstructorAsync(
+    public static SessionModality ParseModality(string? code) =>
+        code switch
+        {
+            SessionModalityCodes.InPerson or SessionModalityCodes.Virtual =>
+                SessionModalityCodes.ToSessionModality(code),
+            _ => throw new RequestValidationException(
+                "Indica la modalidad de cada sesión: IN_PERSON o VIRTUAL."
+            ),
+        };
+
+    /// <summary>Disertante de la sesión o, si no lo indica, el común de la programación.</summary>
+    public static Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveScheduleInstructorAsync(
+        ITrainingModuleSessionRepository sessionRepository,
+        WriteTrainingModuleScheduleDto block,
+        WriteTrainingModuleInstructorDto? common,
+        IDictionary<(long? UserId, long? PersonId), User> cache,
+        CancellationToken cancellationToken
+    ) =>
+        ResolveInstructorAsync(
+            sessionRepository,
+            block.Instructor
+                ?? common
+                ?? throw new RequestValidationException("Cada sesión necesita un disertante."),
+            cache,
+            cancellationToken
+        );
+
+    private static async Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveInstructorAsync(
         ITrainingModuleSessionRepository sessionRepository,
         WriteTrainingModuleInstructorDto dto,
         IDictionary<(long? UserId, long? PersonId), User> cache,
@@ -119,11 +148,7 @@ internal static class TrainingModuleSessionWriter
                         "ACTIVE",
                         StringComparison.OrdinalIgnoreCase
                     )
-                    || string.Equals(
-                        loaded.Person.FormationCondition,
-                        "ROVER",
-                        StringComparison.OrdinalIgnoreCase
-                    )
+                    || loaded.Person.FormationCondition == FormationConditionCodes.Rover
                     || (dto.UserId.HasValue && loaded.Id != dto.UserId.Value)
                     || (dto.PersonId.HasValue && loaded.PersonId != dto.PersonId.Value)
                 )
@@ -195,20 +220,25 @@ internal static class TrainingModuleSessionWriter
         );
     }
 
-    public static void ApplyToEntity(
-        TrainingModuleInstructor entity,
-        TrainingModuleSession.InstructorAssignmentSpec spec
+    public static TrainingModuleSession.ScheduleSyncSpec ToSpec(
+        WriteTrainingModuleScheduleDto block,
+        TrainingModuleSchedule? existing,
+        TrainingModuleSession.InstructorAssignmentSpec instructor
     ) =>
-        entity.ApplyAssignment(
-            spec.Type,
-            spec.PersonId,
-            spec.UserId,
-            spec.ExternalName,
-            spec.ExternalPhone,
-            spec.ExternalInstitution
+        new(
+            existing,
+            block.SessionDate,
+            block.StartTime,
+            block.EndTime,
+            block.FacilityId,
+            NormalizeOptionalText(block.CustomLocation),
+            block.PartNumber,
+            NormalizeOptionalText(block.PartTitle),
+            ParseModality(block.Modality),
+            instructor
         );
 
-    public static string? NormalizeOptionalText(string? value) =>
+    private static string? NormalizeOptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static InstructorType ParseInstructorType(string? rawType)

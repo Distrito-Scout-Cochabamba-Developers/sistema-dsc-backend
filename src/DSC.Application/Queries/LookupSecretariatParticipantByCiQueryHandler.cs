@@ -92,7 +92,7 @@ public class LookupSecretariatParticipantByCiQueryHandler(IScoutLeaderRepository
             person.User is not null,
             person.ScoutLeader is not null,
             person.IsProfileComplete,
-            person.FormationCondition is "ROVER" or "LEADER" ? person.FormationCondition : null
+            person.FormationCondition
         );
     }
 }

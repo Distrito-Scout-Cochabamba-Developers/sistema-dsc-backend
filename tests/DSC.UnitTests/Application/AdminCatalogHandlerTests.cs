@@ -201,33 +201,6 @@ public class AdminCatalogHandlerTests
     }
 
     [Fact]
-    public async Task Delete_WithAttendance_ShouldConflict()
-    {
-        using var db = CreateDb();
-        await SeedLineAsync(db);
-        var module = new TrainingModule
-        {
-            Name = "Con asistencia",
-            ModuleLines =
-            [
-                new TrainingModuleLine { TrainingLineId = db.TrainingLines.Single().Id },
-            ],
-        };
-        db.TrainingModules.Add(module);
-        await db.SaveChangesAsync();
-        var moduleId = module.Id;
-        db.ModuleAttendances.Add(ModuleAttendance.Create(moduleId, 1));
-        await db.SaveChangesAsync();
-
-        var handler = new DeleteTrainingModuleCommandHandler(new TrainingModuleRepository(db));
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            handler.HandleAsync(new DeleteTrainingModuleCommand(moduleId))
-        );
-        Assert.NotNull(await db.TrainingModules.SingleOrDefaultAsync(m => m.Id == moduleId));
-    }
-
-    [Fact]
     public async Task Create_ShouldPersistMultipleLines()
     {
         using var db = CreateDb();

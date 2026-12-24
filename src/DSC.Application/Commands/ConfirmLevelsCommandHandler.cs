@@ -81,7 +81,7 @@ public class ConfirmLevelsCommandHandler(
         );
     }
 
-    /// <summary>Registra el nivel, o usa el que ya está vigente, y los voluntarios presentados.</summary>
+    /// <summary>Registra el nivel, o usa el que ya está vigente, y la confirmación con sus voluntarios.</summary>
     private async Task GrantAsync(
         Booklet booklet,
         long userId,
@@ -94,7 +94,6 @@ public class ConfirmLevelsCommandHandler(
             booklet.TrainingLevelId,
             cancellationToken
         );
-        IReadOnlyCollection<long> alreadyUsed = [];
         if (level is null)
         {
             level = ScoutLeaderTrainingLevel.Grant(
@@ -111,14 +110,9 @@ public class ConfirmLevelsCommandHandler(
             );
             levels.Add(level);
         }
-        else
-            alreadyUsed = await levels.ListUsedModuleIdsAsync(level.Id, cancellationToken);
 
-        var third = booklet.ApprovedThirdSubmission;
-        await submissions.LoadModuleCheckAsync(third, cancellationToken);
-        foreach (var module in third.ModuleCheck?.Modules ?? [])
-            if (!module.Mandatory && !alreadyUsed.Contains(module.TrainingModuleId))
-                levels.AddUse(VoluntaryModuleUse.Record(level, module.TrainingModuleId));
+        await submissions.LoadModuleCheckAsync(booklet.ApprovedThirdSubmission, cancellationToken);
+        levels.AddConfirmation(LevelConfirmation.Record(booklet, level));
     }
 
     private async Task NotifyAsync(Booklet booklet, CancellationToken cancellationToken)

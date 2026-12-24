@@ -20,18 +20,31 @@ public class AttendanceListConfiguration : IEntityTypeConfiguration<AttendanceLi
             .HasColumnName("training_module_schedule_id")
             .IsRequired();
 
+        builder
+            .Property(x => x.TrainingModuleSessionId)
+            .HasColumnName("training_module_session_id")
+            .IsRequired();
+
         builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id").IsRequired();
 
         builder.Property(x => x.RecordedAt).HasColumnName("recorded_at").IsRequired();
 
-        builder.HasIndex(x => x.TrainingModuleScheduleId, ScheduleIndex).IsUnique();
+        builder.HasIndex(x => x.TrainingModuleScheduleId).IsUnique().HasDatabaseName(ScheduleIndex);
+
+        // Destino de la clave compuesta de sus entradas.
+        builder.HasAlternateKey(x => new { x.Id, x.TrainingModuleSessionId });
 
         builder.HasIndex(x => x.RecordedByUserId);
 
         builder
             .HasOne(x => x.Schedule)
-            .WithMany()
-            .HasForeignKey(x => x.TrainingModuleScheduleId)
+            .WithOne(x => x.AttendanceList)
+            .HasForeignKey<AttendanceList>(x => new
+            {
+                x.TrainingModuleScheduleId,
+                x.TrainingModuleSessionId,
+            })
+            .HasPrincipalKey<TrainingModuleSchedule>(x => new { x.Id, x.TrainingModuleSessionId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
@@ -58,6 +71,11 @@ public class AttendanceListEntryConfiguration : IEntityTypeConfiguration<Attenda
             .HasColumnName("training_module_enrollment_id")
             .IsRequired();
 
+        builder
+            .Property(x => x.TrainingModuleSessionId)
+            .HasColumnName("training_module_session_id")
+            .IsRequired();
+
         builder.Property(x => x.Present).HasColumnName("present").IsRequired();
 
         builder.HasIndex(x => new { x.AttendanceListId, x.TrainingModuleEnrollmentId }).IsUnique();
@@ -67,13 +85,15 @@ public class AttendanceListEntryConfiguration : IEntityTypeConfiguration<Attenda
         builder
             .HasOne(x => x.AttendanceList)
             .WithMany(x => x.Entries)
-            .HasForeignKey(x => x.AttendanceListId)
+            .HasForeignKey(x => new { x.AttendanceListId, x.TrainingModuleSessionId })
+            .HasPrincipalKey(x => new { x.Id, x.TrainingModuleSessionId })
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
             .HasOne(x => x.Enrollment)
             .WithMany()
-            .HasForeignKey(x => x.TrainingModuleEnrollmentId)
+            .HasForeignKey(x => new { x.TrainingModuleEnrollmentId, x.TrainingModuleSessionId })
+            .HasPrincipalKey(x => new { x.Id, x.TrainingModuleSessionId })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

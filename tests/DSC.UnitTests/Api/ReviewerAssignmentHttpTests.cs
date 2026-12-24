@@ -158,7 +158,7 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
         await MemberAsync(Hugo);
         var booklet = await SubmittedBookletAsync();
         Assert.Equal("ACCEPTED", (await AnswerAsync(Hugo, "accept")).Status);
-        await SetSubmissionStatusAsync("OBSERVED");
+        await ObserveSubmissionsAsync(db, beto);
         Assert.Null(Assert.Single(await AssignmentsAsync(Hugo)).PendingSubmissionId);
         await MemberAsync(Iris);
 

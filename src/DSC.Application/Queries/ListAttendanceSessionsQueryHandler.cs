@@ -57,7 +57,7 @@ public class ListAttendanceSessionsQueryHandler(
                 schedule.SessionDate,
                 schedule.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture),
                 schedule.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture),
-                schedule.Session.IsCancelled,
+                schedule.IsEffectivelyCancelled,
                 recorded.Contains(schedule.Id),
                 !recorded.Contains(schedule.Id) && AttendanceSchedule.IsRecordable(schedule, today)
             ))

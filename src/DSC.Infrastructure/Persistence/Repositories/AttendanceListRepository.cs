@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using DSC.Domain.Services;
@@ -79,12 +80,7 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         if (to is { } end)
             query = query.Where(x => x.SessionDate <= end);
         if (instructorPersonId is { } personId)
-            query = query.Where(x =>
-                (x.Instructor != null && x.Instructor.PersonId == personId)
-                || x.Session.Instructors.Any(i =>
-                    i.TrainingModuleScheduleId == null && i.PersonId == personId
-                )
-            );
+            query = query.Where(x => x.Instructor != null && x.Instructor.PersonId == personId);
         return await query.AsSplitQuery().ToListAsync(cancellationToken);
     }
 
@@ -212,16 +208,22 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
             .OrderBy(s => s.SessionDate)
             .ThenBy(s => s.EndTime)
             .ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.SessionDate })
+            .Select(s => new
+            {
+                s.Id,
+                s.SessionDate,
+                Cancelled = s.Status == TrainingSessionStatus.Cancelled,
+            })
             .ToListAsync(cancellationToken);
-        if (schedules.Count == 0)
+        // La última sesión no cancelada cierra la programación: con su lista se evalúan los módulos.
+        if (schedules.LastOrDefault(s => !s.Cancelled) is not { } last)
             return;
         var ids = schedules.Select(s => s.Id).ToArray();
         var lists = await dbContext
             .AttendanceLists.Where(l => ids.Contains(l.TrainingModuleScheduleId))
             .Include(l => l.Entries)
             .ToListAsync(cancellationToken);
-        if (!lists.Any(l => l.TrainingModuleScheduleId == schedules[^1].Id))
+        if (!lists.Any(l => l.TrainingModuleScheduleId == last.Id))
             return;
         var enrollments = await dbContext
             .TrainingModuleEnrollments.Where(e => e.TrainingModuleSessionId == programmingId)
@@ -235,7 +237,7 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
             var result = ModuleApprovalEvaluator.Evaluate(
                 schedules.Select(s => new SessionAttendance(
                     s.SessionDate,
-                    false,
+                    s.Cancelled,
                     lists
                         .FirstOrDefault(l => l.TrainingModuleScheduleId == s.Id)
                         ?.Entries.FirstOrDefault(e => e.TrainingModuleEnrollmentId == enrollmentId)
@@ -277,6 +279,5 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         dbContext
             .TrainingModuleSchedules.Include(x => x.Instructor)
             .Include(x => x.Session.Status)
-            .Include(x => x.Session.TrainingModule)
-            .Include(x => x.Session.Instructors);
+            .Include(x => x.Session.TrainingModule);
 }

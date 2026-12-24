@@ -160,13 +160,7 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             Assert.False(used.PresentableToday);
         }
 
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE scout_leader_training_level
-            SET withdrawn_at = now(), withdrawn_by_user_id = {GrantingUser}, withdrawal_reason = 'Error'
-            WHERE person_id = {ana}
-            """
-        );
+        await WithdrawLevelsAsync();
 
         await AssertPresentableAsync(next.Id, Legal, Tierra, Equipos);
         Assert.All(
@@ -373,13 +367,62 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         );
         Assert.Equal(
             2,
-            await ScalarAsync("SELECT count(*) AS \"Value\" FROM voluntary_module_use")
+            await ScalarAsync(
+                $"SELECT count(*) AS \"Value\" FROM voluntary_module_use u JOIN level_confirmation c ON c.submission_id = u.submission_id WHERE c.booklet_id = {booklet.Id}"
+            )
         );
         AsManager();
         var closed = await GetAsync<ClosedBooklet>($"{Booklets}/{booklet.Id}");
         Assert.Equal(Eva, closed.Closure!.ClosedBy.PersonId);
         Assert.Single(await NotificationsAsync(ana, Granted));
     }
+
+    [Fact]
+    public async Task EachConfirmationKeepsItsSubmissionAndGrantAfterAWithdrawalAndANewGrant()
+    {
+        await ApproveAsync(Recent, Legal, Tierra);
+        var first = await ApprovedThirdAsync(Legal, Tierra);
+        // El nivel manual vigente respalda la primera confirmación.
+        await GrantAsync(ana, "IM I-II");
+        await ConfirmedAsync(first.Id);
+        await WithdrawLevelsAsync();
+
+        var second = await AnotherReadyForThirdAsync();
+        Assert.Equal("IM I-II", second.LevelCode);
+        await AssertPresentableAsync(second.Id, Legal, Tierra);
+        // Sin voluntarios también queda la confirmación.
+        await ReviewedAsync(await ThirdAsync(second.Id, 1, Legal), "APPROVED");
+        await ConfirmedAsync(second.Id);
+
+        var confirmations = await db
+            .LevelConfirmations.AsNoTracking()
+            .Include(c => c.GrantedLevel)
+            .Include(c => c.Submission)
+            .Include(c => c.VoluntaryUses)
+            .OrderBy(c => c.BookletId)
+            .ToListAsync();
+        Assert.Equal([first.Id, second.Id], confirmations.Select(c => c.BookletId));
+        Assert.All(
+            confirmations,
+            c => Assert.Equal((c.BookletId, 3), (c.Submission.BookletId, c.Submission.Number))
+        );
+        Assert.Equal(
+            [("ManualRegistration", false), ("LevelConfirmation", true)],
+            confirmations.Select(c => (c.GrantedLevel.Origin.ToString(), c.GrantedLevel.IsCurrent))
+        );
+        Assert.Equal([Tierra], confirmations[0].VoluntaryUses.Select(u => u.TrainingModuleId));
+        Assert.Empty(confirmations[1].VoluntaryUses);
+        Assert.All((await HistoryAsync(ana)).Modules, m => Assert.Null(m.UsedInLevel));
+    }
+
+    private Task WithdrawLevelsAsync() =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE scout_leader_training_level
+            SET withdrawn_at = now(), withdrawn_by_user_id = {GrantingUser}, withdrawal_reason = 'Error'
+            WHERE person_id = {ana} AND withdrawn_at IS NULL
+            """
+        );
 
     private void AsManager() => Authenticate(Eva, TrainingManager, GrantingUser);
 
@@ -436,11 +479,11 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
                 VALUES (930, {moduleId}, 91);
             INSERT INTO training_module_schedule
-                (id, training_module_session_id, part_number, session_date, start_time, end_time)
-                VALUES (931, 930, 1, DATE '2027-02-20', '09:00', '12:00');
+                (id, training_module_session_id, part_number, session_date, start_time, end_time, modality, status)
+                VALUES (931, 930, 1, DATE '2027-02-20', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED');
             INSERT INTO training_module_enrollment
-                (id, training_module_session_id, person_id, enrollment_source_id, rover_without_account)
-                VALUES (941, 930, {ana}, 91, false);
+                (id, training_module_session_id, person_id, enrollment_source_id, formation_condition, had_account)
+                VALUES (941, 930, {ana}, 91, 'LEADER', true);
             """
         );
         Authenticate(Eva, "DISTRICT_SECRETARY", GrantingUser);

@@ -1,5 +1,6 @@
 using System.Data;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -8,8 +9,10 @@ using Npgsql;
 
 namespace DSC.Infrastructure.Persistence.Repositories;
 
-public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
-    : ITrainingModuleSessionRepository
+public class TrainingModuleSessionRepository(
+    ScoutDbContext dbContext,
+    TimeProvider? timeProvider = null
+) : ITrainingModuleSessionRepository
 {
     public async Task LockProgrammingAsync(long id, CancellationToken cancellationToken = default)
     {
@@ -33,6 +36,13 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                 session.Schedules.Any(block =>
                     (!from.HasValue || block.SessionDate >= from.Value)
                     && (!to.HasValue || block.SessionDate <= to.Value)
+                    // Una cancelada solo cuenta si no queda ninguna otra, como en las fechas publicadas.
+                    && (
+                        block.Status != TrainingSessionStatus.Cancelled
+                        || session.Schedules.All(other =>
+                            other.Status == TrainingSessionStatus.Cancelled
+                        )
+                    )
                 )
             );
 
@@ -65,8 +75,10 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             .Include(session => session.TrainingModule)
             .Include(session => session.Schedules)
                 .ThenInclude(block => block.Facility)
-            .Include(session => session.Instructors)
-                .ThenInclude(instructor => instructor.Evaluations)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.Instructor!.Evaluations)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.AttendanceList)
             .Include(session => session.Enrollments)
             .FirstOrDefaultAsync(session => session.Id == id, cancellationToken);
 
@@ -185,7 +197,7 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                 && user.Person != null
                 && (
                     user.Person.FormationCondition == null
-                    || user.Person.FormationCondition.ToUpper() != "ROVER"
+                    || user.Person.FormationCondition != FormationConditionCodes.Rover
                 )
             );
 
@@ -266,7 +278,7 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
         CancellationToken cancellationToken
     ) =>
         dbContext.AttendanceLists.AnyAsync(
-            list => list.Schedule.TrainingModuleSessionId == sessionId,
+            list => list.TrainingModuleSessionId == sessionId,
             cancellationToken
         );
 
@@ -316,7 +328,7 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             ?? throw new KeyNotFoundException();
         if (
             request.EnrollmentSourceCode == "SECRETARIAT"
-            && person.FormationCondition is not ("ROVER" or "LEADER")
+            && !FormationConditionCodes.IsKnown(person.FormationCondition)
         )
             throw new DomainException(
                 "La condición de formación de la persona no está registrada."
@@ -328,12 +340,11 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                 $"No se encontró ninguna programación con el id '{request.SessionId}'."
             );
 
-        if (await HasRecordedAttendanceAsync(request.SessionId, cancellationToken))
-            throw new EnrollmentConflictException(
-                "No se permiten inscripciones cuando ya se anotó asistencia en la programación."
-            );
-
-        session.EnsureCanEnroll(request.PersonId);
+        // La hora se toma con la programación ya bloqueada: la espera no alarga la ventana.
+        session.EnsureCanEnroll(
+            request.PersonId,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()
+        );
 
         var source = await GetOrCreateEnrollmentSourceByCodeAsync(
             request.EnrollmentSourceCode,
@@ -347,8 +358,11 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             PersonId = request.PersonId,
             EnrollmentSourceId = source.Id,
             RegisteredByUserId = request.RegisteredByUserId,
-            RoverWithoutAccount = null,
             FormationCondition = person.FormationCondition,
+            HadAccount = await dbContext.Users.AnyAsync(
+                user => user.PersonId == person.Id,
+                cancellationToken
+            ),
         };
 
         dbContext.TrainingModuleEnrollments.Add(enrollment);
@@ -429,10 +443,12 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
                     .ThenInclude(link => link.TrainingLine)
             .Include(session => session.Schedules)
                 .ThenInclude(block => block.Facility)
-            .Include(session => session.Instructors)
-                .ThenInclude(instructor => instructor.Person)
-            .Include(session => session.Instructors)
-                .ThenInclude(instructor => instructor.Schedule)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.Instructor!.Person)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.AttendanceList)
+            .Include(session => session.Schedules)
+                .ThenInclude(block => block.CancelledByUser!.Person)
             .Include(session => session.Enrollments)
             .Where(session => session.Schedules.Any());
 }

@@ -103,7 +103,8 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
 
-    // Cotejo del tercer envío y uso de voluntarios (#300, #301)
+    // Cotejo del tercer envío, confirmación de nivel y uso de voluntarios (#300, #301)
+    public DbSet<LevelConfirmation> LevelConfirmations => Set<LevelConfirmation>();
     public DbSet<SubmissionModuleCheck> SubmissionModuleChecks => Set<SubmissionModuleCheck>();
     public DbSet<PresentedModule> PresentedModules => Set<PresentedModule>();
     public DbSet<VoluntaryModuleUse> VoluntaryModuleUses => Set<VoluntaryModuleUse>();
@@ -118,9 +119,6 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
 
     // Asignación de revisores (#265)
     public DbSet<ReviewAssignment> ReviewAssignments => Set<ReviewAssignment>();
-
-    // Legacy Support (si existen consultas previas)
-    public DbSet<ModuleAttendance> ModuleAttendances => Set<ModuleAttendance>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

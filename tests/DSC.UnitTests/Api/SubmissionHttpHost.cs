@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using DSC.Infrastructure.Persistence;
 using DSC.UnitTests.Application;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -119,8 +120,22 @@ public abstract class SubmissionHttpHost(RequirementsPostgres postgres) : Bookle
         await CreateAsync(Write(branchCode));
     }
 
-    protected Task SetSubmissionStatusAsync(string status) =>
-        db.Database.ExecuteSqlAsync($"UPDATE submission SET status = {status}");
+    /// <summary>Deja observados, con su revisión y una observación, los envíos en revisión.</summary>
+    protected static Task ObserveSubmissionsAsync(ScoutDbContext context, long reviewerPersonId) =>
+        context.Database.ExecuteSqlAsync(
+            $"""
+            WITH observed AS (
+                UPDATE submission SET status = 'OBSERVED' WHERE status = 'UNDER_REVIEW' RETURNING id
+            ), review AS (
+                INSERT INTO submission_review (submission_id, reviewer_person_id, finished_at)
+                SELECT id, {reviewerPersonId}, now() FROM observed RETURNING id, submission_id
+            )
+            INSERT INTO file_observation (review_id, submission_id, submission_file_id, text)
+            SELECT DISTINCT ON (r.id) r.id, r.submission_id, f.id, 'Falta la evaluación.'
+            FROM review r JOIN submission_file f ON f.submission_id = r.submission_id
+            ORDER BY r.id, f.id
+            """
+        );
 
     protected Task<HttpResponseMessage> SubmitAsync(
         long bookletId,

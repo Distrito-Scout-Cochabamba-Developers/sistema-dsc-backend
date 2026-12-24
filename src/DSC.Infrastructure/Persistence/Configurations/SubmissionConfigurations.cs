@@ -8,6 +8,7 @@ namespace DSC.Infrastructure.Persistence.Configurations;
 public class SubmissionConfiguration : IEntityTypeConfiguration<Submission>
 {
     public const string SequenceIndex = "ux_submission_booklet_number_version";
+    public const string UnderReviewIndex = "ux_submission_booklet_under_review";
 
     public void Configure(EntityTypeBuilder<Submission> builder)
     {
@@ -22,6 +23,10 @@ public class SubmissionConfiguration : IEntityTypeConfiguration<Submission>
                 table.HasCheckConstraint(
                     "ck_submission_sequence",
                     "number BETWEEN 1 AND 3 AND version >= 1 AND (number > 1 OR version = 1)"
+                );
+                table.HasCheckConstraint(
+                    "ck_submission_first_not_approved",
+                    $"number <> 1 OR status <> '{SubmissionStatusCodes.Approved}'"
                 );
             }
         );
@@ -56,6 +61,14 @@ public class SubmissionConfiguration : IEntityTypeConfiguration<Submission>
             })
             .IsUnique()
             .HasDatabaseName(SequenceIndex);
+        builder
+            .HasIndex(x => x.BookletId)
+            .IsUnique()
+            .HasFilter($"status = '{SubmissionStatusCodes.UnderReview}'")
+            .HasDatabaseName(UnderReviewIndex);
+
+        // Destino de la clave compuesta de la confirmación de nivel.
+        builder.HasAlternateKey(x => new { x.Id, x.BookletId });
 
         builder
             .HasOne(x => x.Booklet)
@@ -98,6 +111,9 @@ public class SubmissionFileConfiguration : IEntityTypeConfiguration<SubmissionFi
             .IsRequired();
 
         builder.HasIndex(x => x.FileId).IsUnique();
+
+        // Destino de la clave compuesta de la observación.
+        builder.HasAlternateKey(x => new { x.Id, x.SubmissionId });
 
         builder
             .HasOne(x => x.Submission)

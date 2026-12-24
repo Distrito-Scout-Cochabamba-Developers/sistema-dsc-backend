@@ -28,7 +28,14 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
 {
     public void Configure(EntityTypeBuilder<Person> builder)
     {
-        builder.ToTable("person");
+        builder.ToTable(
+            "person",
+            table =>
+                table.HasCheckConstraint(
+                    "ck_person_formation_condition",
+                    $"formation_condition IN ('{FormationConditionCodes.Rover}','{FormationConditionCodes.Leader}')"
+                )
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");

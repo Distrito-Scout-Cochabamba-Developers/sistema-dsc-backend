@@ -14,7 +14,6 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddScoped<LookupLeaderByCiQueryHandler>();
         services.AddScoped<LookupSecretariatParticipantByCiQueryHandler>();
         services.AddScoped<SecretariatEnrollment>();
         services.AddScoped<ListTrainingModulesQueryHandler>();
@@ -36,8 +35,8 @@ public static class DependencyInjection
         services.AddScoped<CreateTrainingModuleSessionCommandHandler>();
         services.AddScoped<UpdateTrainingModuleSessionCommandHandler>();
         services.AddScoped<CancelTrainingModuleSessionCommandHandler>();
+        services.AddScoped<CancelScheduleCommandHandler>();
         services.AddScoped<ExpandTrainingModuleSessionCapacityCommandHandler>();
-        services.AddScoped<RegisterDigitalAttendanceCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<IFileStorage, FileIntake>();
         services.AddScoped<IFileReceiver, FileIntake>();

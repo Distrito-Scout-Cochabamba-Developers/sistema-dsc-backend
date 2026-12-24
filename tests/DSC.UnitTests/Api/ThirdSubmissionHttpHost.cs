@@ -66,10 +66,29 @@ public abstract class ThirdSubmissionHttpHost(RequirementsPostgres postgres)
         await GrantAsync(ana, levelCode);
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO voluntary_module_use (person_id, training_module_id, granted_level_id)
-                SELECT {ana}, {moduleId}, g.id FROM scout_leader_training_level g
-                JOIN training_level l ON l.id = g.training_level_id
-                WHERE g.person_id = {ana} AND l.code = {levelCode} AND g.withdrawn_at IS NULL
+            WITH closed AS (
+                INSERT INTO booklet (leader_person_id, training_level_id, status, started_at, closed_at, closed_by_person_id)
+                SELECT {ana}, id, 'LEVEL_CONFIRMED', now(), now(), {beto} FROM training_level WHERE code = {levelCode}
+                RETURNING id, leader_person_id, training_level_id
+            ), third AS (
+                INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
+                SELECT id, 3, 1, 'APPROVED', now(), {beto} FROM closed RETURNING id, booklet_id
+            ), review AS (
+                INSERT INTO submission_review (submission_id, reviewer_person_id, finished_at)
+                SELECT id, {beto}, now() FROM third
+            ), module_check AS (
+                INSERT INTO submission_module_check (submission_id, as_of) SELECT id, CURRENT_DATE FROM third
+            ), presented AS (
+                INSERT INTO presented_module (submission_id, training_module_id, name, is_mandatory, approval_date)
+                SELECT third.id, m.id, m.name, false, CURRENT_DATE FROM third, training_module m WHERE m.id = {moduleId}
+            ), confirmation AS (
+                INSERT INTO level_confirmation (submission_id, booklet_id, person_id, training_level_id, granted_level_id)
+                SELECT third.id, closed.id, closed.leader_person_id, closed.training_level_id, g.id
+                FROM third JOIN closed ON closed.id = third.booklet_id
+                JOIN scout_leader_training_level g ON g.person_id = closed.leader_person_id
+                    AND g.training_level_id = closed.training_level_id AND g.withdrawn_at IS NULL
+            )
+            INSERT INTO voluntary_module_use (submission_id, training_module_id) SELECT id, {moduleId} FROM third
             """
         );
     }

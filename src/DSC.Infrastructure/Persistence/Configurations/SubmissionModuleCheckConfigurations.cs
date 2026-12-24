@@ -59,36 +59,3 @@ public class PresentedModuleConfiguration : IEntityTypeConfiguration<PresentedMo
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
-
-public class VoluntaryModuleUseConfiguration : IEntityTypeConfiguration<VoluntaryModuleUse>
-{
-    public void Configure(EntityTypeBuilder<VoluntaryModuleUse> builder)
-    {
-        builder.ToTable("voluntary_module_use");
-
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
-        builder.Property(x => x.PersonId).HasColumnName("person_id").IsRequired();
-        builder.Property(x => x.TrainingModuleId).HasColumnName("training_module_id").IsRequired();
-        builder.Property(x => x.GrantedLevelId).HasColumnName("granted_level_id").IsRequired();
-
-        builder.HasIndex(x => new { x.GrantedLevelId, x.TrainingModuleId }).IsUnique();
-        builder.HasIndex(x => x.PersonId);
-
-        builder
-            .HasOne<ScoutLeader>()
-            .WithMany()
-            .HasForeignKey(x => x.PersonId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder
-            .HasOne<TrainingModule>()
-            .WithMany()
-            .HasForeignKey(x => x.TrainingModuleId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder
-            .HasOne(x => x.GrantedLevel)
-            .WithMany()
-            .HasForeignKey(x => x.GrantedLevelId)
-            .OnDelete(DeleteBehavior.Restrict);
-    }
-}

@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -46,12 +47,6 @@ public class TrainingModuleSessionConfiguration : IEntityTypeConfiguration<Train
             .IsRequired();
 
         builder
-            .Property(x => x.QrToken)
-            .HasColumnName("qr_token")
-            .HasDefaultValueSql("gen_random_uuid()")
-            .IsRequired();
-
-        builder
             .Property(x => x.IsRegistrationOpen)
             .HasColumnName("is_registration_open")
             .HasDefaultValue(true)
@@ -62,8 +57,6 @@ public class TrainingModuleSessionConfiguration : IEntityTypeConfiguration<Train
             .HasColumnName("created_at")
             .HasDefaultValueSql("now()")
             .IsRequired();
-
-        builder.HasIndex(x => x.QrToken).IsUnique();
 
         builder
             .HasOne(x => x.TrainingModule)
@@ -136,7 +129,20 @@ public class TrainingModuleScheduleConfiguration : IEntityTypeConfiguration<Trai
 {
     public void Configure(EntityTypeBuilder<TrainingModuleSchedule> builder)
     {
-        builder.ToTable("training_module_schedule");
+        builder.ToTable(
+            "training_module_schedule",
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_training_module_schedule_modality",
+                    $"modality IN ('{SessionModalityCodes.InPerson}','{SessionModalityCodes.Virtual}')"
+                );
+                table.HasCheckConstraint(
+                    "ck_training_module_schedule_status",
+                    $"(status = '{TrainingSessionStatusCodes.Scheduled}' AND num_nonnulls(cancelled_at, cancelled_by_user_id, cancellation_reason) = 0) OR (status = '{TrainingSessionStatusCodes.Cancelled}' AND num_nulls(cancelled_at, cancelled_by_user_id) = 0)"
+                );
+            }
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -163,6 +169,44 @@ public class TrainingModuleScheduleConfiguration : IEntityTypeConfiguration<Trai
         builder.Property(x => x.StartTime).HasColumnName("start_time").IsRequired();
 
         builder.Property(x => x.EndTime).HasColumnName("end_time").IsRequired();
+
+        builder
+            .Property(x => x.Modality)
+            .HasColumnName("modality")
+            .HasConversion(
+                value => value.ToCode(),
+                value => SessionModalityCodes.ToSessionModality(value)
+            )
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder
+            .Property(x => x.Status)
+            .HasColumnName("status")
+            .HasConversion(
+                value => value.ToCode(),
+                value => TrainingSessionStatusCodes.ToTrainingSessionStatus(value)
+            )
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+        builder.Property(x => x.CancelledByUserId).HasColumnName("cancelled_by_user_id");
+        builder
+            .Property(x => x.CancellationReason)
+            .HasColumnName("cancellation_reason")
+            .HasMaxLength(TrainingModuleSchedule.CancellationReasonMaxLength);
+        builder.Ignore(x => x.IsCancelled);
+        builder.Ignore(x => x.IsEffectivelyCancelled);
+
+        // Destino de la clave compuesta de la lista de asistencia.
+        builder.HasAlternateKey(x => new { x.Id, x.TrainingModuleSessionId });
+
+        builder
+            .HasOne(x => x.CancelledByUser)
+            .WithMany()
+            .HasForeignKey(x => x.CancelledByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasOne(x => x.Session)
@@ -202,27 +246,22 @@ public class TrainingModuleInstructorConfiguration
         builder.Property(x => x.Id).HasColumnName("id");
 
         builder
-            .Property(x => x.TrainingModuleSessionId)
-            .HasColumnName("training_module_session_id")
-            .IsRequired();
-
-        builder
             .Property(x => x.TrainingModuleScheduleId)
-            .HasColumnName("training_module_schedule_id");
+            .HasColumnName("training_module_schedule_id")
+            .IsRequired();
 
         builder
             .Property(x => x.InstructorType)
             .HasColumnName("instructor_type")
             .HasConversion(
-                value =>
-                    value == DSC.Domain.Enums.InstructorType.External ? "EXTERNAL" : "INTERNAL",
+                value => value == InstructorType.External ? "EXTERNAL" : "INTERNAL",
                 value =>
                     string.Equals(value, "EXTERNAL", StringComparison.OrdinalIgnoreCase)
-                        ? DSC.Domain.Enums.InstructorType.External
-                        : DSC.Domain.Enums.InstructorType.Internal
+                        ? InstructorType.External
+                        : InstructorType.Internal
             )
             .HasMaxLength(20)
-            .HasDefaultValue(DSC.Domain.Enums.InstructorType.Internal)
+            .HasDefaultValue(InstructorType.Internal)
             .IsRequired();
 
         builder.Property(x => x.PersonId).HasColumnName("person_id");
@@ -252,20 +291,11 @@ public class TrainingModuleInstructorConfiguration
 
         builder.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
 
-        builder.HasIndex(x => new { x.TrainingModuleSessionId, x.PersonId });
+        builder.HasIndex(x => x.PersonId);
 
-        builder
-            .HasIndex(x => x.TrainingModuleScheduleId)
-            .IsUnique()
-            .HasFilter("training_module_schedule_id IS NOT NULL");
+        builder.HasIndex(x => x.TrainingModuleScheduleId).IsUnique();
 
         builder.HasIndex(x => x.UserId);
-
-        builder
-            .HasOne(x => x.Session)
-            .WithMany(s => s.Instructors)
-            .HasForeignKey(x => x.TrainingModuleSessionId)
-            .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasOne(x => x.Schedule)

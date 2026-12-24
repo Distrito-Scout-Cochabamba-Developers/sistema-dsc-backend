@@ -1,9 +1,10 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 
 namespace DSC.Application.DTOs;
 
 /// <summary>
-/// Bloque horario detallado de una programación en la vista administrativa.
+/// Sesión de una programación en la vista administrativa.
 /// </summary>
 public record class AdminModuleScheduleDto(
     long Id,
@@ -15,6 +16,11 @@ public record class AdminModuleScheduleDto(
     long? FacilityId,
     string? FacilityName,
     string? CustomLocation,
+    string Modality,
+    string Status,
+    DateTime? CancelledAt,
+    string? CancelledBy,
+    string? CancellationReason,
     CalendarSessionInstructorDto? Instructor
 );
 
@@ -36,7 +42,8 @@ public record class AdminModuleSessionDto(
 );
 
 /// <summary>
-/// Cuerpo opcional para cancelar una programación de módulo (`POST /api/v1/admin/sessions/{id}/cancel`).
+/// Cuerpo opcional para cancelar una programación (`POST /api/v1/admin/sessions/{id}/cancel`) o una de sus
+/// sesiones (`POST /api/v1/admin/sessions/{id}/schedules/{scheduleId}/cancel`).
 /// </summary>
 public record class CancelTrainingModuleSessionDto(string? Reason = null);
 
@@ -44,59 +51,38 @@ internal static class AdminSessionMapping
 {
     public static AdminModuleSessionDto ToDto(TrainingModuleSession session, DateTimeOffset utcNow)
     {
-        var blocks = session
-            .Schedules.OrderBy(block => block.PartNumber)
-            .ThenBy(block => block.SessionDate)
-            .ThenBy(block => block.StartTime)
-            .ThenBy(block => block.Id)
-            .ToArray();
-
-        if (blocks.Length == 0)
-            throw new InvalidOperationException(
-                $"La programación {session.Id} no tiene bloques de horario."
-            );
-
-        var startsAt = blocks.Min(block =>
+        var blocks = CalendarSessionMapping.OrderedSchedules(session);
+        var held = CalendarSessionMapping.HeldOrAll(blocks);
+        var startsAt = held.Min(block =>
             CalendarSessionMapping.At(block.SessionDate, block.StartTime)
         );
-        var endsAt = blocks.Max(block =>
-            CalendarSessionMapping.At(block.SessionDate, block.EndTime)
-        );
-
-        var fallbackInstructor = session.Instructors.FirstOrDefault(instructor =>
-            instructor.TrainingModuleScheduleId is null
-        );
+        var endsAt = held.Max(block => CalendarSessionMapping.At(block.SessionDate, block.EndTime));
 
         var scheduleDtos = blocks
-            .Select(block =>
-            {
-                var instructorEntity =
-                    block.Instructor
-                    ?? session.Instructors.FirstOrDefault(i =>
-                        i.TrainingModuleScheduleId == block.Id
-                    )
-                    ?? fallbackInstructor;
-                return new AdminModuleScheduleDto(
-                    block.Id,
-                    block.PartNumber,
-                    block.PartTitle,
-                    block.SessionDate,
-                    block.StartTime,
-                    block.EndTime,
-                    block.FacilityId,
-                    block.Facility?.Name,
-                    block.CustomLocation,
-                    instructorEntity is null
-                        ? null
-                        : CalendarSessionMapping.MapInstructor(instructorEntity)
-                );
-            })
+            .Select(block => new AdminModuleScheduleDto(
+                block.Id,
+                block.PartNumber,
+                block.PartTitle,
+                block.SessionDate,
+                block.StartTime,
+                block.EndTime,
+                block.FacilityId,
+                block.Facility?.Name,
+                block.CustomLocation,
+                block.Modality.ToCode(),
+                block.Status.ToCode(),
+                block.CancelledAt,
+                block.CancelledByUser?.Person.FullName,
+                block.CancellationReason,
+                block.Instructor is null
+                    ? null
+                    : CalendarSessionMapping.MapInstructor(block.Instructor)
+            ))
             .ToArray();
 
         var enrolledCount = session.Enrollments.Count;
         var capacity = session.Capacity;
-        int? remaining = capacity is null ? null : Math.Max(0, capacity.Value - enrolledCount);
-        var status = CalendarSessionMapping.MapStatus(session.Status?.Code, remaining);
+        var status = CalendarSessionMapping.MapStatus(session, session.GetEnrollmentBlock(utcNow));
 
         return new AdminModuleSessionDto(
             session.Id,

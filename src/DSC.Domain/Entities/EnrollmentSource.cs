@@ -1,7 +1,7 @@
 namespace DSC.Domain.Entities;
 
 /// <summary>
-/// Clasificador del canal u origen de inscripción (QR_CODE, WEB_LINK, AUTHENTICATED_USER, MANUAL_SECRETARY).
+/// Clasificador del canal u origen de inscripción (AUTHENTICATED_USER, SECRETARIAT).
 /// </summary>
 public class EnrollmentSource
 {

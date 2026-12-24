@@ -15,7 +15,8 @@ public record class EnrollInCalendarSessionCommand(long SessionId);
 public class EnrollInCalendarSessionCommandHandler(
     EnrollParticipantInSessionCommandHandler enrollmentHandler,
     ITrainingModuleSessionRepository sessionRepository,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    TimeProvider clock
 )
 {
     public async Task<CalendarEnrollmentDto> HandleAsync(
@@ -35,8 +36,7 @@ public class EnrollInCalendarSessionCommandHandler(
                 personId,
                 CalendarSessionMapping.AuthenticatedEnrollmentSourceCode,
                 CalendarSessionMapping.AuthenticatedEnrollmentSourceName,
-                currentUser.Id,
-                false
+                currentUser.Id
             ),
             cancellationToken
         );
@@ -49,7 +49,7 @@ public class EnrollInCalendarSessionCommandHandler(
 
         return new CalendarEnrollmentDto(
             enrollment.Id,
-            CalendarSessionMapping.ToDto(updated, personId)
+            CalendarSessionMapping.ToDto(updated, personId, clock.GetUtcNow())
         );
     }
 }

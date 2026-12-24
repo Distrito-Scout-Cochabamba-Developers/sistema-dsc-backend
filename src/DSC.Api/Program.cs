@@ -76,11 +76,6 @@ public partial class Program
                     document.Tags ??= [];
                     EnsureTag(
                         document,
-                        OpenApiTags.Attendance,
-                        "Asistencia digital a módulos: listado y detalle anónimos, lookup por Carnet de Identidad y registro."
-                    );
-                    EnsureTag(
-                        document,
                         OpenApiTags.Modules,
                         "CRUD del catálogo de módulos curricular (`training_module`) y alta de programaciones. Requiere JWT con rol ADMIN o DISTRICT_SECRETARY."
                     );

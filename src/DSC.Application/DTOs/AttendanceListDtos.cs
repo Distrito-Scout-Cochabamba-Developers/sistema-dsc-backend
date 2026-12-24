@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 
 namespace DSC.Application.DTOs;
 
@@ -19,7 +20,18 @@ public record class AttendeeDto(
 )
 {
     public const string Leader = "LEADER";
+    public const string Rover = "ROVER";
     public const string RoverWithoutAccount = "ROVER_WITHOUT_ACCOUNT";
+    public const string Unknown = "UNKNOWN";
+
+    /// <summary>Tipo de inscrito según lo guardado al inscribirse, no según su ficha o cuenta actuales.</summary>
+    public static string TypeOf(TrainingModuleEnrollment enrollment) =>
+        enrollment.FormationCondition switch
+        {
+            FormationConditionCodes.Leader => Leader,
+            FormationConditionCodes.Rover => enrollment.HadAccount ? Rover : RoverWithoutAccount,
+            _ => Unknown,
+        };
 
     public static AttendeeDto From(TrainingModuleEnrollment enrollment, bool? present)
     {
@@ -31,7 +43,7 @@ public record class AttendeeDto(
             Join(person.FirstLastName, person.SecondLastName),
             person.IdCard,
             person.IdCardExtension,
-            enrollment.RoverWithoutAccount == true ? RoverWithoutAccount : Leader,
+            TypeOf(enrollment),
             present
         );
     }
@@ -71,7 +83,7 @@ public record class AttendanceListDto(
             schedule.TrainingModuleSessionId,
             schedule.Session.TrainingModule.Name,
             schedule.SessionDate,
-            schedule.Session.IsCancelled,
+            schedule.IsEffectivelyCancelled,
             list is not null,
             list is null ? null : UserRefDto.From(list.RecordedByUser),
             list?.RecordedAt,

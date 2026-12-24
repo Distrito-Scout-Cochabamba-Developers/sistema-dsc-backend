@@ -17,13 +17,7 @@ public interface ILeaderTrainingLevelRepository
         CancellationToken cancellationToken
     );
 
-    /// <summary>Módulos voluntarios ya usados en ese nivel otorgado.</summary>
-    Task<IReadOnlyCollection<long>> ListUsedModuleIdsAsync(
-        long grantedLevelId,
-        CancellationToken cancellationToken
-    );
-
     void Add(ScoutLeaderTrainingLevel level);
 
-    void AddUse(VoluntaryModuleUse use);
+    void AddConfirmation(LevelConfirmation confirmation);
 }

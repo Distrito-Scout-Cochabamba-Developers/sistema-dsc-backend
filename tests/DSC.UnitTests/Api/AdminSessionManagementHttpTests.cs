@@ -172,6 +172,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -179,6 +180,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                     },
                     new
@@ -186,6 +188,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-06",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                     },
                 },
@@ -202,6 +205,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new AttendanceList
             {
                 TrainingModuleScheduleId = schedules[0].Id,
+                TrainingModuleSessionId = created.Id,
                 RecordedByUserId = activeLeader.Id,
                 RecordedAt = clock.GetUtcNow().UtcDateTime,
             }
@@ -218,6 +222,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                     sessionDate = change == "date" ? "2026-12-07" : "2026-12-05",
                     startTime = "08:30:00",
                     endTime = "12:30:00",
+                    modality = "IN_PERSON",
                     facilityId = facilityA.Id,
                 }
             );
@@ -229,6 +234,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                 sessionDate = "2026-12-06",
                 startTime = "08:30:00",
                 endTime = "12:30:00",
+                modality = "IN_PERSON",
                 facilityId = facilityA.Id,
             }
         );
@@ -240,12 +246,13 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                     sessionDate = "2026-12-08",
                     startTime = "08:30:00",
                     endTime = "12:30:00",
+                    modality = "IN_PERSON",
                     facilityId = facilityA.Id,
                 }
             );
         using var response = await client.PutAsJsonAsync(
             $"/api/v1/admin/sessions/{created.Id}",
-            new { schedules = blocks }
+            new { instructor = TestInstructor.Common, schedules = blocks }
         );
         Assert.Equal(
             change == "metadata" ? HttpStatusCode.OK : HttpStatusCode.Conflict,
@@ -280,6 +287,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 10,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -287,6 +295,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         customLocation = "Salón 1",
                         instructor = new { type = "INTERNAL", userId = activeLeader.Id },
@@ -322,7 +331,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         await db.SaveChangesAsync();
 
         var instructorEntity = await db.TrainingModuleInstructors.SingleAsync(i =>
-            i.TrainingModuleSessionId == created.Id
+            i.Schedule.TrainingModuleSessionId == created.Id
         );
         var evaluatorType = new EvaluatorType { Code = "PARTICIPANT", Name = "Participante" };
         db.EvaluatorTypes.Add(evaluatorType);
@@ -357,6 +366,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             {
                 capacity = 2,
                 isRegistrationOpen = true,
+                instructor = TestInstructor.Common,
                 schedules = new object[]
                 {
                     new
@@ -366,6 +376,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-06",
                         startTime = "09:00:00",
                         endTime = "13:00:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityB.Id,
                         customLocation = "Salón B",
                         instructor = new
@@ -382,6 +393,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-07",
                         startTime = "14:00:00",
                         endTime = "18:00:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityB.Id,
                         instructor = new { type = "INTERNAL", userId = activeLeader.Id },
                     },
@@ -425,6 +437,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 5,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -432,6 +445,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -462,6 +476,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             $"/api/v1/admin/sessions/{created.Id}",
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -469,6 +484,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-11-30",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -481,6 +497,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 1,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -488,6 +505,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -504,6 +522,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 5,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -511,6 +530,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-02",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -530,6 +550,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 10,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -537,6 +558,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-10",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -588,6 +610,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                     new
                     {
                         capacity = 10,
+                        instructor = TestInstructor.Common,
                         schedules = new[]
                         {
                             new
@@ -595,6 +618,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                                 sessionDate = "2026-12-10",
                                 startTime = "08:30:00",
                                 endTime = "12:30:00",
+                                modality = "IN_PERSON",
                             },
                         },
                     }
@@ -625,6 +649,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 10,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -632,6 +657,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         instructor = new { type = "INTERNAL", userId = activeLeader.Id },
                     },
@@ -654,6 +680,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             {
                 capacity = 15,
                 isRegistrationOpen = true,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -663,6 +690,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-06",
                         startTime = "09:00:00",
                         endTime = "13:00:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityB.Id,
                         instructor = new
                         {
@@ -724,6 +752,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                     new
                     {
                         capacity = 20,
+                        instructor = TestInstructor.Common,
                         schedules = new[]
                         {
                             new
@@ -733,6 +762,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                                 sessionDate = "2026-12-08",
                                 startTime = "09:00:00",
                                 endTime = "13:00:00",
+                                modality = "IN_PERSON",
                             },
                         },
                     }
@@ -768,6 +798,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 5,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -775,6 +806,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-04",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -801,6 +833,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 5,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -808,6 +841,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-02",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -832,6 +866,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 20,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -840,6 +875,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         customLocation = "Salón 1",
                     },
@@ -859,6 +895,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 30,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -868,6 +905,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         customLocation = "Salón 1",
                     },
@@ -881,6 +919,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = (int?)null,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -890,6 +929,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         customLocation = "Salón 1",
                     },
@@ -905,6 +945,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
             new
             {
                 capacity = 35,
+                instructor = TestInstructor.Common,
                 schedules = new object[]
                 {
                     new
@@ -914,6 +955,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityA.Id,
                         customLocation = "Salón 1",
                     },
@@ -923,6 +965,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                         sessionDate = "2026-12-06",
                         startTime = "14:00:00",
                         endTime = "18:00:00",
+                        modality = "IN_PERSON",
                         facilityId = facilityB.Id,
                         customLocation = "Patio",
                     },

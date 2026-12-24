@@ -37,17 +37,9 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
             cancellationToken
         );
 
-    public async Task<IReadOnlyCollection<long>> ListUsedModuleIdsAsync(
-        long grantedLevelId,
-        CancellationToken cancellationToken
-    ) =>
-        await dbContext
-            .VoluntaryModuleUses.Where(x => x.GrantedLevelId == grantedLevelId)
-            .Select(x => x.TrainingModuleId)
-            .ToListAsync(cancellationToken);
-
     public void Add(ScoutLeaderTrainingLevel level) =>
         dbContext.ScoutLeaderTrainingLevels.Add(level);
 
-    public void AddUse(VoluntaryModuleUse use) => dbContext.VoluntaryModuleUses.Add(use);
+    public void AddConfirmation(LevelConfirmation confirmation) =>
+        dbContext.LevelConfirmations.Add(confirmation);
 }

@@ -133,9 +133,9 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
     public async Task SubmissionAlreadyMade_IsNotRemindedEvenIfObserved()
     {
         var booklet = await BookletWithFirstSubmissionAsync();
-        await SetSubmissionStatusAsync("OBSERVED");
+        await ObserveSubmissionsAsync(db, beto);
         await SubmittedAsync(booklet.Id, number: 2);
-        await SetSubmissionStatusAsync("OBSERVED");
+        await ObserveSubmissionsAsync(db, beto);
 
         await RunOnAsync(new(2027, 5, 1));
         await RunOnAsync(new(2027, 5, 9));

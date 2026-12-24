@@ -12,10 +12,6 @@ Las escrituras asistidas (alta de dirigente, alta de Rover sin cuenta e inscripc
 
 Si el Carnet de Identidad ya existe con el mismo complemento (el vacío equivale al ausente; se ignoran mayúsculas) no se crea nada: el alta de dirigente responde `urn:dsc:secretariat:identity-changed` y el alta de Rover `urn:dsc:enrollment:person-exists`. La respuesta nunca incluye nombres ni identificadores de persona. No se modifica la unicidad global (`ux_person_ci_extension`) ni se corrigen datos históricos ambiguos.
 
-## Asistencia digital (QR): excepción a la especificación
-
-La asistencia digital por QR conserva su cambio: ahora crea a la persona dentro de una transacción, toma el mismo bloqueo por Carnet de Identidad y resuelve los catálogos por código. Es una excepción deliberada a la especificación original, adoptada para evitar carreras entre canales de alta (asistencia digital, inscripción asistida y alta de Rover), que antes podían duplicar personas o agotar el cupo de forma inconsistente. No debe revertirse sin reemplazar esa protección.
-
 ## Correo de invitación (SMTP)
 
 El envío ocurre dentro de la solicitud de alta, por lo que está acotado: `Smtp__TimeoutSeconds` (por defecto 5, entre 1 y 30) limita conexión, saludo y entrega. Al vencer, la invitación queda PENDING y se reintenta manualmente; la inscripción confirmada no se ve afectada.

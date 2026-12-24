@@ -95,7 +95,8 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
             ),
             attendees[AnaEnrollment]
         );
-        Assert.Equal("LEADER", attendees[BetoEnrollment].AttendeeType);
+        // Una condición que no se registró no se infiere.
+        Assert.Equal("UNKNOWN", attendees[BetoEnrollment].AttendeeType);
     }
 
     [Fact]
@@ -144,19 +145,6 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
     }
 
     public static TheoryData<int> RegistrationRoles => new() { 0, 1 };
-
-    [Fact]
-    public async Task InstructorAssignedToTheWholeProgramming_RecordsAnyOfItsSessions()
-    {
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO training_module_instructor (training_module_session_id, person_id, user_id) VALUES (900, 705, 805)"
-        );
-        Authenticate(Ana);
-
-        using var response = await RecordAsync(PastSchedule, AllOf(true, true, true));
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    }
 
     [Fact]
     public async Task CancelledSession_IsRejected()

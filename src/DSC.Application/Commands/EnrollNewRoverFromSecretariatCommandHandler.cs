@@ -85,8 +85,7 @@ public partial class EnrollNewRoverFromSecretariatCommandHandler(
                         person.Id,
                         "SECRETARIAT",
                         "Inscripción asistida por Secretaría",
-                        command.OperatorUserId,
-                        true
+                        command.OperatorUserId
                     ),
                     token
                 );

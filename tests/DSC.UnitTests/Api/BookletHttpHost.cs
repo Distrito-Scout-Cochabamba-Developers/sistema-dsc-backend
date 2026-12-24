@@ -140,7 +140,15 @@ public abstract class BookletHttpHost(RequirementsPostgres postgres)
         );
 
     protected Task SetBookletStatusAsync(long bookletId, string status) =>
-        db.Database.ExecuteSqlAsync($"UPDATE booklet SET status = {status} WHERE id = {bookletId}");
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE booklet SET status = {status},
+                closed_at = CASE WHEN {status} IN ('LEVEL_CONFIRMED', 'NOT_APPROVED') THEN now() END,
+                closed_by_person_id = CASE WHEN {status} IN ('LEVEL_CONFIRMED', 'NOT_APPROVED') THEN leader_person_id END,
+                closure_reason = CASE WHEN {status} = 'NOT_APPROVED' THEN 'Dato de prueba' END
+            WHERE id = {bookletId}
+            """
+        );
 
     protected async Task<T> GetAsync<T>(string path)
     {
