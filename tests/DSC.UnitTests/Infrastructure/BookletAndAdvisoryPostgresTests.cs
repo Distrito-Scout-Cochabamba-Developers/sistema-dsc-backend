@@ -4,6 +4,7 @@ using DSC.Domain.Exceptions;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
+using DSC.UnitTests.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -47,7 +48,7 @@ public class BookletAndAdvisoryPostgresTests(RequirementsPostgres postgres)
         await uow.ExecuteInTransactionAsync(async ct =>
         {
             var advisory = (await advisories.FindByIdForUpdateAsync(firstAdvisoryId, ct))!;
-            advisory.Accept(AdvisorA, T0.AddHours(1));
+            advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
             advisory.Booklet.ReportIncorrectBranch(cubsBranchId, T0.AddHours(2));
             await advisories.SaveChangesAsync(ct);
             return true;
@@ -229,7 +230,7 @@ public class BookletAndAdvisoryPostgresTests(RequirementsPostgres postgres)
 
         await using var preloaded = postgres.Open(db.Database.GetConnectionString()!);
         await preloaded.Booklets.Include(b => b.Advisories).ThenInclude(a => a.Changes).LoadAsync();
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
         await db.SaveChangesAsync();
 
         var fresh = await new UnitOfWork(preloaded).ExecuteInTransactionAsync(async ct =>

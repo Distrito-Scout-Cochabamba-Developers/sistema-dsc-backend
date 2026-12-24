@@ -87,6 +87,19 @@ public class Booklet
         }
     }
 
+    /// <summary>Qué impide hacer el siguiente envío, o null si nada lo impide o no sigue ninguno.</summary>
+    /// <param name="leaderBranchCode">Rama actual del dirigente; solo la exige el primer envío.</param>
+    public SubmissionBlocker? FindSubmissionBlocker(string? leaderBranchCode)
+    {
+        if (NextSubmission is not { IsFirst: true })
+            return null;
+        if (leaderBranchCode is null)
+            return SubmissionBlocker.BranchMissing;
+        return IsBranchUpdatePending(leaderBranchCode)
+            ? SubmissionBlocker.BranchUpdatePending
+            : null;
+    }
+
     public Submission? SubmissionUnderReview =>
         Submissions.SingleOrDefault(x => x.Status == SubmissionStatus.UnderReview);
 
@@ -103,7 +116,6 @@ public class Booklet
     public ReviewAssignment? CurrentReviewAssignment =>
         ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
 
-    /// <summary>Quienes rechazaron revisarlo se excluyen de la asignación automática.</summary>
     public IReadOnlyCollection<long> RejectedByPersonIds =>
         [
             .. ReviewAssignments
@@ -197,6 +209,10 @@ public class Booklet
         && !IsReviewedBy(personId)
         && !SubmittedByPersonIds.Contains(personId);
 
+    /// <summary>Un rechazo excluye de la elección del sistema, no de la que hace a mano el Responsable.</summary>
+    public bool CanAssignAutomatically(long personId) =>
+        CanAssignManually(personId) && !RejectedByPersonIds.Contains(personId);
+
     public void EnsureReassignable()
     {
         if (!NeedsReviewer || !Submissions.Any(s => s.Number == 1))
@@ -236,7 +252,7 @@ public class Booklet
             throw new BookletClosedException();
         if (CurrentReviewAssignment is not null)
             throw new InvalidOperationException("El cuadernillo ya tiene un revisor.");
-        if (!CanAssignManually(reviewerPersonId) || RejectedByPersonIds.Contains(reviewerPersonId))
+        if (!CanAssignAutomatically(reviewerPersonId))
             throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");
 
         var assignment = ReviewAssignment.Create(this, reviewerPersonId, assignedAtUtc);

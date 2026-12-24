@@ -56,6 +56,7 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, 
             DeadlineRules(levelCode, booklet.Branch?.Code ?? leaderCurrentBranch?.Code),
             KeyDates(booklet),
             NextSubmissionDto.From(booklet.NextSubmission),
+            booklet.FindSubmissionBlocker(leaderCurrentBranch?.Code)?.ToCode(),
             booklet
                 .Submissions.OrderBy(x => x.Number)
                 .ThenBy(x => x.Version)

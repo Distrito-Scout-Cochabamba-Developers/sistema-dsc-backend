@@ -97,6 +97,104 @@ public class ScheduleCancellationHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
+    public async Task CancellingAPendingSessionReevaluatesWhenTheLastOneIsAlreadyRecorded()
+    {
+        await MoveAsync(FutureSchedule, "2026-12-03");
+        Authenticate(Sara);
+        await RecordedAsync(FutureSchedule, AllOf(true, true, false));
+        await RecordedAsync(PastSchedule, AllOf(true, false, true));
+        Assert.All(await ApprovalsAsync(), approval => Assert.False(approval.Value));
+
+        using var cancelled = await CancelAsync(TodaySchedule);
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        Assert.Equal(
+            new Dictionary<long, bool>
+            {
+                [AnaEnrollment] = true,
+                [BetoEnrollment] = false,
+                [LuisEnrollment] = false,
+            },
+            await ApprovalsAsync()
+        );
+    }
+
+    [Fact]
+    public async Task ConcurrentCancellationOfTheLastSessionAndCorrectionKeepBothEffects()
+    {
+        Authenticate(Sara);
+        await RecordedAsync(PastSchedule, AllOf(true, true, true));
+        await MoveAsync(FutureSchedule, "2026-12-03");
+        await RecordedAsync(TodaySchedule, AllOf(false, true, true));
+
+        var responses = await Task.WhenAll(
+            CancelAsync(FutureSchedule),
+            client.PostAsJsonAsync(
+                $"{ListPath(TodaySchedule)}/corrections",
+                Entries((AnaEnrollment, true), (BetoEnrollment, false))
+            )
+        );
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(
+            new Dictionary<long, bool>
+            {
+                [AnaEnrollment] = true,
+                [BetoEnrollment] = false,
+                [LuisEnrollment] = true,
+            },
+            await ApprovalsAsync()
+        );
+    }
+
+    [Fact]
+    public async Task AProgrammingWithRecordedAttendanceCannotBeCancelled()
+    {
+        await MoveAsync(FutureSchedule, "2026-12-03");
+        Authenticate(Sara);
+        foreach (var schedule in new[] { PastSchedule, TodaySchedule, FutureSchedule })
+            await RecordedAsync(schedule, AllOf(true, true, true));
+
+        using var rejected = await client.PostAsync(
+            $"/api/v1/admin/sessions/{Programming}/cancel",
+            null
+        );
+
+        await AssertProblemAsync(rejected, HttpStatusCode.Conflict, null);
+        Assert.NotEqual("CANCELLED", (await CalendarItemAsync()).GetProperty("status").GetString());
+        var approvals = await ApprovalsAsync();
+        Assert.Equal(3, approvals.Count);
+        Assert.All(approvals, approval => Assert.True(approval.Value));
+    }
+
+    [Fact]
+    public async Task AProgrammingWithoutAttendanceCanBeCancelled()
+    {
+        Authenticate(Sara);
+        using var cancelled = await client.PostAsync(
+            $"/api/v1/admin/sessions/{Programming}/cancel",
+            null
+        );
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.Equal("CANCELLED", (await CalendarItemAsync()).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task OnlyOneOfAConcurrentCancellationAndAttendanceListSucceeds()
+    {
+        Authenticate(Sara);
+        var responses = await Task.WhenAll(
+            client.PostAsync($"/api/v1/admin/sessions/{Programming}/cancel", null),
+            RecordAsync(TodaySchedule, AllOf(true, true, true))
+        );
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        var cancelled = responses[0].StatusCode == HttpStatusCode.OK;
+        Assert.Equal(!cancelled, (await GetListAsync(TodaySchedule)).IsRecorded);
+        Assert.Equal(cancelled, (await GetListAsync(TodaySchedule)).Cancelled);
+    }
+
+    [Fact]
     public async Task TheDateFilterIgnoresACancelledSession()
     {
         Authenticate(Sara);

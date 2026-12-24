@@ -32,7 +32,7 @@ _Avoid_: IM I e IM II como niveles independientes.
 Contenido formativo del catálogo de módulos curricular, perteneciente a una o más líneas de formación, que se imparte en una o varias sesiones.
 
 **Programación de un módulo de formación**:
-Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior.
+Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior. Puede cancelarse entera mientras ninguna de sus sesiones tenga asistencia anotada.
 _Avoid_: Convocatoria.
 
 **Sesión**:
@@ -96,7 +96,7 @@ Dirigente con el nivel de formación Asesor Personal de Formación y el nivel IM
 _Avoid_: APF, asesor.
 
 **Vínculo de asesoría**:
-Relación entre un cuadernillo y el Asesor Personal de Formación que eligió el dirigente. Puede estar solicitado, aceptado, rechazado o terminado, y conserva quién hizo cada cambio y cuándo. Un cuadernillo tiene como máximo un vínculo aceptado a la vez; solo ese asesor hace los envíos.
+Relación entre un cuadernillo y el Asesor Personal de Formación que eligió el dirigente. Puede estar solicitado, aceptado, rechazado, cancelado o terminado, y conserva quién hizo cada cambio y cuándo. Un cuadernillo tiene como máximo un vínculo aceptado a la vez; solo ese asesor hace los envíos. La solicitud se cancela si, al aceptarla, el asesor ya no tiene los niveles requeridos; el dirigente puede elegir a otro.
 _Avoid_: Asesoría asignada, tutoría.
 
 **Comisión Revisora**:
@@ -104,7 +104,7 @@ Conjunto de dirigentes que aceptaron la invitación del Responsable de Formació
 _Avoid_: Comisión de revisores, panel.
 
 **Invitación a la Comisión Revisora**:
-Propuesta del Responsable de Formación Distrital a un dirigente para que integre la Comisión Revisora. Llega como notificación, no por correo; el invitado la acepta o la rechaza dentro del sistema, y vence a los 7 días si no responde.
+Propuesta del Responsable de Formación Distrital a un dirigente para que integre la Comisión Revisora. Llega como notificación, no por correo; el invitado la acepta o la rechaza dentro del sistema, y vence a los 7 días si no responde. Si al aceptarla ya no tiene IM III y Asesor Personal de Formación vigentes, no pasa a ser miembro y la invitación queda cancelada; puede recibir otra cuando los recupere.
 _Avoid_: Invitación (sin calificar), invitación de cuenta.
 
 **Coordinador de Adultos en el Escultismo**:
@@ -228,5 +228,5 @@ Procedencia de un módulo o nivel del historial, con código estable: `SYSTEM` (
 _Avoid_: Fuente, tipo de registro.
 
 **Presentable**:
-Estado de un módulo del historial que hoy cumple las condiciones de módulo presentable salvo la de línea, que depende del nivel destino. Se calcula a la fecha actual en Bolivia.
+Estado orientativo de un módulo del historial que hoy cumple las condiciones de módulo presentable salvo las que dependen del nivel destino (la línea y si allí es obligatorio). Un voluntario usado en un nivel vigente o reservado en el último tercer envío de un cuadernillo activo no es presentable. Se calcula a la fecha actual en Bolivia; la elegibilidad para un nivel concreto la determina el tercer envío.
 _Avoid_: Vigente, válido.

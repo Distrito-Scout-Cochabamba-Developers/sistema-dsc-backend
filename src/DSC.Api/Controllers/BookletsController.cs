@@ -24,7 +24,7 @@ public class BookletsController(
     [EndpointSummary("Lista todos los cuadernillos para seguimiento con filtros y alertas")]
     [EndpointDescription(
         "Solo DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Admite filtros opcionales combinables; "
-            + "`options` devuelve las opciones disponibles en todos los cuadernillos sin aplicar filtros."
+            + "`options` devuelve las opciones disponibles en todos los cuadernillos sin aplicar filtros y `reviewDays`, el plazo de revisión vigente en días."
     )]
     [ProducesResponseType(typeof(BookletTrackingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

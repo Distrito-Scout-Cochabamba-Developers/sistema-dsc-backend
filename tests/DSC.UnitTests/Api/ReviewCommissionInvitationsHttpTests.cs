@@ -4,6 +4,7 @@ using DSC.Application.Authorization;
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
 using DSC.UnitTests.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace DSC.UnitTests.Api;
 
@@ -48,6 +49,31 @@ public sealed class ReviewCommissionInvitationsHttpTests(RequirementsPostgres po
 
         using var response = await client.PostAsJsonAsync(InvitationsPath, new { personId });
 
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "urn:dsc:review-commission:invitee-not-eligible"
+        );
+        Assert.Empty(db.Notifications);
+    }
+
+    [Theory]
+    [InlineData("IM III")]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    public async Task WithdrawingEitherRequiredLevelRemovesTheLeaderFromCandidatesAndNewInvitations(
+        string levelCode
+    )
+    {
+        AuthenticateManager();
+        Assert.Contains(await GetCandidatesAsync(), c => c.PersonId == AnaEligible);
+
+        await db.WithdrawLevelAsync(AnaEligible, levelCode, MartaManagerUser);
+
+        Assert.DoesNotContain(await GetCandidatesAsync(), c => c.PersonId == AnaEligible);
+        using var response = await client.PostAsJsonAsync(
+            InvitationsPath,
+            new { personId = AnaEligible }
+        );
         await AssertProblemAsync(
             response,
             HttpStatusCode.BadRequest,

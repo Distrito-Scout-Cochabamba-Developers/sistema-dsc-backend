@@ -56,7 +56,7 @@ public class TrackingAlertEvaluatorTests
             TrackingAlertEvaluator.Evaluate(booklet, FirstSubmittedOn, ReviewDays, DueSoonDays)
         );
 
-        advisory.Accept(Advisor, FirstSubmittedAtUtc.AddHours(1));
+        advisory.TryAccept(Advisor, EligibleLevels.Of(Advisor), FirstSubmittedAtUtc.AddHours(1));
 
         Assert.Empty(
             TrackingAlertEvaluator.Evaluate(booklet, FirstSubmittedOn, ReviewDays, DueSoonDays)
@@ -280,7 +280,7 @@ public class TrackingAlertEvaluatorTests
         var booklet = Booklet.Start(Leader, new TrainingLevelId(1), FirstSubmittedAtUtc);
         Advisory
             .Request(booklet, Advisor, FirstSubmittedAtUtc)
-            .Accept(Advisor, FirstSubmittedAtUtc);
+            .TryAccept(Advisor, EligibleLevels.Of(Advisor), FirstSubmittedAtUtc);
         booklet.ConfirmBranch(
             1,
             new KeyDates(new DateOnly(2027, 1, 30), new DateOnly(2027, 4, 17), SecondDue, ThirdDue)

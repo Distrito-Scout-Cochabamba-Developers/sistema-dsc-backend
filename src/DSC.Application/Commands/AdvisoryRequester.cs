@@ -29,6 +29,7 @@ public class AdvisoryRequester(
             throw new SelfAdvisoryNotAllowedException();
         if (
             !TrainingAdvisorEligibility.IsEligible(
+                advisorId,
                 await levels.ListByPersonAsync(advisorId, cancellationToken)
             )
         )

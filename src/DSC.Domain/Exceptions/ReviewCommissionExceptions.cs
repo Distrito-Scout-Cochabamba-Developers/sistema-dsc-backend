@@ -1,3 +1,5 @@
+using DSC.Domain.Services;
+
 namespace DSC.Domain.Exceptions;
 
 public sealed class ReviewCommissionInviteeNotEligibleException()
@@ -15,6 +17,11 @@ public sealed class ReviewCommissionInvitationAlreadyAnsweredException()
 
 public sealed class ReviewCommissionInvitationExpiredException()
     : InvalidOperationException("La invitación venció.");
+
+public sealed class ReviewCommissionInvitationCancelledException()
+    : InvalidOperationException(
+        $"La invitación quedó cancelada: {TrainingAdvisorEligibility.LostLevelsReason}"
+    );
 
 public sealed class NotAReviewCommissionMemberException()
     : InvalidOperationException("El dirigente no es miembro de la Comisión Revisora.");

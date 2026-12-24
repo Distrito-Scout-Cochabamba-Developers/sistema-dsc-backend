@@ -88,6 +88,155 @@ public class AdvisoriesHttpTests(RequirementsPostgres postgres) : BookletHttpHos
         );
     }
 
+    [Theory]
+    [InlineData("IM III")]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    public async Task WithdrawingEitherRequiredLevelRemovesTheAdvisorFromSearchAndNewChoices(
+        string levelCode
+    )
+    {
+        Authenticate(ana);
+        Assert.Equal([beto, Carla], await AdvisorIdsAsync());
+
+        await WithdrawAsync(Carla, levelCode);
+
+        Assert.Equal([beto], await AdvisorIdsAsync());
+        using (
+            var start = await client.PostAsJsonAsync(MyBooklets, new { advisorPersonId = Carla })
+        )
+            await AssertProblemAsync(
+                start,
+                HttpStatusCode.BadRequest,
+                "urn:dsc:advisory:advisor-not-eligible"
+            );
+        var booklet = await StartAsync(beto);
+        await ActAsync(beto, booklet.Advisory!.Id, "reject");
+        await AssertRequestAsync(
+            ana,
+            booklet.Id,
+            Carla,
+            HttpStatusCode.BadRequest,
+            "urn:dsc:advisory:advisor-not-eligible"
+        );
+
+        await GrantAsync(Carla, levelCode);
+
+        Assert.Equal([beto, Carla], await AdvisorIdsAsync());
+        Assert.Equal("REQUESTED", (await RequestAsync(booklet.Id, Carla)).Status);
+    }
+
+    [Theory]
+    [InlineData("IM III")]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    public async Task AcceptingWithoutARequiredLevelCancelsTheRequestAndTheLeaderChoosesAgain(
+        string levelCode
+    )
+    {
+        var booklet = await StartAsync(beto);
+        var advisoryId = booklet.Advisory!.Id;
+        await WithdrawAsync(beto, levelCode);
+
+        await AssertCancelledAsync(advisoryId, "accept");
+
+        var after = await BookletAsync(booklet.Id);
+        Assert.Equal(("AWAITING_ADVISOR", "CANCELLED"), (after.Status, after.Advisory!.Status));
+        var change = after.Advisory.Changes[^1];
+        Assert.Equal(("CANCELLED", beto), (change.Status, change.ChangedBy.PersonId));
+        Assert.False(string.IsNullOrWhiteSpace(change.Reason));
+        var notification = Assert.Single(await NotificationsAsync(ana));
+        Assert.Equal("ADVISORY_CANCELLED", notification.Type);
+        Assert.Equal("/formacion/cuadernillo", notification.Link);
+
+        await GrantAsync(beto, levelCode);
+        await AssertCancelledAsync(advisoryId, "accept");
+        await AssertCancelledAsync(advisoryId, "reject");
+        Assert.Single(await NotificationsAsync(ana));
+
+        var again = await RequestAsync(booklet.Id, beto);
+        await ActAsync(beto, again.Id, "accept");
+        Assert.Equal("IN_PROGRESS", (await BookletAsync(booklet.Id)).Status);
+    }
+
+    [Fact]
+    public async Task RejectingDoesNotRequireTheLevels()
+    {
+        var booklet = await StartAsync(beto);
+        await WithdrawAsync(beto, "IM III");
+
+        var rejected = await ActAsync(beto, booklet.Advisory!.Id, "reject");
+
+        Assert.Equal("REJECTED", rejected.Status);
+        Assert.Equal("ADVISORY_REJECTED", Assert.Single(await NotificationsAsync(ana)).Type);
+    }
+
+    [Fact]
+    public async Task SimultaneousAnswersWithoutTheLevelsCloseTheRequestAndNotifyOnce()
+    {
+        var booklet = await StartAsync(beto);
+        await WithdrawAsync(beto, "IM III");
+        Authenticate(beto);
+
+        var answers = await Task.WhenAll(
+            Enumerable
+                .Range(0, 6)
+                .Select(i => PostAsync(booklet.Advisory!.Id, i % 2 == 0 ? "accept" : "reject"))
+        );
+
+        var advisory = (await BookletAsync(booklet.Id)).Advisory!;
+        Assert.Contains(advisory.Status, new[] { "CANCELLED", "REJECTED" });
+        Assert.Equal(["REQUESTED", advisory.Status], advisory.Changes.Select(c => c.Status));
+        Assert.Equal(
+            advisory.Status == "REJECTED" ? 1 : 0,
+            answers.Count(r => r.StatusCode == HttpStatusCode.OK)
+        );
+        Assert.All(
+            answers.Where(r => r.StatusCode != HttpStatusCode.OK),
+            r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode)
+        );
+        Assert.Equal(
+            $"ADVISORY_{advisory.Status}",
+            Assert.Single(await NotificationsAsync(ana)).Type
+        );
+    }
+
+    [Fact]
+    public async Task ALevelWithdrawnWhileTheAcceptanceWaitsForTheBookletStillCancelsTheRequest()
+    {
+        var booklet = await StartAsync(beto);
+        await using var otherDb = postgres.Open(db.Database.GetConnectionString()!);
+        await using var transaction = await otherDb.Database.BeginTransactionAsync();
+        await otherDb.Database.ExecuteSqlAsync(
+            $"SELECT id FROM booklet WHERE id = {booklet.Id} FOR UPDATE"
+        );
+
+        Authenticate(beto);
+        var accepting = PostAsync(booklet.Advisory!.Id, "accept");
+        await db.AssertBlockedByAsync(otherDb);
+        Assert.False(accepting.IsCompleted);
+        await WithdrawAsync(beto, "IM III");
+        await transaction.CommitAsync();
+
+        using var response = await accepting;
+        await AssertProblemAsync(response, HttpStatusCode.Conflict, "urn:dsc:advisory:cancelled");
+        Assert.Equal("CANCELLED", (await BookletAsync(booklet.Id)).Advisory!.Status);
+    }
+
+    private async Task AssertCancelledAsync(long advisoryId, string action)
+    {
+        Authenticate(beto);
+        using var response = await PostAsync(advisoryId, action);
+        await AssertProblemAsync(response, HttpStatusCode.Conflict, "urn:dsc:advisory:cancelled");
+    }
+
+    private async Task<long[]> AdvisorIdsAsync() =>
+        (await GetAsync<PersonItem[]>("/api/v1/training-advisors"))
+            .Select(advisor => advisor.PersonId)
+            .Order()
+            .ToArray();
+
+    private Task WithdrawAsync(long personId, string levelCode) =>
+        db.WithdrawLevelAsync(personId, levelCode, GrantingUser);
+
     [Fact]
     public async Task Request_IsOnlyForTheLeaderWithAnEligibleAdvisorAndNoOpenAdvisory()
     {

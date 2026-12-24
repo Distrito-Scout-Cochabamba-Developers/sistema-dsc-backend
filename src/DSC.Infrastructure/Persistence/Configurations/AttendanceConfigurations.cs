@@ -116,7 +116,10 @@ public class AttendanceCorrectionConfiguration : IEntityTypeConfiguration<Attend
             .HasColumnName("corrected_by_user_id")
             .IsRequired();
         builder.Property(x => x.CorrectedAt).HasColumnName("corrected_at").IsRequired();
-        builder.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(255);
+        builder
+            .Property(x => x.Reason)
+            .HasColumnName("reason")
+            .HasMaxLength(AttendanceCorrection.ReasonMaxLength);
         builder.HasIndex(x => new { x.AttendanceListEntryId, x.CorrectedAt });
         builder
             .HasOne(x => x.AttendanceListEntry)

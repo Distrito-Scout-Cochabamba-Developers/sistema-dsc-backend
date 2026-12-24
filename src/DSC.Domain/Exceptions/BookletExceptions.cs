@@ -1,3 +1,5 @@
+using DSC.Domain.Services;
+
 namespace DSC.Domain.Exceptions;
 
 /// <summary>409 <c>urn:dsc:booklet:level-completed</c>.</summary>
@@ -58,6 +60,12 @@ public sealed class OpenAdvisoryAlreadyExistsException()
 /// <summary>409 <c>urn:dsc:advisory:already-responded</c>.</summary>
 public sealed class AdvisoryAlreadyRespondedException()
     : InvalidOperationException("La solicitud de asesoría ya fue respondida.");
+
+/// <summary>409 <c>urn:dsc:advisory:cancelled</c>.</summary>
+public sealed class AdvisoryCancelledException()
+    : InvalidOperationException(
+        $"La solicitud quedó cancelada: {TrainingAdvisorEligibility.LostLevelsReason}"
+    );
 
 /// <summary>409 <c>urn:dsc:advisory:not-active</c>.</summary>
 public sealed class AdvisoryNotActiveException()

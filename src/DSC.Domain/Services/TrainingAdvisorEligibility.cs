@@ -11,14 +11,21 @@ public static class TrainingAdvisorEligibility
     public const string PersonalTrainingAdvisorLevelCode = "ASESOR_PERSONAL_FORMACION";
     public const string WoodBadgeIIILevelCode = "IM III";
 
+    /// <summary>Por qué se cancela lo que una persona intentó aceptar sin los niveles.</summary>
+    public const string LostLevelsReason =
+        "al aceptar, ya no estaban vigentes IM III y el nivel Asesor Personal de Formación.";
+
+    /// <summary>Motivo que queda en el historial de lo cancelado.</summary>
+    public const string CancellationReason = $"Se canceló automáticamente: {LostLevelsReason}";
+
     public static readonly IReadOnlyList<string> RequiredLevelCodes =
     [
         PersonalTrainingAdvisorLevelCode,
         WoodBadgeIIILevelCode,
     ];
 
-    public static bool IsEligible(IEnumerable<ScoutLeaderTrainingLevel> levels) =>
-        MissingLevelCodes(levels).Count == 0;
+    public static bool IsEligible(long personId, IEnumerable<ScoutLeaderTrainingLevel> levels) =>
+        MissingLevelCodes(levels.Where(level => level.PersonId == personId)).Count == 0;
 
     public static IReadOnlyList<string> MissingLevelCodes(
         IEnumerable<ScoutLeaderTrainingLevel> levels

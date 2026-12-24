@@ -175,6 +175,39 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task EditingKeepsAnOmittedCapacityAndRemovesTheLimitWithAnExplicitNull()
+    {
+        Authenticate("ADMIN");
+        var session = await CreateSession(3);
+        var path = $"/api/v1/admin/sessions/{session.Id}";
+        var schedules = new[] { Schedule() };
+
+        using var omitted = await client.PutAsJsonAsync(
+            path,
+            new { instructor = TestInstructor.Common, schedules }
+        );
+        Assert.Equal(HttpStatusCode.OK, omitted.StatusCode);
+        Assert.Equal(
+            3,
+            (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().Capacity
+        );
+
+        using var unlimited = await client.PutAsJsonAsync(
+            path,
+            new
+            {
+                instructor = TestInstructor.Common,
+                schedules,
+                capacity = (int?)null,
+            }
+        );
+        Assert.Equal(HttpStatusCode.OK, unlimited.StatusCode);
+        Assert.Null(
+            (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().Capacity
+        );
+    }
+
+    [Fact]
     public async Task SecretariatCanCreateButCannotRaiseTheDefaultOrExplicitlyRemoveTheLimit()
     {
         Authenticate("DISTRICT_SECRETARY");

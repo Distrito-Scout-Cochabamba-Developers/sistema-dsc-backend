@@ -10,7 +10,7 @@ public class ReviewCommissionMembershipConfiguration
     public const string OpenIndex = "ux_review_commission_membership_open";
 
     internal const string KnownStatus =
-        $"status IN ('{ReviewCommissionMembershipStatus.Pending}','{ReviewCommissionMembershipStatus.Accepted}','{ReviewCommissionMembershipStatus.Rejected}','{ReviewCommissionMembershipStatus.Expired}','{ReviewCommissionMembershipStatus.Removed}')";
+        $"status IN ('{ReviewCommissionMembershipStatus.Pending}','{ReviewCommissionMembershipStatus.Accepted}','{ReviewCommissionMembershipStatus.Rejected}','{ReviewCommissionMembershipStatus.Expired}','{ReviewCommissionMembershipStatus.Cancelled}','{ReviewCommissionMembershipStatus.Removed}')";
 
     public void Configure(EntityTypeBuilder<ReviewCommissionMembership> builder)
     {

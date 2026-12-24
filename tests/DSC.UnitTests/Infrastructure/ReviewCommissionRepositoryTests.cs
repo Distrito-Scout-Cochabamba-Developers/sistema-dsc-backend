@@ -4,6 +4,7 @@ using DSC.Domain.Exceptions;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
+using DSC.UnitTests.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -26,7 +27,11 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
     {
         await using var lease = await CreateAsync();
         var id = await InviteAsync(lease, Ana, Now);
-        await ChangeAsync(lease, id, m => m.Accept(Ana, AnaUser, Now.AddDays(1)));
+        await ChangeAsync(
+            lease,
+            id,
+            m => m.TryAccept(Ana, AnaUser, EligibleLevels.Of(Ana), Now.AddDays(1))
+        );
         await ChangeAsync(lease, id, m => m.Remove(ManagerUser, "Viaje", Now.AddDays(2)));
 
         await using var reader = Open(lease);
@@ -53,7 +58,11 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
     {
         await using var lease = await CreateAsync();
         var first = await InviteAsync(lease, Ana, Now);
-        await ChangeAsync(lease, first, m => m.Accept(Ana, AnaUser, Now));
+        await ChangeAsync(
+            lease,
+            first,
+            m => m.TryAccept(Ana, AnaUser, EligibleLevels.Of(Ana), Now)
+        );
         await ChangeAsync(lease, first, m => m.Remove(ManagerUser, null, Now));
 
         var second = await InviteAsync(lease, Ana, Now.AddDays(1));
@@ -102,7 +111,9 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
         var id = await InviteAsync(lease, Ana, Now);
 
         var results = await Task.WhenAll(
-            AttemptAsync(() => ChangeAsync(lease, id, m => m.Accept(Ana, AnaUser, Now))),
+            AttemptAsync(() =>
+                ChangeAsync(lease, id, m => m.TryAccept(Ana, AnaUser, EligibleLevels.Of(Ana), Now))
+            ),
             AttemptAsync(() => ChangeAsync(lease, id, m => m.Reject(Ana, AnaUser, Now)))
         );
 
@@ -120,7 +131,7 @@ public class ReviewCommissionRepositoryTests(RequirementsPostgres postgres)
         await using var lease = await CreateAsync();
         var ana = await InviteAsync(lease, Ana, Now);
         await InviteAsync(lease, Luis, Now);
-        await ChangeAsync(lease, ana, m => m.Accept(Ana, AnaUser, Now));
+        await ChangeAsync(lease, ana, m => m.TryAccept(Ana, AnaUser, EligibleLevels.Of(Ana), Now));
 
         await using var reader = Open(lease);
         Assert.Equal(

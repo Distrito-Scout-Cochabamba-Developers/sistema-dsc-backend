@@ -6,4 +6,5 @@ public enum AdvisoryStatus
     Accepted = 2,
     Rejected = 3,
     Terminated = 4,
+    Cancelled = 5,
 }

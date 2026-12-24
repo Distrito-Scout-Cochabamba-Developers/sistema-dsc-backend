@@ -5,6 +5,7 @@ using DSC.Domain.Repositories;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
+using DSC.UnitTests.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -121,7 +122,12 @@ public sealed class ExpireReviewCommissionInvitationsRuleTests(RequirementsPostg
         await Task.Delay(150);
         Assert.False(expireTask.IsCompleted);
 
-        locked.Accept(AnaEligible, AnaUser, InitialNow.AddDays(7).AddSeconds(-1).UtcDateTime);
+        locked.TryAccept(
+            AnaEligible,
+            AnaUser,
+            EligibleLevels.Of(AnaEligible),
+            InitialNow.AddDays(7).AddSeconds(-1).UtcDateTime
+        );
         await acceptRepo.SaveAsync(CancellationToken.None);
         await acceptTx.CommitAsync();
 

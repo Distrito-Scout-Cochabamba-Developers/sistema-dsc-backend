@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Services;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,13 +13,11 @@ public class ModuleApprovalPersistenceTests(RequirementsPostgres postgres)
     public async Task ApprovalPersistsForRoverAndEnrollmentIsUnique()
     {
         db.ModuleApprovals.Add(
-            new ModuleApproval
-            {
-                TrainingModuleEnrollmentId = LuisEnrollment,
-                Approved = true,
-                ApprovalDate = new DateOnly(2026, 12, 3),
-                EvaluatedAt = Now.UtcDateTime,
-            }
+            ModuleApproval.Create(
+                LuisEnrollment,
+                new ModuleApprovalResult(true, new DateOnly(2026, 12, 3)),
+                Now.UtcDateTime
+            )
         );
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
@@ -26,11 +25,11 @@ public class ModuleApprovalPersistenceTests(RequirementsPostgres postgres)
         Assert.True(saved.Approved);
         Assert.Equal(new DateOnly(2026, 12, 3), saved.ApprovalDate);
         db.ModuleApprovals.Add(
-            new ModuleApproval
-            {
-                TrainingModuleEnrollmentId = LuisEnrollment,
-                EvaluatedAt = Now.UtcDateTime,
-            }
+            ModuleApproval.Create(
+                LuisEnrollment,
+                new ModuleApprovalResult(false, null),
+                Now.UtcDateTime
+            )
         );
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
@@ -39,11 +38,7 @@ public class ModuleApprovalPersistenceTests(RequirementsPostgres postgres)
     public async Task ApprovalRequiresAnExistingEnrollment()
     {
         db.ModuleApprovals.Add(
-            new ModuleApproval
-            {
-                TrainingModuleEnrollmentId = 999999,
-                EvaluatedAt = Now.UtcDateTime,
-            }
+            ModuleApproval.Create(999999, new ModuleApprovalResult(false, null), Now.UtcDateTime)
         );
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
@@ -54,13 +49,11 @@ public class ModuleApprovalPersistenceTests(RequirementsPostgres postgres)
     public async Task ApprovalDateMustMatchStatus(bool approved)
     {
         db.ModuleApprovals.Add(
-            new ModuleApproval
-            {
-                TrainingModuleEnrollmentId = LuisEnrollment,
-                Approved = approved,
-                ApprovalDate = approved ? null : new DateOnly(2026, 12, 3),
-                EvaluatedAt = Now.UtcDateTime,
-            }
+            ModuleApproval.Create(
+                LuisEnrollment,
+                new ModuleApprovalResult(approved, approved ? null : new DateOnly(2026, 12, 3)),
+                Now.UtcDateTime
+            )
         );
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }

@@ -1,4 +1,5 @@
 using DSC.Domain.Exceptions;
+using DSC.Domain.ValueObjects;
 
 namespace DSC.Domain.Entities;
 
@@ -25,7 +26,7 @@ public class AttendanceList
     /// <param name="presence">Asistencia por inscripción; debe cubrir exactamente a los inscritos.</param>
     public static AttendanceList Record(
         TrainingModuleSchedule schedule,
-        IReadOnlyCollection<(long EnrollmentId, bool Present)> presence,
+        IReadOnlyCollection<EnrollmentPresence> presence,
         long recordedByUserId,
         DateTime recordedAtUtc,
         DateOnly today
@@ -37,12 +38,8 @@ public class AttendanceList
             throw new AttendanceSessionNotStartedException();
 
         var enrolled = schedule.Session.Enrollments.Select(e => e.Id).ToHashSet();
-        var given = presence.Select(p => p.EnrollmentId).ToList();
-        if (given.Count != given.Distinct().Count())
-            throw new InvalidAttendanceEntriesException(
-                "Hay inscripciones repetidas en la lista de asistencia."
-            );
-        if (!enrolled.SetEquals(given))
+        EnsureNoRepeatedEnrollments(presence);
+        if (!enrolled.SetEquals(presence.Select(p => p.EnrollmentId)))
             throw new InvalidAttendanceEntriesException(
                 "La lista de asistencia debe incluir a todos los inscritos de la programación y solo a ellos."
             );
@@ -55,13 +52,66 @@ public class AttendanceList
             RecordedByUserId = recordedByUserId,
             RecordedAt = recordedAtUtc,
             Entries = presence
-                .Select(p => new AttendanceListEntry
+                .Select(p => new AttendanceListEntry(p.Present)
                 {
                     TrainingModuleSessionId = schedule.TrainingModuleSessionId,
                     TrainingModuleEnrollmentId = p.EnrollmentId,
-                    Present = p.Present,
                 })
                 .ToList(),
         };
+    }
+
+    /// <summary>
+    /// Corrige la asistencia de las entradas que cambian, ignora las demás y devuelve la constancia de cada
+    /// cambio.
+    /// </summary>
+    /// <param name="presence">Asistencia por inscripción; puede cubrir solo a parte de la lista.</param>
+    public IReadOnlyList<AttendanceCorrection> Correct(
+        IReadOnlyCollection<EnrollmentPresence> presence,
+        string? reason,
+        long correctedByUserId,
+        DateTime correctedAtUtc
+    )
+    {
+        if (reason?.Length > AttendanceCorrection.ReasonMaxLength)
+            throw new InvalidAttendanceEntriesException(
+                $"El motivo no puede superar los {AttendanceCorrection.ReasonMaxLength} caracteres."
+            );
+        EnsureNoRepeatedEnrollments(presence);
+        var entries = Entries.ToDictionary(entry => entry.TrainingModuleEnrollmentId);
+        if (presence.Any(p => !entries.ContainsKey(p.EnrollmentId)))
+            throw new InvalidAttendanceEntriesException("La inscripción no pertenece a la lista.");
+
+        var corrections = new List<AttendanceCorrection>();
+        foreach (var (enrollmentId, present) in presence)
+        {
+            var entry = entries[enrollmentId];
+            if (entry.Present == present)
+                continue;
+            corrections.Add(
+                new AttendanceCorrection
+                {
+                    AttendanceListEntryId = entry.Id,
+                    AttendanceListEntry = entry,
+                    PreviousPresent = entry.Present,
+                    NewPresent = present,
+                    CorrectedByUserId = correctedByUserId,
+                    CorrectedAt = correctedAtUtc,
+                    Reason = reason,
+                }
+            );
+            entry.Correct(present);
+        }
+        return corrections.Count > 0 ? corrections : throw new NoAttendanceChangesException();
+    }
+
+    private static void EnsureNoRepeatedEnrollments(
+        IReadOnlyCollection<EnrollmentPresence> presence
+    )
+    {
+        if (presence.DistinctBy(p => p.EnrollmentId).Count() != presence.Count)
+            throw new InvalidAttendanceEntriesException(
+                "Hay inscripciones repetidas en la lista de asistencia."
+            );
     }
 }

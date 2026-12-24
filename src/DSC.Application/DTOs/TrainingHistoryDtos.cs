@@ -20,6 +20,10 @@ public record class TrainingHistoryLevelDto(
 
 public record class UsedInLevelDto(string LevelCode, DateOnly ConfirmedOn);
 
+/// <param name="PresentableToday">Orientación general; la elegibilidad para un nivel la da el cotejo.</param>
+/// <param name="ReservedForLevelCode">
+/// Nivel del cuadernillo activo cuyo último tercer envío incluye el módulo como voluntario.
+/// </param>
 public record class TrainingHistoryModuleDto(
     long ModuleId,
     string ModuleName,
@@ -30,6 +34,7 @@ public record class TrainingHistoryModuleDto(
     DateOnly? ApprovalDate,
     bool PresentableToday,
     UsedInLevelDto? UsedInLevel,
+    string? ReservedForLevelCode,
     string Origin,
     PersonRefDto? RegisteredBy,
     long? CertificateFileId

@@ -13,7 +13,8 @@ public class MyAdvisoriesNextSubmissionHttpTests(RequirementsPostgres postgres)
     private sealed record MyAdvisoryItem(
         long Id,
         string Status,
-        NextSubmissionItem? NextSubmission
+        NextSubmissionItem? NextSubmission,
+        string? SubmissionBlocker = null
     );
 
     [Fact]
@@ -77,7 +78,7 @@ public class MyAdvisoriesNextSubmissionHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task IsNullUntilTheLeaderUpdatesTheRejectedBranch()
+    public async Task IsBlockedUntilTheLeaderUpdatesTheRejectedBranch()
     {
         var booklet = await AdvisedBookletAsync();
         Authenticate(beto);
@@ -88,29 +89,46 @@ public class MyAdvisoriesNextSubmissionHttpTests(RequirementsPostgres postgres)
             )
         )
             Assert.Equal(HttpStatusCode.NoContent, report.StatusCode);
-        await AssertNextAsync(null);
+        await AssertBlockedAsync(booklet.Id, "BRANCH_UPDATE_PENDING");
 
         await SetBranchAsync("SCOUTS");
-        await AssertNextAsync(new(1, 1, true));
+        await AssertUnblockedAsync(booklet.Id, new(1, 1, true));
     }
 
     [Fact]
-    public async Task IsNullUntilTheLeaderHasABranchForTheFirstSubmission()
+    public async Task IsBlockedUntilTheLeaderHasABranchForTheFirstSubmission()
     {
-        await AdvisedBookletAsync(branchCode: null);
-        await AssertNextAsync(null);
+        var booklet = await AdvisedBookletAsync(branchCode: null);
+        await AssertBlockedAsync(booklet.Id, "BRANCH_MISSING");
 
         await SetBranchAsync("CUBS");
-        await AssertNextAsync(new(1, 1, true));
+        await AssertUnblockedAsync(booklet.Id, new(1, 1, true));
     }
 
     [Fact]
-    public async Task LaterSubmissionsDoNotNeedACurrentBranch()
+    public async Task NothingIsBlockedWithoutAnAcceptedAdvisory()
     {
-        await ReadyForThirdAsync();
+        var booklet = await AdvisedBookletAsync(branchCode: null);
+        await ActAsync(beto, booklet.Advisory!.Id, "terminate");
+
+        await AssertNextAsync(null, "TERMINATED");
+        Assert.Null((await BookletAsync(booklet.Id)).SubmissionBlocker);
+    }
+
+    [Fact]
+    public async Task LaterSubmissionsUseTheConfirmedBranch()
+    {
+        var booklet = await ReadyForThirdAsync();
+        var confirmed = booklet.Branch!.Code;
         await db.Database.ExecuteSqlAsync($"DELETE FROM scout_affiliation WHERE person_id = {ana}");
 
-        await AssertNextAsync(new(3, 1, true));
+        await AssertUnblockedAsync(booklet.Id, new(3, 1, true));
+        await ReviewedAsync(await ThirdAsync(booklet.Id, 1));
+        await SetBranchAsync(confirmed == "ROVERS" ? "CUBS" : "ROVERS");
+        await AssertUnblockedAsync(booklet.Id, new(3, 2, true));
+        await ThirdAsync(booklet.Id, 2);
+
+        Assert.Equal(confirmed, (await BookletAsync(booklet.Id)).Branch!.Code);
     }
 
     [Fact]
@@ -137,9 +155,23 @@ public class MyAdvisoriesNextSubmissionHttpTests(RequirementsPostgres postgres)
         return await GetAsync<MyAdvisoryItem[]>(MyAdvisories);
     }
 
+    private async Task AssertBlockedAsync(long bookletId, string blocker)
+    {
+        var advisory = Assert.Single(await MineAsync());
+        Assert.Equal((null, blocker), (advisory.NextSubmission, advisory.SubmissionBlocker));
+        Assert.Equal(blocker, (await BookletAsync(bookletId)).SubmissionBlocker);
+    }
+
+    private async Task AssertUnblockedAsync(long bookletId, NextSubmissionItem expected)
+    {
+        await AssertNextAsync(expected);
+        var booklet = await BookletAsync(bookletId);
+        Assert.Equal((expected, null), (booklet.NextSubmission, booklet.SubmissionBlocker));
+    }
+
     private async Task AssertNextAsync(NextSubmissionItem? expected, string status = "ACCEPTED")
     {
         var advisory = Assert.Single(await MineAsync());
-        Assert.Equal((status, expected), (advisory.Status, advisory.NextSubmission));
+        Assert.Equal(new(advisory.Id, status, expected), advisory);
     }
 }

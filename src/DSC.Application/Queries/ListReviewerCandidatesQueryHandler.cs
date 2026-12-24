@@ -3,6 +3,7 @@ using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.Services;
 
 namespace DSC.Application.Queries;
 
@@ -20,7 +21,10 @@ public class ListReviewerCandidatesQueryHandler(
         user.RequireTrainingManager();
         var booklet = await booklets.FindByIdAsync(id, ct) ?? throw new BookletNotFoundException();
         booklet.EnsureReassignable();
-        var group = await candidates.GetCurrentScoutGroupIdAsync(booklet.LeaderPersonId, ct);
+        var preferences = new ReviewerPreferences(
+            await candidates.GetCurrentScoutGroupIdAsync(booklet.LeaderPersonId, ct),
+            booklet.Branch!.Code
+        );
         return (await candidates.ListDetailsAsync(ct))
             .Where(c => booklet.CanAssignManually(c.Candidate.PersonId))
             .Select(c => new ReviewerCandidateDto(
@@ -28,8 +32,8 @@ public class ListReviewerCandidatesQueryHandler(
                 c.FullName,
                 c.ScoutGroup,
                 c.Candidate.ActiveReviews,
-                group.HasValue && group == c.Candidate.ScoutGroupId,
-                c.Candidate.LedBranchCodes.Contains(booklet.Branch!.Code)
+                preferences.IsSameScoutGroup(c.Candidate),
+                preferences.HasLedBranch(c.Candidate)
             ))
             .OrderBy(c => c.FullName)
             .ThenBy(c => c.PersonId)

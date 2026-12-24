@@ -18,11 +18,28 @@ public class AdvisoryTransition(
     TimeProvider clock
 )
 {
+    public Task<AdvisoryDto> ExecuteAsync(
+        long advisoryId,
+        Action<Advisory, long, DateTime> change,
+        Func<Advisory, long, NotificationMessage> message,
+        CancellationToken cancellationToken
+    ) =>
+        ExecuteAsync(
+            advisoryId,
+            (advisory, actorId, now, _) =>
+            {
+                change(advisory, actorId, now);
+                return Task.CompletedTask;
+            },
+            message,
+            cancellationToken
+        );
+
     /// <param name="change">Aplica el cambio con la persona y la hora UTC; el dominio valida permisos y estado.</param>
     /// <param name="message">Aviso para la otra parte, según el vínculo ya cambiado y quién lo cambió.</param>
     public Task<AdvisoryDto> ExecuteAsync(
         long advisoryId,
-        Action<Advisory, long, DateTime> change,
+        Func<Advisory, long, DateTime, CancellationToken, Task> change,
         Func<Advisory, long, NotificationMessage> message,
         CancellationToken cancellationToken
     )
@@ -34,7 +51,7 @@ public class AdvisoryTransition(
                 var advisory =
                     await advisories.FindByIdForUpdateAsync(advisoryId, ct)
                     ?? throw new AdvisoryNotFoundException();
-                change(advisory, actorId, clock.GetUtcNow().UtcDateTime);
+                await change(advisory, actorId, clock.GetUtcNow().UtcDateTime, ct);
                 await advisories.SaveChangesAsync(ct);
 
                 var leaderId = advisory.Booklet.LeaderPersonId;

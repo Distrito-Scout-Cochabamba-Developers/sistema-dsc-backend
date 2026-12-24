@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using DSC.Domain.Entities;
 using DSC.Domain.Repositories;
+using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DSC.UnitTests.Api;
@@ -243,6 +245,140 @@ public sealed class ReviewCommissionResponsesHttpTests(RequirementsPostgres post
         Assert.Equal(2, saved.Changes.Length);
         Assert.Equal(saved.Status, saved.Changes.Last().Status);
     }
+
+    [Theory]
+    [InlineData("IM III")]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    public async Task AcceptingWithoutARequiredLevelCancelsTheInvitationForGood(string levelCode)
+    {
+        AuthenticateManager();
+        var invited = await InviteOkAsync(AnaEligible);
+        await WithdrawAsync(AnaEligible, levelCode);
+
+        Clock.Now = InitialNow.AddDays(1);
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        await AssertCancelledAsync(invited.Id, "accept");
+
+        Assert.Empty(await GetMyInvitationsAsync());
+        var saved = Assert.Single(await GetMembersAsync());
+        Assert.Equal("CANCELLED", saved.Status);
+        var change = saved.Changes[^1];
+        Assert.Equal(
+            ("CANCELLED", AnaEligible, Clock.Now.UtcDateTime),
+            (change.Status, change.ChangedBy!.PersonId, change.ChangedAt)
+        );
+        Assert.False(string.IsNullOrWhiteSpace(change.Reason));
+
+        await GrantAsync(AnaEligible, levelCode);
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        await AssertCancelledAsync(invited.Id, "accept");
+        await AssertCancelledAsync(invited.Id, "reject");
+        Assert.Equal(2, Assert.Single(await GetMembersAsync()).Changes.Length);
+
+        var reinvited = await InviteOkAsync(AnaEligible);
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        Assert.Equal("ACCEPTED", (await RespondOkAsync(reinvited.Id, "accept")).Status);
+    }
+
+    [Fact]
+    public async Task RejectingDoesNotRequireTheLevels()
+    {
+        AuthenticateManager();
+        var invited = await InviteOkAsync(AnaEligible);
+        await WithdrawAsync(AnaEligible, "IM III");
+
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        var rejected = await RespondOkAsync(invited.Id, "reject");
+
+        Assert.Equal("REJECTED", rejected.Status);
+        Assert.Null(rejected.Changes[^1].Reason);
+    }
+
+    [Fact]
+    public async Task SimultaneousAnswersWithoutTheLevelsCloseTheInvitationOnce()
+    {
+        AuthenticateManager();
+        var invited = await InviteOkAsync(AnaEligible);
+        await WithdrawAsync(AnaEligible, "IM III");
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+
+        var responses = await Task.WhenAll(
+            Enumerable
+                .Range(0, 6)
+                .Select(i => PostActionAsync(invited.Id, i % 2 == 0 ? "accept" : "reject"))
+        );
+
+        var saved = Assert.Single(await GetMembersAsync());
+        Assert.Equal(2, saved.Changes.Length);
+        Assert.Equal(saved.Status, saved.Changes[^1].Status);
+        Assert.Contains(saved.Status, new[] { "CANCELLED", "REJECTED" });
+        Assert.Equal(
+            saved.Status == "REJECTED" ? 1 : 0,
+            responses.Count(r => r.StatusCode == HttpStatusCode.OK)
+        );
+        Assert.All(
+            responses.Where(r => r.StatusCode != HttpStatusCode.OK),
+            r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode)
+        );
+    }
+
+    [Fact]
+    public async Task ALevelWithdrawnWhileTheAcceptanceWaitsForTheInvitationStillCancelsIt()
+    {
+        AuthenticateManager();
+        var invited = await InviteOkAsync(AnaEligible);
+        await using var otherDb = OpenSeparateDb();
+        await using var transaction = await otherDb.Database.BeginTransactionAsync();
+        await new ReviewCommissionRepository(otherDb).FindForUpdateAsync(
+            invited.Id,
+            CancellationToken.None
+        );
+
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        var accepting = PostActionAsync(invited.Id, "accept");
+        await db.AssertBlockedByAsync(otherDb);
+        Assert.False(accepting.IsCompleted);
+        await WithdrawAsync(AnaEligible, "IM III");
+        await transaction.CommitAsync();
+
+        using var response = await accepting;
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "urn:dsc:review-commission:invitation-cancelled"
+        );
+        Assert.Equal("CANCELLED", Assert.Single(await GetMembersAsync()).Status);
+    }
+
+    private async Task AssertCancelledAsync(long id, string action)
+    {
+        using var response = await PostActionAsync(id, action);
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "urn:dsc:review-commission:invitation-cancelled"
+        );
+    }
+
+    private async Task<MembershipItem[]> GetMembersAsync()
+    {
+        AuthenticateManager();
+        using var response = await client.GetAsync(MembersPath);
+        return Deserialize<MembershipItem[]>(await response.Content.ReadAsStringAsync());
+    }
+
+    private Task WithdrawAsync(long personId, string levelCode) =>
+        db.WithdrawLevelAsync(personId, levelCode, MartaManagerUser);
+
+    private Task GrantAsync(long personId, string levelCode) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO scout_leader_training_level
+                (person_id, training_level_id, origin, granted_on, granted_by_user_id, granted_at)
+            SELECT {personId}, id, 'MANUAL_REGISTRATION', DATE '2024-03-01', {MartaManagerUser}, now()
+            FROM training_level WHERE code = {levelCode}
+            """
+        );
 
     [Fact]
     public async Task EndpointsRequireAuthenticationWithUserAndPersonClaims()
