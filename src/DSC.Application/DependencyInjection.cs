@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateTrainingModuleSessionCommandHandler>();
         services.AddScoped<CancelTrainingModuleSessionCommandHandler>();
         services.AddScoped<CancelScheduleCommandHandler>();
+        services.AddScoped<ModuleApprovalRecalculator>();
         services.AddScoped<ExpandTrainingModuleSessionCapacityCommandHandler>();
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<IFileStorage, FileIntake>();

@@ -12,6 +12,7 @@ namespace DSC.Application.Commands;
 /// <summary>Anota, una sola vez, la lista de asistencia de una sesión.</summary>
 public class RecordAttendanceListCommandHandler(
     IAttendanceListRepository repository,
+    ModuleApprovalRecalculator approvals,
     ICurrentUser currentUser,
     TimeProvider clock,
     IUnitOfWork unitOfWork
@@ -36,47 +37,32 @@ public class RecordAttendanceListCommandHandler(
                     scheduleId,
                     repository,
                     currentUser,
-                    cancellationToken
+                    token
                 );
                 var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
-                if (await repository.FindByScheduleAsync(scheduleId, cancellationToken) is not null)
+                if (await repository.FindByScheduleAsync(scheduleId, token) is not null)
                     throw new AttendanceAlreadyRecordedException();
 
+                var recordedAt = clock.GetUtcNow().UtcDateTime;
                 var list = AttendanceList.Record(
                     schedule,
-                    ReadPresence(request),
+                    AttendanceSchedule.ReadPresence(request?.Entries),
                     userId,
-                    clock.GetUtcNow().UtcDateTime,
+                    recordedAt,
                     clock.GetBoliviaToday()
                 );
                 repository.Add(list);
-                await repository.SaveAndRecalculateAsync(
+                await repository.SaveChangesAsync(token);
+                await approvals.RecalculateAsync(
                     schedule.TrainingModuleSessionId,
-                    clock.GetUtcNow().UtcDateTime,
-                    cancellationToken
+                    recordedAt,
+                    token
                 );
 
-                var recorded = await repository.FindByScheduleAsync(scheduleId, cancellationToken);
+                var recorded = await repository.FindByScheduleAsync(scheduleId, token);
                 return AttendanceSchedule.ToDto(schedule, recorded, currentUser, clock);
             },
             cancellationToken
         );
-    }
-
-    private static List<(long EnrollmentId, bool Present)> ReadPresence(
-        RecordAttendanceListDto? request
-    )
-    {
-        if (request?.Entries is not { } entries)
-            throw new InvalidAttendanceEntriesException("La lista de asistencia es obligatoria.");
-        return entries
-            .Select(entry =>
-                entry is { EnrollmentId: { } enrollmentId, Present: { } present }
-                    ? (enrollmentId, present)
-                    : throw new InvalidAttendanceEntriesException(
-                        "Cada entrada necesita la inscripción y si estuvo presente."
-                    )
-            )
-            .ToList();
     }
 }

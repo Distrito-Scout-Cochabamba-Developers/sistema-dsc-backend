@@ -301,7 +301,7 @@ public class AdminCatalogController(
     [HttpPost("sessions/{id:long}/cancel")]
     [EndpointSummary("Cancela una programación existente (admin / secretaría / CAE)")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Cambia el estado a CANCELLED, cierra inscripciones y registra la transición en training_module_session_status_history. Rechaza con 409 si ya finalizó, está cerrada o ya fue cancelada."
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Cambia el estado a CANCELLED, cierra inscripciones y registra la transición en training_module_session_status_history. Rechaza con 409 si ya finalizó, está cerrada, ya fue cancelada o alguna de sus sesiones tiene asistencia anotada."
     )]
     [ProducesResponseType(typeof(AdminModuleSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
