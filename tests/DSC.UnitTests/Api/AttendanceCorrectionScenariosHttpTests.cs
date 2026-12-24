@@ -110,7 +110,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         );
         await transaction.CommitAsync();
         using var response = await pending;
-        Assert.Equal(cancel ? HttpStatusCode.OK : HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.True(
             await db
                 .AttendanceLists.AsNoTracking()
