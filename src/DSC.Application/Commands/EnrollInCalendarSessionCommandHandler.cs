@@ -8,9 +8,7 @@ namespace DSC.Application.Commands;
 public record class EnrollInCalendarSessionCommand(long SessionId);
 
 /// <summary>
-/// Adaptador de autoservicio sobre la operación compartida de inscripción.
-/// El contrato HTTP se conserva: 201 con la sesión actualizada y 409 para
-/// duplicado, cupo agotado o ventana cerrada.
+/// Inscribe a la persona autenticada mediante la operación compartida de inscripción.
 /// </summary>
 public class EnrollInCalendarSessionCommandHandler(
     EnrollParticipantInSessionCommandHandler enrollmentHandler,
