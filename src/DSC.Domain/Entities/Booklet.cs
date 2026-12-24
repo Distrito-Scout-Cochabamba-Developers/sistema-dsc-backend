@@ -103,7 +103,7 @@ public class Booklet
     public ReviewAssignment? CurrentReviewAssignment =>
         ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
 
-    /// <summary>Quienes rechazaron revisarlo se excluyen de la asignación automática.</summary>
+    /// <summary>Quienes rechazaron revisarlo alguna vez.</summary>
     public IReadOnlyCollection<long> RejectedByPersonIds =>
         [
             .. ReviewAssignments
@@ -197,6 +197,10 @@ public class Booklet
         && !IsReviewedBy(personId)
         && !SubmittedByPersonIds.Contains(personId);
 
+    /// <summary>Un rechazo excluye de la elección del sistema, no de la que hace a mano el Responsable.</summary>
+    public bool CanAssignAutomatically(long personId) =>
+        CanAssignManually(personId) && !RejectedByPersonIds.Contains(personId);
+
     public void EnsureReassignable()
     {
         if (!NeedsReviewer || !Submissions.Any(s => s.Number == 1))
@@ -236,7 +240,7 @@ public class Booklet
             throw new BookletClosedException();
         if (CurrentReviewAssignment is not null)
             throw new InvalidOperationException("El cuadernillo ya tiene un revisor.");
-        if (!CanAssignManually(reviewerPersonId) || RejectedByPersonIds.Contains(reviewerPersonId))
+        if (!CanAssignAutomatically(reviewerPersonId))
             throw new InvalidOperationException("Esa persona no puede revisar el cuadernillo.");
 
         var assignment = ReviewAssignment.Create(this, reviewerPersonId, assignedAtUtc);
