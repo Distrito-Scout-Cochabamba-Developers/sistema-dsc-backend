@@ -19,6 +19,10 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
     private const string DueSoon = "KEY_DATE_DUE_SOON";
     private const string Overdue = "KEY_DATE_OVERDUE";
 
+    private sealed record TrackedItem(long Id, string[] Alerts);
+
+    private sealed record TrackingPanel(TrackedItem[] Items);
+
     /// <summary>Corre antes de publicar cada recordatorio.</summary>
     private Func<NotificationMessage, long, Task> beforeReminder = (_, _) => Task.CompletedTask;
 
@@ -237,6 +241,31 @@ public class KeyDateRemindersHttpTests(RequirementsPostgres postgres) : Submissi
 
         await RunOnAsync(new(2027, 4, 18));
         Assert.Equal([DueSoon, Overdue], await ReminderTypesAsync(ana));
+    }
+
+    [Fact]
+    public async Task ASubmissionDateExpiresTheSameDayInRemindersPanelAndFilter()
+    {
+        var booklet = await BookletWithFirstSubmissionAsync();
+
+        // 03:59 UTC del 9 de mayo: en Bolivia todavía es el 8, límite del segundo envío.
+        await RunAtAsync(new(2027, 5, 9, 3, 59, 0, TimeSpan.Zero));
+        await AssertExpiredAsync(false);
+
+        await RunAtAsync(new(2027, 5, 9, 4, 0, 0, TimeSpan.Zero));
+        await AssertExpiredAsync(true);
+
+        async Task AssertExpiredAsync(bool expired)
+        {
+            var reminders = (await RemindersAsync(ana)).Where(x => x.Text.Contains("08/05/2027"));
+            Assert.Equal(expired ? [DueSoon, Overdue] : [DueSoon], reminders.Select(x => x.Type));
+
+            Authenticate(Dora, TrainingManager);
+            var panel = await GetAsync<TrackingPanel>($"{Booklets}/tracking");
+            var filtered = await GetAsync<TrackingPanel>($"{Booklets}/tracking?alert={Overdue}");
+            Assert.Equal(expired, Assert.Single(panel.Items).Alerts.Contains(Overdue));
+            Assert.Equal(expired ? [booklet.Id] : [], filtered.Items.Select(x => x.Id));
+        }
     }
 
     /// <summary>Otro cuadernillo asesorado por Beto, con las mismas fechas y un id posterior.</summary>

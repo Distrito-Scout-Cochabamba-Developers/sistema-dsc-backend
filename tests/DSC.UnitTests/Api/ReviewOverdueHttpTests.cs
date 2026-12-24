@@ -19,6 +19,10 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
     private const long Coordinator = 933;
     private static readonly DateOnly FirstOverdueDay = new(2027, 3, 21);
 
+    private sealed record TrackedItem(long Id, string[] Alerts);
+
+    private sealed record TrackingPanel(TrackedItem[] Items, int ReviewDays);
+
     protected override void Configure(WebApplicationBuilder builder)
     {
         base.Configure(builder);
@@ -136,18 +140,33 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task TheReviewPeriodIsConfigurable()
+    public async Task TheConfiguredReviewPeriodIsTheSameForAlertsPanelAndFilter()
     {
         // Se lee al resolverla por primera vez, después de iniciar el host.
         app.Configuration["ReviewCommission:ReviewDays"] = "5";
-        await UnderReviewByHugoAsync();
+        var (booklet, _) = await UnderReviewByHugoAsync();
 
-        await RunOnAsync(new(2027, 3, 11));
+        // 03:59 UTC del 12: en Bolivia todavía es el 11, último día del plazo.
+        now = new(2027, 3, 12, 3, 59, 0, TimeSpan.Zero);
+        await RunAsync();
         await AssertAlertsAsync(0, Hugo, Manager);
-        await RunOnAsync(new(2027, 3, 12));
+        await AssertPanelAsync(booklet.Id, overdue: false);
 
+        now = new(2027, 3, 12, 4, 0, 0, TimeSpan.Zero);
+        await RunAsync();
         await AssertAlertsAsync(1, Hugo, Manager);
         Assert.Contains("5 días", Assert.Single(await NotificationsAsync(Hugo, Overdue)).Text);
+        await AssertPanelAsync(booklet.Id, overdue: true);
+
+        async Task AssertPanelAsync(long bookletId, bool overdue)
+        {
+            Authenticate(Manager, TrainingManager);
+            var panel = await GetAsync<TrackingPanel>($"{Booklets}/tracking");
+            var filtered = await GetAsync<TrackingPanel>($"{Booklets}/tracking?alert={Overdue}");
+            Assert.Equal(5, panel.ReviewDays);
+            Assert.Equal(overdue ? [Overdue] : [], Assert.Single(panel.Items).Alerts);
+            Assert.Equal(overdue ? [bookletId] : [], filtered.Items.Select(x => x.Id));
+        }
     }
 
     [Theory]
