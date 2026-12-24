@@ -116,7 +116,6 @@ public class Booklet
     public ReviewAssignment? CurrentReviewAssignment =>
         ReviewAssignments.SingleOrDefault(x => x.IsCurrent);
 
-    /// <summary>Quienes rechazaron revisarlo alguna vez.</summary>
     public IReadOnlyCollection<long> RejectedByPersonIds =>
         [
             .. ReviewAssignments
