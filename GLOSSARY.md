@@ -58,7 +58,7 @@ No posee periodos de vigencia por fechas.
 _Avoid_: CurriculumPlan con DateRange, cuota fija de voluntarios.
 
 **Rover**:
-Joven de la modalidad Rover que se inscribe a una programación. La modalidad "Rover sin cuenta" pertenece a la inscripción, no a la persona: se registra con Carnet de Identidad, nombres, apellidos y celular opcional, sin credenciales, afiliación, rama ni rol, y se rechaza si la persona ya tiene cuenta.
+Joven de la modalidad Rover que se inscribe a una programación. La modalidad "Rover sin cuenta" pertenece a la inscripción, no a la persona: se registra con Carnet de Identidad, nombres, apellidos y celular opcional, sin credenciales, afiliación, rama ni rol, y se rechaza si la persona ya tiene cuenta. Un Rover que ya tenía cuenta al inscribirse figura solo como "Rover".
 _Avoid_: tratar al Rover sin cuenta como dirigente o como usuario.
 
 **Secretaría (Secretaría Distrital)**:

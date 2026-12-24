@@ -70,7 +70,7 @@ public class UpdateTrainingModuleSessionCommandHandler(
             {
                 if (!existingById.TryGetValue(block.Id.Value, out existing))
                     throw new RequestValidationException(
-                        $"El bloque de horario '{block.Id.Value}' no pertenece a la programación."
+                        $"La sesión '{block.Id.Value}' no pertenece a la programación."
                     );
 
                 if (existing.IsCancelled)
@@ -80,7 +80,7 @@ public class UpdateTrainingModuleSessionCommandHandler(
 
                 if (!claimedIds.Add(existing.Id))
                     throw new RequestValidationException(
-                        "Los bloques de horario no pueden repetir el mismo identificador."
+                        "Las sesiones no pueden repetir el mismo identificador."
                     );
             }
             else

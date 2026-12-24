@@ -123,7 +123,7 @@ internal static class CalendarSessionMapping
         return blocks.Length > 0
             ? blocks
             : throw new InvalidOperationException(
-                $"La programación {session.Id} no tiene bloques de horario."
+                $"La programación {session.Id} no tiene sesiones."
             );
     }
 

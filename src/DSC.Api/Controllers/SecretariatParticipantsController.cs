@@ -16,11 +16,7 @@ public record SecretariatParticipantLookupRequest(
     long? SessionId = null
 );
 
-public record SecretariatEnrollmentRequest(
-    string? Modality,
-    string? Ci = null,
-    string? Extension = null
-);
+public record SecretariatEnrollmentRequest(string? Ci = null, string? Extension = null);
 
 [ApiController]
 [Authorize(Roles = SystemRoles.DistrictSecretary)]
@@ -48,8 +44,6 @@ public class SecretariatParticipantsController(
         {
             if (currentUser.Id is null)
                 return Unauthorized();
-            if (request?.Modality is not null)
-                return BadRequest();
             // Carnet de Identidad es opcional para conservar el contrato de #157/#159; si llega, se reverifica bajo bloqueo.
             var enrollment = await enrollmentHandler.ExistingAsync(
                 sessionId,

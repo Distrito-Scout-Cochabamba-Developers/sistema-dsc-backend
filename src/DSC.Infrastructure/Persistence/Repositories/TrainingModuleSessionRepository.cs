@@ -36,6 +36,13 @@ public class TrainingModuleSessionRepository(
                 session.Schedules.Any(block =>
                     (!from.HasValue || block.SessionDate >= from.Value)
                     && (!to.HasValue || block.SessionDate <= to.Value)
+                    // Una cancelada solo cuenta si no queda ninguna otra, como en las fechas publicadas.
+                    && (
+                        block.Status != TrainingSessionStatus.Cancelled
+                        || session.Schedules.All(other =>
+                            other.Status == TrainingSessionStatus.Cancelled
+                        )
+                    )
                 )
             );
 

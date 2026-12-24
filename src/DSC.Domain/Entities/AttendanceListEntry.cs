@@ -5,7 +5,7 @@ public class AttendanceListEntry
 {
     public long Id { get; set; }
     public long AttendanceListId { get; set; }
-    public long TrainingModuleSessionId { get; set; }
+    public long TrainingModuleSessionId { get; init; }
     public long TrainingModuleEnrollmentId { get; set; }
     public bool Present { get; set; }
 

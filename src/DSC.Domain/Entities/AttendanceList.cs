@@ -11,7 +11,7 @@ public class AttendanceList
     public long TrainingModuleScheduleId { get; set; }
 
     /// <summary>Programación de la sesión; las claves compuestas impiden mezclarla con otra.</summary>
-    public long TrainingModuleSessionId { get; set; }
+    public long TrainingModuleSessionId { get; init; }
     public long RecordedByUserId { get; set; }
     public DateTime RecordedAt { get; set; }
 

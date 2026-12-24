@@ -353,30 +353,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
     }
 
     [Fact]
-    public async Task LegacyModalityIsRejectedWithoutEnrollment()
-    {
-        var session = await CreateSessionAsync(capacity: 1);
-        var secretary = await CreatePersonAsync("9876011", "Secretaria");
-        var person = await CreatePersonAsync("9876012", "Persona");
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            $"/api/v1/secretariat/participants/{person.Id}/sessions/{session.Id}/enrollments"
-        )
-        {
-            Content = JsonContent.Create(new { modality = "ROVER_WITHOUT_ACCOUNT" }),
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            Token(secretary, "DISTRICT_SECRETARY")
-        );
-        using var response = await client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Empty(
-            await db.TrainingModuleEnrollments.Where(e => e.PersonId == person.Id).ToListAsync()
-        );
-    }
-
-    [Fact]
     public async Task UnknownConditionCannotBeInferredFromAccountOrLeader()
     {
         var session = await CreateSessionAsync(capacity: 1);

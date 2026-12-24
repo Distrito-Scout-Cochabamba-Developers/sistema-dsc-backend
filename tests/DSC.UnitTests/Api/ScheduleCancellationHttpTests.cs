@@ -97,6 +97,24 @@ public class ScheduleCancellationHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
+    public async Task TheDateFilterIgnoresACancelledSession()
+    {
+        Authenticate(Sara);
+        using var cancelled = await CancelAsync(TodaySchedule);
+
+        var ids = async (string day) =>
+            (
+                await client.GetFromJsonAsync<JsonElement>(
+                    $"/api/v1/calendar/sessions?from={day}&to={day}"
+                )
+            )
+                .EnumerateArray()
+                .Select(x => x.GetProperty("id").GetInt64());
+        Assert.DoesNotContain(Programming, await ids("2026-12-03"));
+        Assert.Contains(Programming, await ids("2026-12-10"));
+    }
+
+    [Fact]
     public async Task WithoutSessionsThereIsNoEvaluationNorEnrollment()
     {
         Authenticate(Sara);

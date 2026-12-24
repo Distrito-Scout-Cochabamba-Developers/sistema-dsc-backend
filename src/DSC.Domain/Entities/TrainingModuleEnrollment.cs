@@ -14,7 +14,7 @@ public class TrainingModuleEnrollment
     public string? FormationCondition { get; set; }
 
     /// <summary>Si la persona tenía cuenta al inscribirse; no depende de la cuenta actual.</summary>
-    public bool HadAccount { get; set; }
+    public bool HadAccount { get; init; }
     public long? RegisteredByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

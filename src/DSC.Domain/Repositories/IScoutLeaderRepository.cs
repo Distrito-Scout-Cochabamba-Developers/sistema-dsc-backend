@@ -26,7 +26,6 @@ public interface IScoutLeaderRepository
     /// cualquier cuadernillo. No falla si la persona no es dirigente.
     /// </summary>
     Task LockLeaderAsync(long personId, CancellationToken cancellationToken);
-    Task AddAsync(Person person, CancellationToken cancellationToken);
 
     /// <summary>Serializa altas por número de Carnet de Identidad.</summary>
     Task LockCiAsync(string ciNumber, CancellationToken cancellationToken);
