@@ -30,12 +30,10 @@ public class ModuleApprovalRecalculator(IAttendanceListRepository repository)
         ).ToDictionary(approval => approval.TrainingModuleEnrollmentId);
         foreach (var (enrollmentId, result) in results)
         {
-            if (!approvals.TryGetValue(enrollmentId, out var approval))
-            {
-                approval = new ModuleApproval { TrainingModuleEnrollmentId = enrollmentId };
-                repository.AddApproval(approval);
-            }
-            approval.Apply(result, evaluatedAt);
+            if (approvals.TryGetValue(enrollmentId, out var approval))
+                approval.Apply(result, evaluatedAt);
+            else
+                repository.AddApproval(ModuleApproval.Create(enrollmentId, result, evaluatedAt));
         }
         await repository.SaveChangesAsync(cancellationToken);
     }

@@ -62,10 +62,7 @@ public class ModuleApprovalEvaluatorTests
             AttendanceList = present is { } value
                 ? new AttendanceList
                 {
-                    Entries =
-                    [
-                        new AttendanceListEntry { TrainingModuleEnrollmentId = 1, Present = value },
-                    ],
+                    Entries = [new AttendanceListEntry(value) { TrainingModuleEnrollmentId = 1 }],
                 }
                 : null,
         };

@@ -1,4 +1,5 @@
 using DSC.Domain.Exceptions;
+using DSC.Domain.ValueObjects;
 
 namespace DSC.Domain.Entities;
 
@@ -25,7 +26,7 @@ public class AttendanceList
     /// <param name="presence">Asistencia por inscripción; debe cubrir exactamente a los inscritos.</param>
     public static AttendanceList Record(
         TrainingModuleSchedule schedule,
-        IReadOnlyCollection<(long EnrollmentId, bool Present)> presence,
+        IReadOnlyCollection<EnrollmentPresence> presence,
         long recordedByUserId,
         DateTime recordedAtUtc,
         DateOnly today
@@ -51,11 +52,10 @@ public class AttendanceList
             RecordedByUserId = recordedByUserId,
             RecordedAt = recordedAtUtc,
             Entries = presence
-                .Select(p => new AttendanceListEntry
+                .Select(p => new AttendanceListEntry(p.Present)
                 {
                     TrainingModuleSessionId = schedule.TrainingModuleSessionId,
                     TrainingModuleEnrollmentId = p.EnrollmentId,
-                    Present = p.Present,
                 })
                 .ToList(),
         };
@@ -67,7 +67,7 @@ public class AttendanceList
     /// </summary>
     /// <param name="presence">Asistencia por inscripción; puede cubrir solo a parte de la lista.</param>
     public IReadOnlyList<AttendanceCorrection> Correct(
-        IReadOnlyCollection<(long EnrollmentId, bool Present)> presence,
+        IReadOnlyCollection<EnrollmentPresence> presence,
         string? reason,
         long correctedByUserId,
         DateTime correctedAtUtc
@@ -100,13 +100,13 @@ public class AttendanceList
                     Reason = reason,
                 }
             );
-            entry.Present = present;
+            entry.Correct(present);
         }
         return corrections.Count > 0 ? corrections : throw new NoAttendanceChangesException();
     }
 
     private static void EnsureNoRepeatedEnrollments(
-        IReadOnlyCollection<(long EnrollmentId, bool Present)> presence
+        IReadOnlyCollection<EnrollmentPresence> presence
     )
     {
         if (presence.DistinctBy(p => p.EnrollmentId).Count() != presence.Count)
