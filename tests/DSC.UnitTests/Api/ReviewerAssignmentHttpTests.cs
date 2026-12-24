@@ -81,6 +81,17 @@ public class ReviewerAssignmentHttpTests(RequirementsPostgres postgres)
         Assert.Equal(Iris, (await SubmittedBookletAsync()).Reviewer!.PersonId);
     }
 
+    [Fact]
+    public async Task AnApprovedThirdSubmissionStillCountsTowardsLoad()
+    {
+        await MemberAsync(Hugo);
+        await MemberAsync(Iris);
+        await LoadAsync(Hugo, 2, "THIRD_SUBMISSION_APPROVED");
+        await LoadAsync(Iris, 1);
+
+        Assert.Equal(Iris, (await SubmittedBookletAsync()).Reviewer!.PersonId);
+    }
+
     [Theory]
     [InlineData("LEVEL_CONFIRMED", "ACCEPTED")]
     [InlineData("NOT_APPROVED", "ACCEPTED")]
