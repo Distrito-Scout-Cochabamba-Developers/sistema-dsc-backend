@@ -7,10 +7,13 @@ using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
 
+/// <summary>Corrige una lista anotada, deja constancia de cada cambio y vuelve a evaluar los módulos.</summary>
 public class CorrectAttendanceListCommandHandler(
     IAttendanceListRepository repository,
+    ModuleApprovalRecalculator approvals,
     ICurrentUser currentUser,
-    TimeProvider clock
+    TimeProvider clock,
+    IUnitOfWork unitOfWork
 )
 {
     public async Task<AttendanceListDto> HandleAsync(
@@ -22,32 +25,33 @@ public class CorrectAttendanceListCommandHandler(
         if (!AttendanceListAccess.CanCorrect(currentUser))
             throw new ResourceAccessDeniedException();
         var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
-        var schedule =
-            await repository.FindScheduleAsync(scheduleId, cancellationToken)
-            ?? throw new KeyNotFoundException("No se encontró la sesión.");
-        if (request?.Entries is not { } entries || request.Reason?.Length > 255)
-            throw new InvalidAttendanceEntriesException("Las entradas o el motivo no son válidos.");
-        var presence = entries
-            .Select(entry =>
-                entry is { EnrollmentId: { } id, Present: { } present }
-                    ? (EnrollmentId: id, Present: present)
-                    : throw new InvalidAttendanceEntriesException(
-                        "Cada entrada necesita la inscripción y si estuvo presente."
-                    )
-            )
-            .ToList();
-        if (presence.Select(x => x.EnrollmentId).Distinct().Count() != presence.Count)
-            throw new InvalidAttendanceEntriesException("Hay inscripciones duplicadas.");
-        await repository.CorrectAsync(
-            schedule.TrainingModuleSessionId,
-            scheduleId,
-            presence,
-            request.Reason,
-            userId,
-            clock.GetUtcNow().UtcDateTime,
+        return await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                await repository.LockProgrammingForScheduleAsync(scheduleId, token);
+                var schedule =
+                    await repository.FindScheduleAsync(scheduleId, token)
+                    ?? throw new KeyNotFoundException("No se encontró la sesión.");
+                var presence = AttendanceSchedule.ReadPresence(request?.Entries);
+                var list =
+                    await repository.FindForCorrectionAsync(scheduleId, token)
+                    ?? throw new AttendanceNotRecordedException();
+
+                var correctedAt = clock.GetUtcNow().UtcDateTime;
+                repository.AddCorrections(
+                    list.Correct(presence, request?.Reason, userId, correctedAt)
+                );
+                await repository.SaveChangesAsync(token);
+                await approvals.RecalculateAsync(
+                    schedule.TrainingModuleSessionId,
+                    correctedAt,
+                    token
+                );
+
+                var corrected = await repository.FindByScheduleAsync(scheduleId, token);
+                return AttendanceSchedule.ToDto(schedule, corrected, currentUser, clock);
+            },
             cancellationToken
         );
-        var list = await repository.FindByScheduleAsync(scheduleId, cancellationToken);
-        return AttendanceSchedule.ToDto(schedule, list, currentUser, clock);
     }
 }

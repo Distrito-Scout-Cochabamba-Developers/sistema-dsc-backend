@@ -1,8 +1,6 @@
 using DSC.Domain.Entities;
-using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
-using DSC.Domain.Services;
 using DSC.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -97,163 +95,39 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
 
     public void Add(AttendanceList list) => dbContext.AttendanceLists.Add(list);
 
-    public async Task CorrectAsync(
-        long programmingId,
+    public Task<AttendanceList?> FindForCorrectionAsync(
         long scheduleId,
-        IReadOnlyList<(long EnrollmentId, bool Present)> entries,
-        string? reason,
-        long userId,
-        DateTime correctedAt,
         CancellationToken cancellationToken
-    )
-    {
-        await dbContext
-            .Database.CreateExecutionStrategy()
-            .ExecuteAsync(async () =>
-            {
-                await using var transaction = await dbContext.Database.BeginTransactionAsync(
-                    cancellationToken
-                );
-                await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                    $"SELECT pg_advisory_xact_lock({programmingId})",
-                    cancellationToken
-                );
-                var list =
-                    await dbContext
-                        .AttendanceLists.Include(x => x.Entries)
-                        .SingleOrDefaultAsync(
-                            x => x.TrainingModuleScheduleId == scheduleId,
-                            cancellationToken
-                        )
-                    ?? throw new AttendanceNotRecordedException();
-                var byEnrollment = list.Entries.ToDictionary(x => x.TrainingModuleEnrollmentId);
-                if (entries.Any(x => !byEnrollment.ContainsKey(x.EnrollmentId)))
-                    throw new InvalidAttendanceEntriesException(
-                        "La inscripción no pertenece a la lista."
-                    );
-                var changed = entries
-                    .Where(x => byEnrollment[x.EnrollmentId].Present != x.Present)
-                    .ToList();
-                if (changed.Count == 0)
-                    throw new NoAttendanceChangesException();
-                foreach (var entry in changed)
-                {
-                    var existing = byEnrollment[entry.EnrollmentId];
-                    dbContext.AttendanceCorrections.Add(
-                        new AttendanceCorrection
-                        {
-                            AttendanceListEntryId = existing.Id,
-                            PreviousPresent = existing.Present,
-                            NewPresent = entry.Present,
-                            CorrectedByUserId = userId,
-                            CorrectedAt = correctedAt,
-                            Reason = reason,
-                        }
-                    );
-                    existing.Present = entry.Present;
-                }
-                await dbContext.SaveChangesAsync(cancellationToken);
-                await RecalculateApprovalsAsync(programmingId, correctedAt, cancellationToken);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            });
-    }
+    ) =>
+        dbContext
+            .AttendanceLists.Include(x => x.Entries)
+            .SingleOrDefaultAsync(x => x.TrainingModuleScheduleId == scheduleId, cancellationToken);
 
-    public async Task SaveAndRecalculateAsync(
-        long programmingId,
-        DateTime evaluatedAt,
-        CancellationToken cancellationToken
-    )
-    {
-        if (dbContext.Database.CurrentTransaction is not null)
-        {
-            await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock({programmingId})",
-                cancellationToken
-            );
-            await SaveChangesAsync(cancellationToken);
-            await RecalculateApprovalsAsync(programmingId, evaluatedAt, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
-            return;
-        }
-        await dbContext
-            .Database.CreateExecutionStrategy()
-            .ExecuteAsync(async () =>
-            {
-                await using var transaction = await dbContext.Database.BeginTransactionAsync(
-                    cancellationToken
-                );
-                await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                    $"SELECT pg_advisory_xact_lock({programmingId})",
-                    cancellationToken
-                );
-                await SaveChangesAsync(cancellationToken);
-                await RecalculateApprovalsAsync(programmingId, evaluatedAt, cancellationToken);
-                await dbContext.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            });
-    }
+    public void AddCorrections(IEnumerable<AttendanceCorrection> corrections) =>
+        dbContext.AttendanceCorrections.AddRange(corrections);
 
-    public async Task RecalculateApprovalsAsync(
+    public Task<TrainingModuleSession?> FindProgrammingForEvaluationAsync(
         long programmingId,
-        DateTime evaluatedAt,
         CancellationToken cancellationToken
-    )
-    {
-        var schedules = await dbContext
-            .TrainingModuleSchedules.Where(s =>
-                s.TrainingModuleSessionId == programmingId
-                && s.Session.Status.Code.ToUpper() != "CANCELLED"
-            )
-            .OrderBy(s => s.SessionDate)
-            .ThenBy(s => s.EndTime)
-            .ThenBy(s => s.Id)
-            .Select(s => new
-            {
-                s.Id,
-                s.SessionDate,
-                Cancelled = s.Status == TrainingSessionStatus.Cancelled,
-            })
+    ) =>
+        dbContext
+            .TrainingModuleSessions.Include(x => x.Status)
+            .Include(x => x.Enrollments)
+            .Include(x => x.Schedules)
+                .ThenInclude(x => x.AttendanceList!.Entries)
+            .AsNoTracking()
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == programmingId, cancellationToken);
+
+    public async Task<IReadOnlyList<ModuleApproval>> ListApprovalsAsync(
+        long programmingId,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .ModuleApprovals.Where(x => x.Enrollment.TrainingModuleSessionId == programmingId)
             .ToListAsync(cancellationToken);
-        // La última sesión no cancelada cierra la programación: con su lista se evalúan los módulos.
-        if (schedules.LastOrDefault(s => !s.Cancelled) is not { } last)
-            return;
-        var ids = schedules.Select(s => s.Id).ToArray();
-        var lists = await dbContext
-            .AttendanceLists.Where(l => ids.Contains(l.TrainingModuleScheduleId))
-            .Include(l => l.Entries)
-            .ToListAsync(cancellationToken);
-        if (!lists.Any(l => l.TrainingModuleScheduleId == last.Id))
-            return;
-        var enrollments = await dbContext
-            .TrainingModuleEnrollments.Where(e => e.TrainingModuleSessionId == programmingId)
-            .Select(e => e.Id)
-            .ToListAsync(cancellationToken);
-        var approvals = await dbContext
-            .ModuleApprovals.Where(a => enrollments.Contains(a.TrainingModuleEnrollmentId))
-            .ToDictionaryAsync(a => a.TrainingModuleEnrollmentId, cancellationToken);
-        foreach (var enrollmentId in enrollments)
-        {
-            var result = ModuleApprovalEvaluator.Evaluate(
-                schedules.Select(s => new SessionAttendance(
-                    s.SessionDate,
-                    s.Cancelled,
-                    lists
-                        .FirstOrDefault(l => l.TrainingModuleScheduleId == s.Id)
-                        ?.Entries.FirstOrDefault(e => e.TrainingModuleEnrollmentId == enrollmentId)
-                        ?.Present
-                ))
-            )!;
-            if (!approvals.TryGetValue(enrollmentId, out var approval))
-            {
-                approval = new ModuleApproval { TrainingModuleEnrollmentId = enrollmentId };
-                dbContext.ModuleApprovals.Add(approval);
-            }
-            approval.Approved = result.Approved;
-            approval.ApprovalDate = result.ApprovalDate;
-            approval.EvaluatedAt = evaluatedAt;
-        }
-    }
+
+    public void AddApproval(ModuleApproval approval) => dbContext.ModuleApprovals.Add(approval);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
