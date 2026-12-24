@@ -40,18 +40,16 @@ public class ReviewerAssigner(
         // Copia recién leída: tras fijar la rama, el cuadernillo recibido solo tiene su identificador.
         var current = (await booklets.FindByIdAsync(booklet.Id, cancellationToken))!;
         var selected = ReviewerSelector.Select(
-            new ReviewerSelectionRequest(
-                current.LeaderPersonId,
-                current.AcceptedAdvisorPersonId,
+            new ReviewerPreferences(
                 await candidates.GetCurrentScoutGroupIdAsync(
                     current.LeaderPersonId,
                     cancellationToken
                 ),
-                current.Branch!.Code,
-                current.SubmittedByPersonIds,
-                current.RejectedByPersonIds
+                current.Branch!.Code
             ),
-            await candidates.ListAsync(cancellationToken),
+            (await candidates.ListAsync(cancellationToken)).Where(candidate =>
+                current.CanAssignAutomatically(candidate.PersonId)
+            ),
             Random.Shared
         );
         if (selected is null)
