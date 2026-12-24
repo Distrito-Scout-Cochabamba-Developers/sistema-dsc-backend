@@ -17,5 +17,6 @@
     <ItemGroup>
         <None Update="dev-users.json" CopyToOutputDirectory="PreserveNewest" />
         <None Update="scout-catalogs.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="cuadernillo.pdf;ciclo-programa.xlsx" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

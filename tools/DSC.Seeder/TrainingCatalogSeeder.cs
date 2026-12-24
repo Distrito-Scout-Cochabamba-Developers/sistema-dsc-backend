@@ -516,10 +516,14 @@ public static class TrainingCatalogSeeder
                 $"Se esperaban 7 niveles de formación, se encontraron {levelsCount}."
             );
 
-        var modulesCount = await db.TrainingModules.CountAsync(cancellationToken);
-        if (modulesCount != 107)
+        var expected = Modules.Select(m => m.Name).ToArray();
+        var modulesCount = await db.TrainingModules.CountAsync(
+            m => expected.Contains(m.Name),
+            cancellationToken
+        );
+        if (modulesCount != expected.Length)
             throw new InvalidOperationException(
-                $"Se esperaban 107 módulos de formación, se encontraron {modulesCount}."
+                $"Se esperaban {expected.Length} módulos de formación base, se encontraron {modulesCount}."
             );
 
         var reqs = await db

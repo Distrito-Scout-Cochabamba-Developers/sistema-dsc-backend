@@ -11,10 +11,16 @@ public static class DatabaseReset
 {
     private static readonly string[] LocalHosts = ["localhost", "127.0.0.1", "::1"];
 
+    internal static bool IsLocal(string connectionString) =>
+        LocalHosts.Contains(
+            new NpgsqlConnectionStringBuilder(connectionString).Host,
+            StringComparer.OrdinalIgnoreCase
+        );
+
     public static void EnsureLocal(string connectionString)
     {
         var host = new NpgsqlConnectionStringBuilder(connectionString).Host ?? string.Empty;
-        if (!LocalHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
+        if (!IsLocal(connectionString))
             throw new InvalidOperationException(
                 $"--reset solo borra bases locales; el host configurado es '{host}'."
             );

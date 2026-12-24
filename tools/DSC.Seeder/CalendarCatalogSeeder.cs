@@ -13,7 +13,8 @@ public static class CalendarCatalogSeeder
 {
     public static async Task SeedAsync(
         ScoutDbContext db,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        bool includeExamples = true
     )
     {
         await EnsureStatusAsync(db, "PLANNED", "Planificada", cancellationToken);
@@ -59,6 +60,9 @@ public static class CalendarCatalogSeeder
             "Inscripción asistida por Secretaría",
             cancellationToken
         );
+
+        if (!includeExamples)
+            return;
 
         var open = await db.TrainingModuleSessionStatuses.SingleAsync(
             status => status.Code == "OPEN",

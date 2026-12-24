@@ -4,19 +4,20 @@ using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
+using DSC.Seeder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 Env.TraversePath().Load();
 
 var seedDate = ResolveSeedDate(args);
+var demo = args.Contains("--demo", StringComparer.OrdinalIgnoreCase);
 var resetAllPasswords = args.Any(argument =>
     string.Equals(argument, "--reset-all-passwords", StringComparison.OrdinalIgnoreCase)
 );
 var resetDatabase = args.Any(argument =>
     string.Equals(argument, "--reset", StringComparison.OrdinalIgnoreCase)
 );
-var password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") ?? ReadPassword();
 var manifestPath = Path.Combine(AppContext.BaseDirectory, "dev-users.json");
 
 if (!File.Exists(manifestPath))
@@ -46,6 +47,13 @@ if (string.IsNullOrWhiteSpace(connectionString))
     return 1;
 }
 
+if (demo && !DatabaseReset.IsLocal(connectionString))
+{
+    Console.Error.WriteLine("--demo solo admite una base de datos local.");
+    return 1;
+}
+
+var password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") ?? ReadPassword();
 var services = new ServiceCollection();
 services.AddInfrastructure(connectionString);
 await using var provider = services.BuildServiceProvider();
@@ -295,12 +303,38 @@ try
             throw;
         }
 
+        if (demo && await DemoSeeder.AlreadyLoadedAsync(db))
+        {
+            Console.WriteLine(
+                "Demo ya cargada. Se conservan el catálogo y el avance de las pruebas."
+            );
+            return;
+        }
+
         await using var catalogTransaction = await db.Database.BeginTransactionAsync();
         try
         {
-            await DSC.Seeder.TrainingCatalogSeeder.SeedAsync(db);
-            await DSC.Seeder.CalendarCatalogSeeder.SeedAsync(db);
+            // No restablecer una malla que ya se haya editado durante las pruebas del catálogo.
+            if (
+                !demo
+                || !await db.TrainingLevelRequirements.AnyAsync(r =>
+                    r.TrainingLevel.Code == "IM I-II"
+                    && r.RequirementType == TrainingLevelRequirement.ModulesType
+                )
+            )
+                await TrainingCatalogSeeder.SeedAsync(db);
+            await CalendarCatalogSeeder.SeedAsync(db, includeExamples: !demo);
             await DSC.Seeder.ScoutCatalogSeeder.SeedAsync(db, scoutCatalogs);
+            if (demo)
+            {
+                var today = DateOnly.FromDateTime(
+                    DateTimeOffset.UtcNow.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
+                );
+                await DemoSeeder.SeedAsync(db, hasher, password, today, DemoFiles.ResolveRoot());
+                createdPeople += DemoSeeder.PeopleCount;
+                createdUsers += DemoSeeder.AccountCount;
+                createdAssignments += DemoSeeder.RoleCount;
+            }
             await catalogTransaction.CommitAsync();
         }
         catch
@@ -312,7 +346,7 @@ try
 }
 catch (Exception ex)
 {
-    Console.Error.WriteLine($"Carga abortada: {ex.Message}");
+    Console.Error.WriteLine($"Carga abortada: {ex.GetBaseException().Message}");
     return 1;
 }
 
