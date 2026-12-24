@@ -114,14 +114,14 @@ public class AdminCatalogController(
     [Authorize(Roles = CatalogAdminRoles.PolicyRoles)]
     [EndpointSummary("Actualiza un módulo de formación")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. El id de la URL identifica el módulo y no se modifica. El body usa name, description y trainingLineCodes; reemplaza las líneas actuales por al menos una línea existente, sin duplicados."
+        "Requiere JWT con rol ADMIN o DISTRICT_SECRETARY. El id de la URL identifica el módulo y no se modifica. El body usa name, description y trainingLineCodes; reemplaza las líneas actuales por al menos una línea existente, sin duplicados. unreachableLevels advierte los niveles que perdieron este obligatorio elegible y ya no alcanzan su mínimo; el cambio se guarda igual."
     )]
-    [ProducesResponseType(typeof(TrainingModuleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UpdatedTrainingModuleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<TrainingModuleDto>> UpdateModule(
+    public async Task<ActionResult<UpdatedTrainingModuleDto>> UpdateModule(
         [FromRoute] long id,
         [FromBody] WriteTrainingModuleDto body,
         CancellationToken cancellationToken
