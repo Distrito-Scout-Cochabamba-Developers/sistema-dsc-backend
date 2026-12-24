@@ -158,7 +158,7 @@ FROM "__EFMigrationsHistory";
 
 La primera instalación registró 41 tablas públicas y una migración aplicada.
 
-El script idempotente consulta el historial de migraciones. Las actualizaciones posteriores requieren revisar las migraciones nuevas y respaldar los datos antes de aplicarlas. En `Production`, la API no aplica migraciones al arrancar: se ejecuta el SQL revisado antes de publicar la nueva API. Ver [migración de cupo de convocatoria](database-migrations.md#cupo-de-convocatoria-ab155).
+El script idempotente consulta el historial de migraciones. Las actualizaciones posteriores requieren revisar las migraciones nuevas y respaldar los datos antes de aplicarlas. En `Production`, la API no aplica migraciones al arrancar: se ejecuta el SQL revisado antes de publicar la nueva API.
 
 Para permitir el login se cargaron los catálogos mínimos y una sola cuenta ficticia, `dsc.pruebas`, con rol `ADMIN` y contraseña aleatoria almacenada como hash BCrypt. Las 11 cuentas creadas durante las pruebas locales quedaron en la base local. Las contraseñas se entregaron por separado.
 
@@ -334,19 +334,3 @@ Para obtener el paquete del backend desde Carnet de Identidad, abre **GitHub →
 El frontend genera `frontend-browser` para el mismo propósito. Los workflows configuran una retención de siete días. Si el artefacto caducó, genera una nueva ejecución o compila localmente.
 
 El despliegue del hosting sigue siendo manual. La automatización de esa última subida requiere un workflow de publicación y credenciales del proveedor.
-
-## 9. Incidentes resueltos y límites de lo comprobado
-
-| Situación encontrada | Resolución aplicada |
-| --- | --- |
-| SDK 9 al compilar un proyecto `net10.0` | Se utilizó el SDK .NET 10 |
-| Imports standalone incompletos en el shell Angular | Se corrigieron los imports y el frontend compiló |
-| Carácter BOM al pegar el SQL | Se retiró el carácter inicial y se verificó la migración |
-| Cadena de conexión incorrecta y diagnóstico sensible | Se protegieron los diagnósticos de salud, se rotó la contraseña y se reemplazó la conexión |
-| PostgreSQL interno con TLS deshabilitado | Se aplicó la excepción interna autorizada para datos ficticios |
-| Dos alertas Gitleaks sobre JWT truncados de documentación | Se verificaron y excluyeron exclusivamente sus dos huellas históricas |
-| Tres pruebas xUnit de asistencia fallidas | Se completaron los datos de prueba con el tipo obligatorio de cada módulo |
-
-Durante la validación inicial del hosting, `/modulos` falló por un registro de inyección de dependencias faltante. También se documentaron endpoints de Kardex y administración pendientes y limitaciones en el manejo global de errores. El pipeline aprobado valida la compilación y las pruebas del código de su commit. La disponibilidad funcional de esas pantallas en Internet requiere su comprobación específica y la publicación de los cambios correspondientes.
-
-Las claves JWT y las contraseñas se conservaron fuera de esta guía y de los paquetes publicados. Esta guía se versiona en `docs/guia-despliegue.md` del repositorio backend.

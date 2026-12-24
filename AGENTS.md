@@ -1,3 +1,9 @@
+## Documentation
+
+- Specs, tickets and progress live only in Azure DevOps Boards. Don't create feature docs, trackers or plans in the repo.
+- Vocabulary goes in `GLOSSARY.md`; how it works stays in code and tests.
+- Write an ADR in `docs/adr/` only when a decision is hard to reverse, surprising without context, and the result of a real trade-off.
+
 ## Agent skills
 
 ### Issue tracker
