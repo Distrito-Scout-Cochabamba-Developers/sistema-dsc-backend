@@ -88,6 +88,59 @@ public class AdvisoriesHttpTests(RequirementsPostgres postgres) : BookletHttpHos
         );
     }
 
+    [Theory]
+    [InlineData("IM III")]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    public async Task WithdrawingEitherRequiredLevelRemovesTheAdvisorFromSearchAndNewChoices(
+        string levelCode
+    )
+    {
+        Authenticate(ana);
+        Assert.Equal([beto, Carla], await AdvisorIdsAsync());
+
+        await WithdrawAsync(Carla, levelCode);
+
+        Assert.Equal([beto], await AdvisorIdsAsync());
+        using (
+            var start = await client.PostAsJsonAsync(MyBooklets, new { advisorPersonId = Carla })
+        )
+            await AssertProblemAsync(
+                start,
+                HttpStatusCode.BadRequest,
+                "urn:dsc:advisory:advisor-not-eligible"
+            );
+        var booklet = await StartAsync(beto);
+        await ActAsync(beto, booklet.Advisory!.Id, "reject");
+        await AssertRequestAsync(
+            ana,
+            booklet.Id,
+            Carla,
+            HttpStatusCode.BadRequest,
+            "urn:dsc:advisory:advisor-not-eligible"
+        );
+
+        await GrantAsync(Carla, levelCode);
+
+        Assert.Equal([beto, Carla], await AdvisorIdsAsync());
+        Assert.Equal("REQUESTED", (await RequestAsync(booklet.Id, Carla)).Status);
+    }
+
+    private async Task<long[]> AdvisorIdsAsync() =>
+        (await GetAsync<PersonItem[]>("/api/v1/training-advisors"))
+            .Select(advisor => advisor.PersonId)
+            .Order()
+            .ToArray();
+
+    private Task WithdrawAsync(long personId, string levelCode) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE scout_leader_training_level
+            SET withdrawn_at = now(), withdrawn_by_user_id = {GrantingUser}, withdrawal_reason = 'Error'
+            WHERE person_id = {personId} AND withdrawn_at IS NULL
+                AND training_level_id = (SELECT id FROM training_level WHERE code = {levelCode})
+            """
+        );
+
     [Fact]
     public async Task Request_IsOnlyForTheLeaderWithAnEligibleAdvisorAndNoOpenAdvisory()
     {
