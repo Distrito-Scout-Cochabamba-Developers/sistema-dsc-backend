@@ -1,4 +1,4 @@
-using DSC.Infrastructure.Files;
+using DSC.Application.Files;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.WebUtilities;
@@ -11,7 +11,7 @@ namespace DSC.Api.Conventions;
 /// la subida antes de que nuestra validación de tamaño produzca el 413 con Problem Details. Se aplica con
 /// <c>[ServiceFilter(typeof(FileUploadLimitsFilter))]</c>, solo en las acciones de subida.
 /// </summary>
-public sealed class FileUploadLimitsFilter(FileStorageOptions options) : IResourceFilter
+public sealed class FileUploadLimitsFilter(FileIntakeOptions options) : IResourceFilter
 {
     /// <summary>Margen sobre el límite por archivo para fronteras y campos del formulario multipart.</summary>
     public const long MultipartOverheadBytes = 1024 * 1024;
@@ -54,7 +54,7 @@ public sealed class UploadTooLargeException(long maxFileSizeBytes)
 /// Límites de una petición con varios archivos: el tope por archivo lo comprueba la recepción de cada uno; aquí
 /// solo se acota el cuerpo completo.
 /// </summary>
-public sealed class MultiFileUploadLimitsFilter(FileStorageOptions options) : IResourceFilter
+public sealed class MultiFileUploadLimitsFilter(FileIntakeOptions options) : IResourceFilter
 {
     /// <summary>El cuerpo admite hasta esta cantidad de archivos del tamaño máximo.</summary>
     public const int MaxFullSizeFiles = 12;

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
@@ -7,6 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace DSC.Api.Controllers;
+
+/// <param name="Capacity">Cupo nuevo; null quita el límite. Omitirlo es un error.</param>
+public sealed record ExpandSessionCapacityRequest([property: JsonRequired] int? Capacity);
 
 [ApiController]
 [Authorize(Roles = SessionAdminRoles.PolicyRoles)]
@@ -362,7 +366,7 @@ public class AdminCatalogController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ExpandSessionCapacity(
         [FromRoute] long id,
-        [FromBody] ExpandTrainingModuleSessionCapacityDto body,
+        [FromBody] ExpandSessionCapacityRequest body,
         [FromServices] ExpandTrainingModuleSessionCapacityCommandHandler handler,
         CancellationToken cancellationToken
     )

@@ -13,7 +13,7 @@ El backend de DSC es un **producto enterprise listo para producción (no es un M
 Para lograrlo, combinamos dos enfoques fundamentales:
 
 1. **Clean Architecture (Arquitectura Limpia)**: Define la estructura física de capas del proyecto en C# y la **Regla de Dependencias** (el núcleo de negocio no depende de nada externo).
-2. **Domain-Driven Design (DDD)**: Define cómo modelamos la complejidad del negocio Scout (reglas, entidades, agregados y eventos).
+2. **Domain-Driven Design (DDD)**: Define cómo modelamos la complejidad del negocio Scout (reglas, entidades, agregados y objetos de valor).
 
 ---
 
@@ -32,13 +32,15 @@ src/
 ### 🚨 La Regla de Oro de Dependencias
 
 > **Las dependencias avanzan estrictamente de afuera hacia adentro.**  
-> `DSC.Domain` no conoce a NINGÚN otro proyecto. `DSC.Application` solo conoce a `DSC.Domain`. `DSC.Infrastructure` e `DSC.Api` dependen de las capas internas.
+> `DSC.Domain` no conoce a NINGÚN otro proyecto. `DSC.Application` solo conoce a `DSC.Domain`. `DSC.Infrastructure` y `DSC.Api` dependen de las capas internas.
 
 ```text
   [ DSC.Api ] ──► [ DSC.Application ] ──► [ DSC.Domain ] (Capa Central)
-                       ▲
-  [ DSC.Infrastructure ] ┘
+                              ▲                      ▲
+                  [ DSC.Infrastructure ] ────────────┘
 ```
+
+`DSC.Api` también referencia `DSC.Infrastructure`, pero solo como raíz de composición: `Program.cs` registra las implementaciones y, en desarrollo, prepara la base de datos. Los controladores, filtros y procesos en segundo plano reciben tipos de `DSC.Application`, nunca `ScoutDbContext` ni clases de Infrastructure.
 
 ---
 
@@ -46,14 +48,14 @@ src/
 
 #### 1. 🟢 `DSC.Domain` (Dominio)
 
-- **Contenido**: Entidades (`Entities`), Raíces de Agregado (`Aggregate Roots`), Objetos de Valor (`Value Objects`), Excepciones de Dominio, Eventos de Dominio (`Domain Events`) e Interfaces de Repositorios (`IRepository`).
+- **Contenido**: Entidades (`Entities`), Raíces de Agregado (`Aggregate Roots`), Objetos de Valor (`Value Objects`), Servicios de Dominio (`Services`), Excepciones de Dominio e Interfaces de Repositorios (`Repositories`).
 - **Reglas**:
     - **Cero paquetes de infraestructura** (Sin Entity Framework Core, sin Newtonsoft.Json, sin Microsoft.AspNetCore).
     - Encapsulamiento estricto: Propiedades con setters `private` o `init`. Toda mutación de estado ocurre mediante métodos de negocio que validan invariantes.
 
 #### 2. 🟡 `DSC.Application` (Aplicación)
 
-- **Contenido**: Casos de Uso (Handlers de Comandos y Consultas / CQRS), DTOs, Contratos e Interfaces de Servicios Externos (`IEmailSender`, etc.).
+- **Contenido**: Casos de Uso (Handlers de Comandos y Consultas / CQRS), DTOs, Contratos e Interfaces de Servicios Externos (`IAccountInvitationMailer`, etc.).
 - **Reglas**:
     - Orquesta la ejecución llamando a los repositorios (interfaces) y métodos del dominio.
     - Define DTOs de entrada y salida (usando C# `record`).
@@ -67,7 +69,7 @@ src/
 
 #### 4. 🔴 `DSC.Api` (Presentación / Web API)
 
-- **Contenido**: Controladores / Endpoints REST, Middlewares (Manejo de excepciones con RFC 7807 Problem Details), Swagger y configuración de Inyección de Dependencias en `Program.cs`.
+- **Contenido**: Controladores / Endpoints REST, Middlewares (Manejo de excepciones con RFC 7807 Problem Details), contrato OpenAPI con Scalar y configuración de Inyección de Dependencias en `Program.cs`.
 
 ---
 
@@ -86,7 +88,7 @@ namespace DSC.Domain.ValueObjects;
 
 public record class CiNumber
 {
-    public string Value {; }
+    public string Value { get; }
 
     public CiNumber(string value)
     {
@@ -109,12 +111,12 @@ using DSC.Domain.ValueObjects;
 
 public class ScoutMember
 {
-    public Guid Id {; private set; }
-    public string FirstName {; private set; } = string.Empty;
-    public string LastName {; private set; } = string.Empty;
-    public CiNumber Ci {; private set; } = null!;
-    public DateTime BirthDate {; private set; }
-    public bool IsActive {; private set; }
+    public Guid Id { get; private set; }
+    public string FirstName { get; private set; } = string.Empty;
+    public string LastName { get; private set; } = string.Empty;
+    public CiNumber Ci { get; private set; } = null!;
+    public DateTime BirthDate { get; private set; }
+    public bool IsActive { get; private set; }
 
     // Constructor privado para EF Core
     private ScoutMember() { }
@@ -160,7 +162,7 @@ public interface IScoutMemberRepository
 #### DTO y Caso de Uso (Handler): `RegisterScoutMemberHandler.cs`
 
 ```csharp
-namespace DSC.Application.UseCases.ScoutMembers;
+namespace DSC.Application.Commands;
 
 using DSC.Domain.Entities;
 using DSC.Domain.Repositories;
@@ -259,7 +261,7 @@ public class ScoutMemberRepository(ScoutDbContext dbContext) : IScoutMemberRepos
 ```csharp
 namespace DSC.Api.Controllers;
 
-using DSC.Application.UseCases.ScoutMembers;
+using DSC.Application.Commands;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -289,10 +291,8 @@ public class ScoutMembersController(RegisterScoutMemberHandler handler) : Contro
 
 ## 🧪 Estrategia de Testing (xUnit)
 
-1. **Pruebas Unitarias (`tests/DSC.UnitTests`)**:
-    - Probar el dominio (`ScoutMember.Create`) verificando que lance excepciones si las reglas no se cumplen.
-    - Probar el Handler (`RegisterScoutMemberHandler`) utilizando Mocks de `IScoutMemberRepository`.
-2. **Pruebas de Integración**:
-    - Probar `ScoutMemberRepository` contra EF Core.
-3. **Pruebas E2E (End-to-End)**:
-    - Se crearán al completar módulos funcionales enteros.
+Todas viven en `tests/DSC.UnitTests`, sin librería de mocks:
+
+1. **`Domain/` y `Application/`**: reglas del dominio y handlers con dobles escritos a mano.
+2. **`Api/`**: peticiones HTTP reales contra una instancia efímera de PostgreSQL. Es la costura preferida para el comportamiento visible, las transacciones y la concurrencia.
+3. **`Infrastructure/`**: migraciones, repositorios y adaptadores técnicos.
