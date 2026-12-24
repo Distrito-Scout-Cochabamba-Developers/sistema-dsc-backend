@@ -52,6 +52,23 @@ internal static class AttendanceSchedule
     public static bool IsRecordable(TrainingModuleSchedule schedule, DateOnly today) =>
         !schedule.IsEffectivelyCancelled && schedule.SessionDate <= today;
 
+    /// <exception cref="InvalidAttendanceEntriesException">Falta la lista o algún dato de una entrada: 400.</exception>
+    public static IReadOnlyList<(long EnrollmentId, bool Present)> ReadPresence(
+        IReadOnlyList<AttendanceEntryDto?>? entries
+    ) =>
+        entries is null
+            ? throw new InvalidAttendanceEntriesException("La lista de asistencia es obligatoria.")
+            :
+            [
+                .. entries.Select(entry =>
+                    entry is { EnrollmentId: { } enrollmentId, Present: { } present }
+                        ? (enrollmentId, present)
+                        : throw new InvalidAttendanceEntriesException(
+                            "Cada entrada necesita la inscripción y si estuvo presente."
+                        )
+                ),
+            ];
+
     public static AttendanceListDto ToDto(
         TrainingModuleSchedule schedule,
         AttendanceList? list,

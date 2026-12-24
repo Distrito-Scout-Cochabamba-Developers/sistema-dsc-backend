@@ -56,6 +56,26 @@ public class TrainingLevelRequirementTests
     }
 
     [Theory]
+    [InlineData(2, 2, true)]
+    [InlineData(2, 1, false)]
+    [InlineData(0, 0, true)]
+    public void OnlyEligibleModulesOfTheLevelLineCanReachTheMinimum(
+        int minimum,
+        int inLine,
+        bool reachable
+    )
+    {
+        var modules = ScoutTrainingCatalog.Mandatory();
+        for (var i = 0; i < modules.Length; i++)
+            modules[i].ModuleLines.Add(new() { TrainingLineId = i < inLine ? 1 : 2 });
+
+        var requirement = TrainingLevelRequirement.Create(1, 12, minimum, modules);
+
+        Assert.Equal(inLine, requirement.CountEligibleIn(1));
+        Assert.Equal(reachable, requirement.IsMinimumReachableIn(1));
+    }
+
+    [Theory]
     [InlineData("null-selection")]
     [InlineData("null-module")]
     [InlineData("unpersisted-module")]

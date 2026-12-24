@@ -32,7 +32,7 @@ _Avoid_: IM I e IM II como niveles independientes.
 Contenido formativo del catálogo de módulos curricular, perteneciente a una o más líneas de formación, que se imparte en una o varias sesiones.
 
 **Programación de un módulo de formación**:
-Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior.
+Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior. Puede cancelarse entera mientras ninguna de sus sesiones tenga asistencia anotada.
 _Avoid_: Convocatoria.
 
 **Sesión**:

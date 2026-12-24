@@ -136,11 +136,19 @@ public class TrainingModuleSession
         EnsureMutableAt(utcNow, "modificar", "No se puede modificar una programación cancelada.");
 
     /// <summary>
-    /// Valida que la programación siga vigente y no esté cerrada ni cancelada; de lo contrario
-    /// lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict).
+    /// Valida que la programación siga vigente, no esté cerrada ni cancelada y no tenga asistencia anotada;
+    /// de lo contrario lanza <see cref="InvalidOperationException"/> (mapeada a 409 Conflict). Exige la lista
+    /// de asistencia de las sesiones cargada.
     /// </summary>
-    public void EnsureCanCancel(DateTimeOffset utcNow) =>
+    public void EnsureCanCancel(DateTimeOffset utcNow)
+    {
         EnsureMutableAt(utcNow, "cancelar", "La programación ya fue cancelada.");
+        // Como en una sola sesión: la lista anotada prueba que se realizó.
+        if (Schedules.Any(schedule => schedule.AttendanceList is not null))
+            throw new InvalidOperationException(
+                "No se puede cancelar una programación con asistencia anotada."
+            );
+    }
 
     /// <summary>
     /// Actualiza cupo y apertura de inscripciones validando que el nuevo cupo no sea negativo ni

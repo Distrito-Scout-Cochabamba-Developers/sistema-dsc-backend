@@ -37,14 +37,31 @@ public class TrainingLevelRepository(ScoutDbContext dbContext) : ITrainingLevelR
                 )
             )
                 .ThenInclude(requirement => requirement.MandatoryModules)
-                    .ThenInclude(link => link.TrainingModule);
+                    .ThenInclude(link => link.TrainingModule)
+                        .ThenInclude(module => module.ModuleLines);
+
+    public async Task<IReadOnlyList<TrainingLevel>> ListRequiringModuleAsync(
+        long moduleId,
+        CancellationToken cancellationToken
+    ) =>
+        await WithModuleRequirements(dbContext.TrainingLevels.AsNoTracking())
+            .Include(level => level.TrainingLine)
+            .Where(level =>
+                level.Requirements.Any(requirement =>
+                    requirement.RequirementType == TrainingLevelRequirement.ModulesType
+                    && requirement.MandatoryModules.Any(link => link.TrainingModuleId == moduleId)
+                )
+            )
+            .OrderBy(level => level.Name)
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<TrainingModule>> GetTrackedModulesByIdsAsync(
         IReadOnlyCollection<long> ids,
         CancellationToken cancellationToken
     ) =>
         await dbContext
-            .TrainingModules.Where(module => ids.Contains(module.Id))
+            .TrainingModules.Include(module => module.ModuleLines)
+            .Where(module => ids.Contains(module.Id))
             .ToListAsync(cancellationToken);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)

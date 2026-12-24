@@ -4,6 +4,10 @@ namespace DSC.Domain.Repositories;
 
 public interface IAttendanceListRepository
 {
+    /// <summary>
+    /// Bloquea la programación de la sesión hasta el fin de la transacción, igual que
+    /// <see cref="ITrainingModuleSessionRepository.LockProgrammingAsync"/>.
+    /// </summary>
     Task LockProgrammingForScheduleAsync(long scheduleId, CancellationToken cancellationToken);
 
     Task<TrainingModuleSchedule?> FindScheduleForAccessAsync(
@@ -43,27 +47,27 @@ public interface IAttendanceListRepository
 
     void Add(AttendanceList list);
 
-    Task CorrectAsync(
-        long programmingId,
+    /// <summary>Lista con sus entradas, para modificarla.</summary>
+    Task<AttendanceList?> FindForCorrectionAsync(
         long scheduleId,
-        IReadOnlyList<(long EnrollmentId, bool Present)> entries,
-        string? reason,
-        long userId,
-        DateTime correctedAt,
         CancellationToken cancellationToken
     );
 
-    Task SaveAndRecalculateAsync(
+    void AddCorrections(IEnumerable<AttendanceCorrection> corrections);
+
+    /// <summary>Programación con estado, inscripciones y sesiones con sus listas, según lo ya guardado.</summary>
+    Task<TrainingModuleSession?> FindProgrammingForEvaluationAsync(
         long programmingId,
-        DateTime evaluatedAt,
         CancellationToken cancellationToken
     );
 
-    Task RecalculateApprovalsAsync(
+    /// <summary>Evaluaciones de los inscritos de la programación, para modificarlas.</summary>
+    Task<IReadOnlyList<ModuleApproval>> ListApprovalsAsync(
         long programmingId,
-        DateTime evaluatedAt,
         CancellationToken cancellationToken
     );
+
+    void AddApproval(ModuleApproval approval);
 
     /// <exception cref="DSC.Domain.Exceptions.AttendanceAlreadyRecordedException">
     /// Otra anotación concurrente ya guardó la lista de la misma sesión.

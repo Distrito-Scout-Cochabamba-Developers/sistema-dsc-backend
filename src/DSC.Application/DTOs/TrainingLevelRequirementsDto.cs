@@ -13,10 +13,14 @@ public record WriteTrainingLevelRequirementsDto(
     [Required] IReadOnlyList<long>? MandatoryModuleIds
 );
 
+/// <param name="EligibleInLineCount">Obligatorios elegibles que pertenecen a la línea del nivel.</param>
+/// <param name="IsMinimumReachable">False si esos elegibles no alcanzan el mínimo; solo informa.</param>
 public record ModuleRequirementsDto(
     int TotalModulesCount,
     int MinMandatoryModulesCount,
-    IReadOnlyList<MandatoryModuleDto> MandatoryModules
+    IReadOnlyList<MandatoryModuleDto> MandatoryModules,
+    int EligibleInLineCount,
+    bool IsMinimumReachable
 );
 
 public record TrainingLevelRequirementsDto(string TrainingLevelCode, ModuleRequirementsDto? Modules)
@@ -41,7 +45,9 @@ public record TrainingLevelRequirementsDto(string TrainingLevelCode, ModuleRequi
                             module.Name,
                             module.Description
                         ))
-                        .ToArray()
+                        .ToArray(),
+                    requirement.CountEligibleIn(level.TrainingLineId),
+                    requirement.IsMinimumReachableIn(level.TrainingLineId)
                 )
         );
     }

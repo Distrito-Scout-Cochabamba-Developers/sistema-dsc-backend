@@ -1,6 +1,5 @@
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
-using DSC.Domain.Services;
 using DSC.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,19 +15,8 @@ public sealed class EligibleTrainingAdvisorQuery(ScoutDbContext db) : IEligibleT
     {
         var rows = await PersonNameSearchFilter
             .Query(db, search)
-            .Where(person =>
-                person.Id != excludePersonId
-                && person.ScoutLeader != null
-                && person.ScoutLeader.TrainingLevels.Any(level =>
-                    level.WithdrawnAt == null
-                    && level.TrainingLevel.Code
-                        == TrainingAdvisorEligibility.PersonalTrainingAdvisorLevelCode
-                )
-                && person.ScoutLeader.TrainingLevels.Any(level =>
-                    level.WithdrawnAt == null
-                    && level.TrainingLevel.Code == TrainingAdvisorEligibility.WoodBadgeIIILevelCode
-                )
-            )
+            .WhereTrainingAdvisorEligible()
+            .Where(person => person.Id != excludePersonId)
             .OrderBy(person => person.FirstLastName)
             .ThenBy(person => person.SecondLastName)
             .ThenBy(person => person.FirstName)

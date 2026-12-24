@@ -1,3 +1,5 @@
+using DSC.Domain.ValueObjects;
+
 namespace DSC.Domain.Entities;
 
 /// <summary>
@@ -18,4 +20,7 @@ public class TrainingModule
         get;
         private set;
     } = [];
+
+    public bool BelongsTo(TrainingLineId lineId) =>
+        ModuleLines.Any(link => link.TrainingLineId == lineId);
 }

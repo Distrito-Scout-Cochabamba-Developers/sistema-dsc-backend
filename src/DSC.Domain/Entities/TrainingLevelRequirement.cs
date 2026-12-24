@@ -74,4 +74,12 @@ public class TrainingLevelRequirement
         MinMandatoryModulesCount = minMandatoryModulesCount;
         Version = Guid.NewGuid();
     }
+
+    /// <summary>Obligatorios elegibles que un dirigente puede presentar: solo los de la línea del nivel.</summary>
+    public int CountEligibleIn(TrainingLineId levelLineId) =>
+        _mandatoryModules.Count(link => link.TrainingModule.BelongsTo(levelLineId));
+
+    /// <summary>Informativo: un mínimo fuera de alcance se advierte, pero no impide guardar.</summary>
+    public bool IsMinimumReachableIn(TrainingLineId levelLineId) =>
+        CountEligibleIn(levelLineId) >= MinMandatoryModulesCount;
 }
