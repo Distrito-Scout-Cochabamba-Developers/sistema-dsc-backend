@@ -4,6 +4,8 @@ using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -13,6 +15,25 @@ namespace DSC.UnitTests.Infrastructure;
 [Collection("Training requirements PostgreSQL 2")]
 public class FirstStartMigrationTests(RequirementsPostgres postgres)
 {
+    [Fact]
+    public async Task AdoptsTablesThatPredateTheMigrationHistory()
+    {
+        await using var lease = await postgres.CreateDatabase(migrate: false, seed: false);
+        var db = lease.Context;
+        await db.GetService<IMigrator>().MigrateAsync("20260826031552_InitialMigration");
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO scout_group (name) VALUES ('Tunari');
+            DROP TABLE "__EFMigrationsHistory";
+            """
+        );
+
+        db.MigrateAdoptingExistingSchema();
+
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.Equal("Tunari", (await db.ScoutGroups.SingleAsync()).Name);
+    }
+
     [Fact]
     public async Task EnumsCreatedByTheMigrationAreReadableOnEveryConnectionWithoutRestarting()
     {
@@ -29,7 +50,9 @@ public class FirstStartMigrationTests(RequirementsPostgres postgres)
 
         await OnTwoConnectionsAsync(db => db.Database.ExecuteSqlRawAsync("SELECT 1"));
         await using (var scope = provider.CreateAsyncScope())
-            scope.ServiceProvider.GetRequiredService<ScoutDbContext>().MigrateAndReloadTypes();
+            scope
+                .ServiceProvider.GetRequiredService<ScoutDbContext>()
+                .MigrateAdoptingExistingSchema();
 
         await using (var scope = provider.CreateAsyncScope())
         {

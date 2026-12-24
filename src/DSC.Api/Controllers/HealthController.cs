@@ -1,12 +1,11 @@
-using DSC.Infrastructure.Persistence;
+using DSC.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace DSC.Api.Controllers;
 
 [ApiController]
 [Route("api/health")]
-public class HealthController(ScoutDbContext dbContext) : ControllerBase
+public class HealthController(IDatabaseHealthQuery database) : ControllerBase
 {
     /// <summary>
     /// Verifica el estado de salud de la API y la conectividad con la base de datos.
@@ -22,8 +21,8 @@ public class HealthController(ScoutDbContext dbContext) : ControllerBase
 
         try
         {
-            dbProvider = dbContext.Database.ProviderName;
-            isDbConnected = await dbContext.Database.CanConnectAsync(cancellationToken);
+            dbProvider = database.Provider;
+            isDbConnected = await database.CanConnectAsync(cancellationToken);
         }
         catch (Exception ex)
         {
@@ -58,7 +57,7 @@ public class HealthController(ScoutDbContext dbContext) : ControllerBase
     {
         try
         {
-            var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+            var canConnect = await database.CanConnectAsync(cancellationToken);
             if (!canConnect)
             {
                 return StatusCode(
@@ -67,25 +66,14 @@ public class HealthController(ScoutDbContext dbContext) : ControllerBase
                 );
             }
 
-            var trainingLinesCount = await dbContext.TrainingLines.CountAsync(cancellationToken);
-            var branchesCount = await dbContext.Branches.CountAsync(cancellationToken);
-            var rolesCount = await dbContext.Roles.CountAsync(cancellationToken);
-            var scoutGroupsCount = await dbContext.ScoutGroups.CountAsync(cancellationToken);
-            var personsCount = await dbContext.Persons.CountAsync(cancellationToken);
+            var catalogSummary = await database.CountCatalogsAsync(cancellationToken);
 
             return Ok(
                 new
                 {
                     Status = "Connected",
-                    Provider = dbContext.Database.ProviderName,
-                    CatalogSummary = new
-                    {
-                        TrainingLines = trainingLinesCount,
-                        Branches = branchesCount,
-                        Roles = rolesCount,
-                        ScoutGroups = scoutGroupsCount,
-                        Persons = personsCount,
-                    },
+                    Provider = database.Provider,
+                    CatalogSummary = catalogSummary,
                 }
             );
         }
