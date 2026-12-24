@@ -87,6 +87,19 @@ public class Booklet
         }
     }
 
+    /// <summary>Qué impide hacer el siguiente envío, o null si nada lo impide o no sigue ninguno.</summary>
+    /// <param name="leaderBranchCode">Rama actual del dirigente; solo la exige el primer envío.</param>
+    public SubmissionBlocker? FindSubmissionBlocker(string? leaderBranchCode)
+    {
+        if (NextSubmission is not { IsFirst: true })
+            return null;
+        if (leaderBranchCode is null)
+            return SubmissionBlocker.BranchMissing;
+        return IsBranchUpdatePending(leaderBranchCode)
+            ? SubmissionBlocker.BranchUpdatePending
+            : null;
+    }
+
     public Submission? SubmissionUnderReview =>
         Submissions.SingleOrDefault(x => x.Status == SubmissionStatus.UnderReview);
 

@@ -68,6 +68,7 @@ public abstract class BookletHttpHost(RequirementsPostgres postgres)
         DeadlineRulesItem DeadlineRules,
         KeyDatesItem? KeyDates,
         NextSubmissionItem? NextSubmission,
+        string? SubmissionBlocker,
         SubmissionSummaryItem[] Submissions
     );
 
