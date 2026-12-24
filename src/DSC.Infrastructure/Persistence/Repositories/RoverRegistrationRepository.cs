@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,7 +38,7 @@ public class RoverRegistrationRepository(ScoutDbContext dbContext) : IRoverRegis
             FirstName = firstName,
             FirstLastName = lastName,
             PersonStatusId = catalogs.ActiveStatusId,
-            FormationCondition = "ROVER",
+            FormationCondition = FormationConditionCodes.Rover,
         };
         if (phone is not null)
         {

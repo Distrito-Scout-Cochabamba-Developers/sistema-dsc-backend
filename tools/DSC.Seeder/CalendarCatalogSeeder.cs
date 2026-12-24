@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,12 +53,10 @@ public static class CalendarCatalogSeeder
             "Usuario autenticado",
             cancellationToken
         );
-        await EnsureEnrollmentSourceAsync(db, "QR_CODE", "Código QR", cancellationToken);
-        await EnsureEnrollmentSourceAsync(db, "WEB_LINK", "Enlace web", cancellationToken);
         await EnsureEnrollmentSourceAsync(
             db,
-            "MANUAL_SECRETARY",
-            "Secretaría (manual)",
+            "SECRETARIAT",
+            "Inscripción asistida por Secretaría",
             cancellationToken
         );
 
@@ -217,7 +216,6 @@ public static class CalendarCatalogSeeder
                 TrainingModuleId = module.Id,
                 TrainingModuleSessionStatusId = openStatusId,
                 IsRegistrationOpen = true,
-                QrToken = Guid.NewGuid(),
                 Schedules =
                 [
                     new TrainingModuleSchedule
@@ -226,6 +224,13 @@ public static class CalendarCatalogSeeder
                         StartTime = new TimeOnly(8, 30),
                         EndTime = new TimeOnly(12, 30),
                         PartNumber = 1,
+                        Modality = SessionModality.InPerson,
+                        Instructor = new TrainingModuleInstructor
+                        {
+                            InstructorType = InstructorType.External,
+                            ExternalName = "Disertante de demostración",
+                            ExternalPhone = "70000000",
+                        },
                     },
                 ],
             }

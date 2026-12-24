@@ -209,8 +209,6 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
                 VALUES (1, 'INTERVIEW', 0, 0, '00000000-0000-0000-0000-000000000001');
             """
         );
-        var attendance = new ModuleAttendanceRepository(db);
-        await attendance.AddAsync(ModuleAttendance.Create(3, 1), default);
         var before = await History(db);
         var handler = new ConfigureTrainingLevelRequirementsCommandHandler(
             new TrainingLevelRepository(db)
@@ -222,7 +220,6 @@ public class TrainingLevelRequirementModelTests(RequirementsPostgres postgres)
         await handler.HandleAsync(ScoutTrainingCatalog.LevelCode, new(12, 2, [3L, 4L]));
         await using var reader = postgres.Open(db.Database.GetConnectionString()!);
         Assert.Equal(before, await History(reader));
-        Assert.True(await new ModuleAttendanceRepository(reader).ExistsAsync(3, 1, default));
     }
 
     private static Task<string> History(ScoutDbContext db) =>

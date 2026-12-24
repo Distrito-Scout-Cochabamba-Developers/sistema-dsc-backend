@@ -71,6 +71,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                 "/api/v1/admin/sessions/900",
                 new
                 {
+                    instructor = TestInstructor.Common,
                     schedules = new[]
                     {
                         new
@@ -80,6 +81,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                             sessionDate = "2026-11-26",
                             startTime = "09:00",
                             endTime = "12:00",
+                            modality = "IN_PERSON",
                         },
                         new
                         {
@@ -88,6 +90,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                             sessionDate = "2026-12-03",
                             startTime = "09:00",
                             endTime = "12:00",
+                            modality = "IN_PERSON",
                         },
                         new
                         {
@@ -96,13 +99,14 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                             sessionDate = "2026-12-11",
                             startTime = "09:00",
                             endTime = "12:00",
+                            modality = "IN_PERSON",
                         },
                     },
                 }
             );
         await AssertBlockedByAsync(blocker);
         await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO attendance_list (training_module_schedule_id, recorded_by_user_id, recorded_at) VALUES (902, 803, '2026-12-03T16:00:00Z')"
+            "INSERT INTO attendance_list (training_module_schedule_id, training_module_session_id, recorded_by_user_id, recorded_at) VALUES (902, 900, 803, '2026-12-03T16:00:00Z')"
         );
         await transaction.CommitAsync();
         using var response = await pending;
@@ -220,12 +224,15 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         Assert.Equal(HttpStatusCode.Created, recorded.StatusCode);
         db.ChangeTracker.Clear();
         var handler = new EnrollParticipantInSessionCommandHandler(
-            new TrainingModuleSessionRepository(db),
+            new TrainingModuleSessionRepository(
+                db,
+                app.Services.GetRequiredService<TimeProvider>()
+            ),
             new UnitOfWork(db)
         );
-        var error = await Assert.ThrowsAsync<EnrollmentConflictException>(() =>
+        var error = await Assert.ThrowsAsync<EnrollmentAttendanceRecordedException>(() =>
             handler.HandleAsync(
-                new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null, false)
+                new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null)
             )
         );
         Assert.Contains("asistencia", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -237,11 +244,14 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         Authenticate(Sara);
         await using var transaction = await db.Database.BeginTransactionAsync();
         var handler = new EnrollParticipantInSessionCommandHandler(
-            new TrainingModuleSessionRepository(db),
+            new TrainingModuleSessionRepository(
+                db,
+                app.Services.GetRequiredService<TimeProvider>()
+            ),
             new UnitOfWork(db)
         );
         await handler.HandleAsync(
-            new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null, false)
+            new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null)
         );
         var record = RecordAsync(TodaySchedule, AllOf(true, true, true));
         await Task.Delay(300);
@@ -267,17 +277,17 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                 scope.ServiceProvider.GetRequiredService<EnrollParticipantInSessionCommandHandler>();
             return await Record.ExceptionAsync(() =>
                 handler.HandleAsync(
-                    new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null, false)
+                    new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null)
                 )
             );
         });
         await Task.Delay(300);
         Assert.False(attempt.IsCompleted);
         await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO attendance_list (training_module_schedule_id, recorded_by_user_id, recorded_at) VALUES (902, 803, '2026-12-03T16:00:00Z')"
+            "INSERT INTO attendance_list (training_module_schedule_id, training_module_session_id, recorded_by_user_id, recorded_at) VALUES (902, 900, 803, '2026-12-03T16:00:00Z')"
         );
         await transaction.CommitAsync();
-        var error = Assert.IsType<EnrollmentConflictException>(await attempt);
+        var error = Assert.IsType<EnrollmentAttendanceRecordedException>(await attempt);
         Assert.Contains("asistencia", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 

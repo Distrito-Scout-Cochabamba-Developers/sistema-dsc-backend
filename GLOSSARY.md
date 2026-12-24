@@ -32,11 +32,11 @@ _Avoid_: IM I e IM II como niveles independientes.
 Contenido formativo del catálogo de módulos curricular, perteneciente a una o más líneas de formación, que se imparte en una o varias sesiones.
 
 **Programación de un módulo de formación**:
-Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación.
+Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior.
 _Avoid_: Convocatoria.
 
 **Sesión**:
-Encuentro presencial o virtual que forma parte de un módulo de formación programado. Sus fechas, horarios y modalidades pueden diferir; la inscripción comprende todas sus sesiones.
+Encuentro presencial o virtual que forma parte de un módulo de formación programado. Sus fechas, horarios y modalidades pueden diferir; la inscripción comprende todas sus sesiones. Puede cancelarse una sola sin afectar a las demás, salvo que ya tenga asistencia anotada; la cancelada no cuenta para aprobar el módulo.
 
 **Disertante**:
 Persona que imparte una sesión de formación. Cada sesión tiene un solo disertante; distintas sesiones de una programación pueden tener disertantes diferentes.
@@ -152,7 +152,7 @@ Lista de verificación que el revisor completa en cada revisión, independiente 
 _Avoid_: Rúbrica.
 
 **Confirmación de nivel**:
-Registro del nivel de formación en el historial de un dirigente que hace el Responsable de Formación Distrital tras aprobarse el tercer envío y entregarse el certificado.
+Registro del nivel de formación en el historial de un dirigente que hace el Responsable de Formación Distrital tras aprobarse el tercer envío y entregarse el certificado. Queda unida al envío aprobado y al nivel otorgado que la respalda, aunque este ya estuviera vigente.
 _Avoid_: Aprobación automática, dictamen.
 
 **Cuadernillo no aprobado**:
@@ -176,7 +176,7 @@ Comparación informativa de los módulos presentados en el tercer envío con el 
 _Avoid_: Validación, aprobación automática.
 
 **Promoción de Rover**:
-Alta como dirigente de una persona que participó como Rover sin cuenta, conservando las inscripciones y asistencias registradas con su Carnet de Identidad.
+Alta como dirigente de una persona que participó como Rover sin cuenta, conservando las inscripciones y asistencias registradas con su Carnet de Identidad. Cada inscripción mantiene la condición (Rover o dirigente) que la persona tenía al inscribirse.
 _Avoid_: Conversión de cuenta Rover.
 
 **Propósito de archivo**:

@@ -75,7 +75,6 @@ public class CreateTrainingModuleSessionCommandHandler(
             TrainingModuleSessionStatusId = status.Id,
             IsRegistrationOpen = command.Body.IsRegistrationOpen ?? true,
             Capacity = capacity,
-            QrToken = Guid.NewGuid(),
             CreatedAt = nowUtc.UtcDateTime,
         };
 
@@ -90,42 +89,19 @@ public class CreateTrainingModuleSessionCommandHandler(
 
         var validatedUsersByKey = new Dictionary<(long? UserId, long? PersonId), User>();
 
+        var specs = new List<TrainingModuleSession.ScheduleSyncSpec>(schedules.Count);
         foreach (var block in schedules)
         {
-            var schedule = new TrainingModuleSchedule
-            {
-                SessionDate = block.SessionDate,
-                StartTime = block.StartTime,
-                EndTime = block.EndTime,
-                FacilityId = block.FacilityId,
-                CustomLocation = string.IsNullOrWhiteSpace(block.CustomLocation)
-                    ? null
-                    : block.CustomLocation.Trim(),
-                PartNumber = block.PartNumber,
-                PartTitle = string.IsNullOrWhiteSpace(block.PartTitle)
-                    ? null
-                    : block.PartTitle.Trim(),
-            };
-            session.Schedules.Add(schedule);
-
-            var instructorDto = block.Instructor ?? command.Body.Instructor;
-            if (instructorDto is not null)
-            {
-                var spec = await TrainingModuleSessionWriter.ResolveInstructorAsync(
-                    sessionRepository,
-                    instructorDto,
-                    validatedUsersByKey,
-                    cancellationToken
-                );
-                var instructor = new TrainingModuleInstructor
-                {
-                    Schedule = schedule,
-                    InvitedAt = nowUtc.UtcDateTime,
-                };
-                TrainingModuleSessionWriter.ApplyToEntity(instructor, spec);
-                session.Instructors.Add(instructor);
-            }
+            var instructor = await TrainingModuleSessionWriter.ResolveScheduleInstructorAsync(
+                sessionRepository,
+                block,
+                command.Body.Instructor,
+                validatedUsersByKey,
+                cancellationToken
+            );
+            specs.Add(TrainingModuleSessionWriter.ToSpec(block, existing: null, instructor));
         }
+        session.SyncSchedules(specs, nowUtc);
 
         await sessionRepository.AddSessionAsync(session, cancellationToken);
 
@@ -135,7 +111,7 @@ public class CreateTrainingModuleSessionCommandHandler(
                 "La programación se creó pero no se pudo recargar."
             );
 
-        return CalendarSessionMapping.ToDto(created, currentPersonId: null);
+        return CalendarSessionMapping.ToDto(created, currentPersonId: null, nowUtc);
     }
 
     private static IReadOnlyList<WriteTrainingModuleScheduleDto> NormalizeSchedules(
@@ -144,9 +120,7 @@ public class CreateTrainingModuleSessionCommandHandler(
     )
     {
         if (schedules is null || schedules.Count == 0)
-            throw new RequestValidationException(
-                "La programación debe tener al menos un bloque de horario."
-            );
+            throw new RequestValidationException("La programación debe tener al menos una sesión.");
 
         foreach (var block in schedules)
         {

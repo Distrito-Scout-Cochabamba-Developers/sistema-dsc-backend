@@ -31,7 +31,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         );
         var person = await AddPersonAsync(db, fixture.PersonStatusId, "9910001", "Celia");
         await CreateHandler(db)
-            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false));
+            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null));
         await transaction.RollbackAsync();
         db.ChangeTracker.Clear();
         Assert.False(await db.Persons.AnyAsync(item => item.Id == person.Id));
@@ -53,7 +53,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
             new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero)
         );
         var attempt = CreateHandler(db)
-            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null, false));
+            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null));
         await Task.Delay(300);
         Assert.False(attempt.IsCompleted);
         await transaction.CommitAsync();
@@ -75,11 +75,11 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
         );
         Assert.Equal(0, await stale.TrainingModuleEnrollments.CountAsync());
         await CreateHandler(db)
-            .HandleAsync(new(fixture.SessionId, first.Id, SourceCode, "Usuario", null, false));
+            .HandleAsync(new(fixture.SessionId, first.Id, SourceCode, "Usuario", null));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             CreateHandler(stale)
-                .HandleAsync(new(fixture.SessionId, second.Id, SourceCode, "Usuario", null, false))
+                .HandleAsync(new(fixture.SessionId, second.Id, SourceCode, "Usuario", null))
         );
         Assert.Contains("READ COMMITTED", error.Message);
         await transaction.RollbackAsync();
@@ -110,8 +110,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                 second.Id,
                 SourceCode,
                 "Usuario autenticado",
-                null,
-                false
+                null
             )
         );
 
@@ -124,7 +123,6 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                 TrainingModuleSessionId = sessionId,
                 PersonId = first.Id,
                 EnrollmentSourceId = sourceId,
-                RoverWithoutAccount = false,
             }
         );
         await competitor.SaveChangesAsync();
@@ -160,8 +158,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                         person.Id,
                         SourceCode,
                         "Usuario autenticado",
-                        null,
-                        false
+                        null
                     ),
                     cancellationToken
                 );
@@ -196,8 +193,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                         999_999,
                         SourceCode,
                         "Usuario autenticado",
-                        null,
-                        false
+                        null
                     ),
                     cancellationToken
                 )
@@ -233,8 +229,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                     first.Id,
                     SourceCode,
                     "Usuario autenticado",
-                    null,
-                    false
+                    null
                 )
             );
         var secondAttempt = CreateHandler(secondDb)
@@ -244,8 +239,7 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
                     second.Id,
                     SourceCode,
                     "Usuario autenticado",
-                    null,
-                    false
+                    null
                 )
             );
 
@@ -295,13 +289,12 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
             TrainingModuleId = moduleId,
             TrainingModuleSessionStatusId = status.Id,
             Capacity = capacity,
-            QrToken = Guid.NewGuid(),
             Schedules =
             [
                 new TrainingModuleSchedule
                 {
                     PartNumber = 1,
-                    SessionDate = new DateOnly(2026, 12, 5),
+                    SessionDate = new DateOnly(2099, 12, 5),
                     StartTime = new TimeOnly(8, 30),
                     EndTime = new TimeOnly(12, 30),
                 },

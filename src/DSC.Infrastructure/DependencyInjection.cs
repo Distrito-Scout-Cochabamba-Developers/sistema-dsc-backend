@@ -50,7 +50,6 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITrainingLineRepository, TrainingLineRepository>();
         services.AddScoped<ITrainingLevelRepository, TrainingLevelRepository>();
-        services.AddScoped<IModuleAttendanceRepository, ModuleAttendanceRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IOrganizationCatalogRepository, OrganizationCatalogRepository>();
         services.AddScoped<IBranchHistoryRepository, BranchHistoryRepository>();

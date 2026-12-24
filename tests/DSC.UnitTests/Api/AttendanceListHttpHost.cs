@@ -196,16 +196,16 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
 
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
                 VALUES (900, 900, 91), (910, 900, 92);
-            INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time)
-                VALUES (901, 900, 1, '2026-11-26', '09:00', '12:00'),
-                       (902, 900, 2, '2026-12-03', '09:00', '12:00'),
-                       (903, 900, 3, '2026-12-10', '09:00', '12:00'),
-                       (911, 910, 1, '2026-12-03', '14:00', '17:00');
-            INSERT INTO training_module_instructor (training_module_session_id, training_module_schedule_id, person_id, user_id)
-                VALUES (900, 901, 702, 802), (900, 902, 701, 801), (900, 903, 701, 801), (910, 911, 701, 801);
-            INSERT INTO training_module_enrollment (id, training_module_session_id, person_id, enrollment_source_id, rover_without_account)
-                VALUES (941, 900, 705, 91, false), (942, 900, 706, 91, NULL), (943, 900, 707, 91, true),
-                       (951, 910, 705, 91, false);
+            INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time, modality, status)
+                VALUES (901, 900, 1, '2026-11-26', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (902, 900, 2, '2026-12-03', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (903, 900, 3, '2026-12-10', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (911, 910, 1, '2026-12-03', '14:00', '17:00', 'IN_PERSON', 'SCHEDULED');
+            INSERT INTO training_module_instructor (training_module_schedule_id, person_id, user_id)
+                VALUES (901, 702, 802), (902, 701, 801), (903, 701, 801), (911, 701, 801);
+            INSERT INTO training_module_enrollment (id, training_module_session_id, person_id, enrollment_source_id, formation_condition, had_account)
+                VALUES (941, 900, 705, 91, 'LEADER', true), (942, 900, 706, 91, NULL, false), (943, 900, 707, 91, 'ROVER', false),
+                       (951, 910, 705, 91, 'LEADER', true);
             """
         );
 

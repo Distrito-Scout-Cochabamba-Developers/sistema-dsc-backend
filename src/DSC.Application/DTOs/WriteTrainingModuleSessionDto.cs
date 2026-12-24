@@ -14,7 +14,9 @@ public record class WriteTrainingModuleInstructorDto(
     string? ExternalInstitution = null
 );
 
-/// <summary>Bloque de horario de una programación (una fila de schedule).</summary>
+/// <summary>Sesión de una programación (una fila de schedule).</summary>
+/// <param name="Modality"><c>IN_PERSON</c> o <c>VIRTUAL</c>; obligatoria.</param>
+/// <param name="Instructor">Obligatorio aquí o, para todas las sesiones, en la programación.</param>
 public record class WriteTrainingModuleScheduleDto(
     DateOnly SessionDate,
     TimeOnly StartTime,
@@ -24,7 +26,8 @@ public record class WriteTrainingModuleScheduleDto(
     string? PartTitle = null,
     string? CustomLocation = null,
     WriteTrainingModuleInstructorDto? Instructor = null,
-    long? Id = null
+    long? Id = null,
+    string? Modality = null
 );
 
 /// <summary>Alta de programación ligada a un módulo del catálogo de módulos.</summary>

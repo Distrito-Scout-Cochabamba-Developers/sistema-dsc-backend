@@ -133,9 +133,12 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
                 INSERT INTO scout_leader (person_id, is_speaker_eligible) VALUES ({id}, false);
                 INSERT INTO booklet
                     (id, leader_person_id, training_level_id, status, started_at, branch_id, practice_start_date,
-                     cycle_end_date, second_submission_due_date, third_submission_due_date)
+                     cycle_end_date, second_submission_due_date, third_submission_due_date, closed_at, closed_by_person_id, closure_reason)
                     SELECT {id}, {id}, 951, {bookletStatus}, now(), id, DATE '2027-01-30', DATE '2027-04-17',
-                        DATE '2027-05-08', DATE '2028-01-30'
+                        DATE '2027-05-08', DATE '2028-01-30',
+                        CASE WHEN {bookletStatus} IN ('LEVEL_CONFIRMED', 'NOT_APPROVED') THEN now() END,
+                        CASE WHEN {bookletStatus} IN ('LEVEL_CONFIRMED', 'NOT_APPROVED') THEN {beto} END,
+                        CASE WHEN {bookletStatus} = 'NOT_APPROVED' THEN 'Dato de prueba' END
                     FROM branch WHERE code = 'CUBS';
                 INSERT INTO submission (booklet_id, number, version, status, submitted_at, submitted_by_person_id)
                     VALUES ({id}, 1, 1, 'UNDER_REVIEW', now(), {beto});

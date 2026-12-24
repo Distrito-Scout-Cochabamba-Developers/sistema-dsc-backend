@@ -27,6 +27,10 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
                     "ck_booklet_first_submission",
                     "num_nulls(branch_id, practice_start_date, cycle_end_date, second_submission_due_date, third_submission_due_date) IN (0, 5)"
                 );
+                table.HasCheckConstraint(
+                    "ck_booklet_closure",
+                    $"CASE status WHEN '{BookletStatusCodes.LevelConfirmed}' THEN num_nulls(closed_at, closed_by_person_id) = 0 WHEN '{BookletStatusCodes.NotApproved}' THEN num_nulls(closed_at, closed_by_person_id) = 0 AND btrim(coalesce(closure_reason, '')) <> '' ELSE num_nonnulls(closed_at, closed_by_person_id, closure_reason) = 0 END"
+                );
             }
         );
 
@@ -82,6 +86,14 @@ public class BookletConfiguration : IEntityTypeConfiguration<Booklet>
                 $"status NOT IN ('{BookletStatusCodes.LevelConfirmed}','{BookletStatusCodes.NotApproved}')"
             );
         builder.HasIndex(x => x.LeaderPersonId);
+
+        // Destino de la clave compuesta de la confirmación de nivel.
+        builder.HasAlternateKey(x => new
+        {
+            x.Id,
+            x.LeaderPersonId,
+            x.TrainingLevelId,
+        });
 
         builder
             .HasOne(x => x.Leader)

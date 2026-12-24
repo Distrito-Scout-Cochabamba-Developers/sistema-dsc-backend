@@ -15,22 +15,14 @@ internal static class CalendarSessionMapping
     public static DateTimeOffset At(DateOnly date, TimeOnly time) =>
         new(date.ToDateTime(time), BoliviaOffset);
 
-    public static CalendarSessionDto ToDto(TrainingModuleSession session, long? currentPersonId)
+    public static CalendarSessionDto ToDto(
+        TrainingModuleSession session,
+        long? currentPersonId,
+        DateTimeOffset utcNow
+    )
     {
-        var blocks = session
-            .Schedules.OrderBy(block => block.PartNumber)
-            .ThenBy(block => block.SessionDate)
-            .ThenBy(block => block.StartTime)
-            .ThenBy(block => block.Id)
-            .ToArray();
-
-        if (blocks.Length == 0)
-            throw new InvalidOperationException(
-                $"La programación {session.Id} no tiene bloques de horario."
-            );
-
+        var blocks = HeldOrAll(OrderedSchedules(session));
         var first = blocks[0];
-        var last = blocks[^1];
         var locationParts = new List<string>();
         var seenLocations = new HashSet<string>(StringComparer.Ordinal);
         foreach (var block in blocks)
@@ -50,8 +42,13 @@ internal static class CalendarSessionMapping
         var enrolledCount = session.Enrollments.Count;
         var capacity = session.Capacity;
         int? remaining = capacity is null ? null : Math.Max(0, capacity.Value - enrolledCount);
-        var statusCode = MapStatus(session.Status?.Code, remaining);
-        var instructors = MapInstructors(session);
+        var enrollmentBlock = session.GetEnrollmentBlock(utcNow);
+        var statusCode = MapStatus(session, enrollmentBlock);
+        var instructors = blocks
+            .Select(block => block.Instructor)
+            .OfType<TrainingModuleInstructor>()
+            .Select(MapInstructor)
+            .ToArray();
 
         return new CalendarSessionDto(
             session.Id,
@@ -60,7 +57,7 @@ internal static class CalendarSessionMapping
             line?.Code ?? string.Empty,
             line?.Name ?? string.Empty,
             At(first.SessionDate, first.StartTime),
-            At(last.SessionDate, last.EndTime),
+            blocks.Max(block => At(block.SessionDate, block.EndTime)),
             location,
             statusCode,
             capacity,
@@ -68,6 +65,7 @@ internal static class CalendarSessionMapping
             remaining,
             currentPersonId is long personId
                 && session.Enrollments.Any(enrollment => enrollment.PersonId == personId),
+            enrollmentBlock is null,
             instructors.FirstOrDefault(),
             instructors
         );
@@ -101,7 +99,7 @@ internal static class CalendarSessionMapping
                 instructor.ExternalInstitution,
                 null,
                 null,
-                instructor.Schedule?.PartNumber
+                instructor.Schedule.PartNumber
             )
             : new CalendarSessionInstructorDto(
                 "INTERNAL",
@@ -110,36 +108,52 @@ internal static class CalendarSessionMapping
                 null,
                 instructor.PersonId,
                 instructor.UserId,
-                instructor.Schedule?.PartNumber
+                instructor.Schedule.PartNumber
             );
 
-    private static IReadOnlyList<CalendarSessionInstructorDto> MapInstructors(
-        TrainingModuleSession session
-    ) =>
-        session
-            .Instructors.OrderBy(instructor => instructor.Schedule?.PartNumber ?? short.MaxValue)
-            .ThenBy(instructor => instructor.Schedule?.SessionDate)
-            .ThenBy(instructor => instructor.Schedule?.StartTime)
-            .ThenBy(instructor => instructor.Id)
-            .Select(MapInstructor)
-            .ToArray();
-
-    internal static string MapStatus(string? catalogCode, int? remainingSeats)
+    /// <summary>Sesiones de la programación por parte, fecha y hora, incluidas las canceladas.</summary>
+    internal static TrainingModuleSchedule[] OrderedSchedules(TrainingModuleSession session)
     {
-        if (
-            remainingSeats == 0
-            && !string.Equals(catalogCode, "CANCELLED", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(catalogCode, "CLOSED", StringComparison.OrdinalIgnoreCase)
-        )
+        var blocks = session
+            .Schedules.OrderBy(block => block.PartNumber)
+            .ThenBy(block => block.SessionDate)
+            .ThenBy(block => block.StartTime)
+            .ThenBy(block => block.Id)
+            .ToArray();
+        return blocks.Length > 0
+            ? blocks
+            : throw new InvalidOperationException(
+                $"La programación {session.Id} no tiene bloques de horario."
+            );
+    }
+
+    /// <summary>Sesiones no canceladas; todas si no queda ninguna, para seguir mostrando sus fechas.</summary>
+    internal static TrainingModuleSchedule[] HeldOrAll(TrainingModuleSchedule[] blocks)
+    {
+        var held = blocks.Where(block => !block.IsCancelled).ToArray();
+        return held.Length > 0 ? held : blocks;
+    }
+
+    internal static string MapStatus(
+        TrainingModuleSession session,
+        EnrollmentBlock? enrollmentBlock
+    )
+    {
+        switch (enrollmentBlock)
+        {
+            case EnrollmentBlock.Cancelled:
+                return "CANCELLED";
+            case EnrollmentBlock.Finished:
+                return "FINISHED";
+        }
+
+        if (session.Capacity is int capacity && session.Enrollments.Count >= capacity)
             return "FULL";
 
-        return catalogCode?.ToUpperInvariant() switch
+        return session.Status?.Code?.ToUpperInvariant() switch
         {
-            "PLANNED" => "SCHEDULED",
             "OPEN" => "OPEN",
             "IN_PROGRESS" => "IN_PROGRESS",
-            "CLOSED" => "FINISHED",
-            "CANCELLED" => "CANCELLED",
             _ => "SCHEDULED",
         };
     }

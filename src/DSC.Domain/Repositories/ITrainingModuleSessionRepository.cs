@@ -12,8 +12,7 @@ public record SessionEnrollmentRequest(
     long PersonId,
     string EnrollmentSourceCode,
     string EnrollmentSourceName,
-    long? RegisteredByUserId,
-    bool RoverWithoutAccount
+    long? RegisteredByUserId
 );
 
 public interface ITrainingModuleSessionRepository

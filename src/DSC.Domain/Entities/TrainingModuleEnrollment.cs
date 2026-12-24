@@ -1,7 +1,7 @@
 namespace DSC.Domain.Entities;
 
 /// <summary>
-/// Registro de inscripción y asistencia de un participante a un módulo de formación.
+/// Inscripción de una persona a una programación. La asistencia se anota por sesión en <see cref="AttendanceList"/>.
 /// </summary>
 public class TrainingModuleEnrollment
 {
@@ -10,11 +10,11 @@ public class TrainingModuleEnrollment
     public long PersonId { get; set; }
     public short EnrollmentSourceId { get; set; }
 
-    /// <summary>Null en inscripciones históricas cuya modalidad se desconoce.</summary>
-    public bool? RoverWithoutAccount { get; set; }
+    /// <summary>Condición de la persona al inscribirse; null si se desconocía. No cambia si después se promueve.</summary>
     public string? FormationCondition { get; set; }
-    public bool Attended { get; set; }
-    public DateTime? AttendanceRegisteredAt { get; set; }
+
+    /// <summary>Si la persona tenía cuenta al inscribirse; no depende de la cuenta actual.</summary>
+    public bool HadAccount { get; set; }
     public long? RegisteredByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

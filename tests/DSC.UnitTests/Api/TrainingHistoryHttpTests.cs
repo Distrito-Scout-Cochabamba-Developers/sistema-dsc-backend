@@ -268,7 +268,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
             m => m.ModuleId == GroupsModule
         );
         Assert.True(groups.Approved);
-        Assert.Equal("2026-12-04", groups.ApprovalDate);
+        Assert.Equal("2026-12-05", groups.ApprovalDate);
         Assert.True(groups.PresentableToday);
         Assert.Equal("SYSTEM", groups.Origin);
         Authenticate(Rita);
@@ -308,7 +308,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
             m => m.ModuleId == GroupsModule
         );
         Assert.True(restored.Approved);
-        Assert.Equal("2026-12-04", restored.ApprovalDate);
+        Assert.Equal("2026-12-05", restored.ApprovalDate);
     }
 
     [Theory]
@@ -500,17 +500,17 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
             INSERT INTO enrollment_source (id, code, name) VALUES (91, 'TEST', 'Prueba');
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
                 VALUES (930, 900, 91), (920, 902, 91), (925, 903, 91), (935, 901, 91);
-            INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time)
-                VALUES (931, 930, 1, '2026-11-20', '09:00', '12:00'),
-                       (932, 930, 2, '2026-11-27', '09:00', '12:00'),
-                       (921, 920, 1, '2024-12-04', '09:00', '12:00'),
-                       (926, 925, 1, '2024-12-05', '09:00', '12:00'),
-                       (936, 935, 1, '2026-11-21', '09:00', '12:00'),
-                       (937, 935, 2, '2026-11-28', '09:00', '12:00'),
-                       (938, 935, 3, '2026-12-04', '09:00', '12:00');
-            INSERT INTO training_module_enrollment (id, training_module_session_id, person_id, enrollment_source_id, rover_without_account)
-                VALUES (941, 930, 705, 91, false), (942, 930, 701, 91, false),
-                       (951, 920, 705, 91, false), (956, 925, 705, 91, false);
+            INSERT INTO training_module_schedule (id, training_module_session_id, part_number, session_date, start_time, end_time, modality, status)
+                VALUES (931, 930, 1, '2026-11-20', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (932, 930, 2, '2026-11-27', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (921, 920, 1, '2024-12-04', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (926, 925, 1, '2024-12-05', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (936, 935, 1, '2026-11-21', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (937, 935, 2, '2026-11-28', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED'),
+                       (938, 935, 3, '2026-12-05', '09:00', '12:00', 'IN_PERSON', 'SCHEDULED');
+            INSERT INTO training_module_enrollment (id, training_module_session_id, person_id, enrollment_source_id, formation_condition, had_account)
+                VALUES (941, 930, 705, 91, 'LEADER', true), (942, 930, 701, 91, 'LEADER', true),
+                       (951, 920, 705, 91, 'LEADER', true), (956, 925, 705, 91, 'LEADER', true);
             INSERT INTO module_approval (training_module_enrollment_id, approved, approval_date, evaluated_at)
                 VALUES (951, true, '2024-12-04', '2024-12-04T20:00:00Z'),
                        (956, true, '2024-12-05', '2024-12-05T20:00:00Z');

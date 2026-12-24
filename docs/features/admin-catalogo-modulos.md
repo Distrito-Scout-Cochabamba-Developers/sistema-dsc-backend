@@ -2,10 +2,10 @@
 
 - **Estado:** Entregado (2026-10-22)
 - **Roles:** `ADMIN`, `DISTRICT_SECRETARY` (claim JWT `roles`)
-- **Scalar:** http://localhost:5090/scalar/v1 (solo Development; grupo **Módulos**. Asistencia va en **Attendance**)
+- **Scalar:** http://localhost:5090/scalar/v1 (solo Development; grupo **Módulos**)
 - **OpenAPI JSON:** http://localhost:5090/openapi/v1.json
 
-La UI admin del frontend vive en `/admin/modulos`. Cambio incompatible de contrato: los módulos usan `trainingLines` y `trainingLineCodes`; el frontend debe adaptarse. La ruta anónima de asistencia se conserva.
+La UI admin del frontend vive en `/admin/modulos`. Cambio incompatible de contrato: los módulos usan `trainingLines` y `trainingLineCodes`; el frontend debe adaptarse.
 
 ## Autenticación
 
@@ -73,7 +73,7 @@ El `{code}` de la ruta identifica el módulo y **no se modifica**. Body: `name`,
 | - | - |
 | 204 | sin cuerpo |
 | 404 | módulo inexistente |
-| 409 | hay asistencia, sesiones o plantillas asociadas (no se borra) |
+| 409 | hay requisitos de nivel, programaciones o plantillas asociadas (no se borra) |
 
 ### `GET /api/v1/admin/training-lines`
 

@@ -93,13 +93,17 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 28),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 28),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -141,13 +145,17 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 1),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 1),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -169,7 +177,7 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto([])
+                    new WriteTrainingModuleSessionDto([], Instructor: TestInstructor.Common)
                 )
             )
         );
@@ -189,31 +197,40 @@ public class CalendarSessionHandlerTests
         await create.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 10),
-                        new TimeOnly(9, 0),
-                        new TimeOnly(11, 0)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 10),
+                            new TimeOnly(9, 0),
+                            new TimeOnly(11, 0),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
         await create.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 1),
-                        new TimeOnly(9, 0),
-                        new TimeOnly(11, 0)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 1),
+                            new TimeOnly(9, 0),
+                            new TimeOnly(11, 0),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
         var list = new ListCalendarSessionsQueryHandler(
             new TrainingModuleSessionRepository(db),
-            new FakeCurrentUser()
+            new FakeCurrentUser(),
+            TimeProvider.System
         );
 
         var december = await list.HandleAsync(
@@ -239,13 +256,17 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 28),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 28),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -273,13 +294,17 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 28),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 28),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -310,10 +335,12 @@ public class CalendarSessionHandlerTests
                         new WriteTrainingModuleScheduleDto(
                             new DateOnly(2026, 11, 28),
                             new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
                         ),
                     ],
-                    StatusCode: "CANCELLED"
+                    StatusCode: "CANCELLED",
+                    Instructor: TestInstructor.Common
                 )
             )
         );
@@ -359,14 +386,18 @@ public class CalendarSessionHandlerTests
         ).HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 28),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        FacilityId: 10
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 28),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            FacilityId: 10,
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -385,11 +416,13 @@ public class CalendarSessionHandlerTests
         ICurrentUser user
     )
     {
-        var repository = new TrainingModuleSessionRepository(db);
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
+        var repository = new TrainingModuleSessionRepository(db, clock);
         return new EnrollInCalendarSessionCommandHandler(
             new EnrollParticipantInSessionCommandHandler(repository, new UnitOfWork(db)),
             repository,
-            user
+            user,
+            clock
         );
     }
 
@@ -411,13 +444,17 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -450,13 +487,17 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 30),
-                            new TimeOnly(20, 30),
-                            new TimeOnly(22, 0)
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 30),
+                                new TimeOnly(20, 30),
+                                new TimeOnly(22, 0),
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                 )
             )
         );
@@ -478,13 +519,17 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30)
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
 
@@ -585,14 +630,18 @@ public class CalendarSessionHandlerTests
         var virtualOnly = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        CustomLocation: "  https://meet.google.com/scout-cbba  "
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            CustomLocation: "  https://meet.google.com/scout-cbba  ",
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
         Assert.Equal("https://meet.google.com/scout-cbba", virtualOnly.Location);
@@ -600,15 +649,19 @@ public class CalendarSessionHandlerTests
         var hybrid = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 6),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        FacilityId: 10,
-                        CustomLocation: "Salón B"
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 6),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            FacilityId: 10,
+                            CustomLocation: "Salón B",
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
         Assert.Equal("Casa Distrital · Salón B", hybrid.Location);
@@ -630,14 +683,18 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            CustomLocation: new string('a', 201)
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                CustomLocation: new string('a', 201),
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                 )
             )
         );
@@ -658,14 +715,18 @@ public class CalendarSessionHandlerTests
         var result = await handler.HandleAsync(
             new CreateTrainingModuleSessionCommand(
                 module.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        CustomLocation: "Virtual Zoom"
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            CustomLocation: "Virtual Zoom",
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
                 {
                     Capacity = null,
                 },
@@ -694,13 +755,17 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                     {
                         Capacity = -1,
                     },
@@ -726,20 +791,25 @@ public class CalendarSessionHandlerTests
             handler.HandleAsync(
                 new CreateTrainingModuleSessionCommand(
                     module.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            PartNumber: 1
-                        ),
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 29),
-                            new TimeOnly(14, 0),
-                            new TimeOnly(16, 0),
-                            PartNumber: 2
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                PartNumber: 1,
+                                Modality: "IN_PERSON"
+                            ),
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 29),
+                                new TimeOnly(14, 0),
+                                new TimeOnly(16, 0),
+                                PartNumber: 2,
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                 )
             )
         );

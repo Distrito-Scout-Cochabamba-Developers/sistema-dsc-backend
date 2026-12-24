@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using DSC.Application.Interfaces;
 using DSC.Application.Queries;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using DSC.Domain.ValueObjects;
@@ -96,8 +97,7 @@ public class SecretariatEnrollment(
                         person.Id,
                         "SECRETARIAT",
                         "Inscripción asistida por Secretaría",
-                        operatorId,
-                        false
+                        operatorId
                     ),
                     token
                 );
@@ -119,7 +119,6 @@ public class SecretariatEnrollment(
         long operatorId,
         string? ciValue,
         string? extension,
-        bool rover,
         CancellationToken cancellationToken
     )
     {
@@ -151,7 +150,7 @@ public class SecretariatEnrollment(
                 var person = await people.GetByIdAsync(personId, token);
                 if (person is null)
                     throw new KeyNotFoundException();
-                if (person.FormationCondition is not ("ROVER" or "LEADER"))
+                if (!FormationConditionCodes.IsKnown(person.FormationCondition))
                     throw new DomainException(
                         "La condición de formación de la persona no está registrada."
                     );
@@ -161,8 +160,7 @@ public class SecretariatEnrollment(
                         personId,
                         "SECRETARIAT",
                         "Inscripción asistida por Secretaría",
-                        operatorId,
-                        rover
+                        operatorId
                     ),
                     token
                 );

@@ -289,7 +289,7 @@ public class ScoutMembersController(RegisterScoutMemberHandler handler) : Contro
 
 ## 📚 Documentación de features
 
-Contratos y cambios recientes (catálogo de módulos de módulos, calendario de programaciones, catálogos que exige el POST de asistencia) viven en [`docs/`](./docs/README.md). Este archivo sigue siendo la guía de capas y dependencias.
+Contratos y cambios recientes (catálogo de módulos de módulos y calendario de programaciones) viven en [`docs/`](./docs/README.md). Este archivo sigue siendo la guía de capas y dependencias.
 
 ---
 

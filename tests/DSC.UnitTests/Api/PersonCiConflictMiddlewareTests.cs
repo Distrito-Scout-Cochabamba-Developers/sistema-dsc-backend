@@ -13,7 +13,7 @@ public class PersonCiConflictMiddlewareTests
     public async Task PersonCiConflictIsMappedTo409WithoutPersonalData()
     {
         var context = new DefaultHttpContext();
-        context.Request.Path = "/attendance/register";
+        context.Request.Path = "/v1/secretariat/participants";
         context.Response.Body = new MemoryStream();
         var middleware = new GlobalExceptionHandlingMiddleware(
             _ => throw new PersonCiConflictException(),

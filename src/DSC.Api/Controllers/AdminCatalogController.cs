@@ -319,6 +319,35 @@ public class AdminCatalogController(
         return Ok(cancelled);
     }
 
+    /// <summary>
+    /// Cancela una sola sesión de la programación; las demás y su asistencia no cambian.
+    /// </summary>
+    [HttpPost("sessions/{id:long}/schedules/{scheduleId:long}/cancel")]
+    [EndpointSummary("Cancela una sesión de una programación (admin / secretaría / CAE)")]
+    [EndpointDescription(
+        "Guarda quién, cuándo y el motivo opcional, y vuelve a evaluar los módulos con las sesiones no canceladas. Rechaza con 409 si la sesión ya fue cancelada o tiene asistencia anotada, o si la programación finalizó, está cerrada o cancelada."
+    )]
+    [ProducesResponseType(typeof(AdminModuleSessionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminModuleSessionDto>> CancelSchedule(
+        [FromRoute] long id,
+        [FromRoute] long scheduleId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)]
+            CancelTrainingModuleSessionDto? body,
+        [FromServices] CancelScheduleCommandHandler handler,
+        CancellationToken cancellationToken
+    ) =>
+        Ok(
+            await handler.HandleAsync(
+                new CancelScheduleCommand(id, scheduleId, body?.Reason),
+                cancellationToken
+            )
+        );
+
     [HttpPut("sessions/{id:long}/capacity")]
     [Authorize(Roles = CatalogAdminRoles.Admin)]
     [EndpointSummary("Amplía el cupo de una programación (solo ADMIN)")]

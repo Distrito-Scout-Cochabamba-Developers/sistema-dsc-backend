@@ -96,13 +96,6 @@ public class AdminCatalogControllerRouteTests
     }
 
     [Fact]
-    public void Attendance_ShouldUseAttendanceOpenApiTag()
-    {
-        var tags = typeof(AttendanceController).GetCustomAttribute<TagsAttribute>();
-        Assert.Equal(OpenApiTags.Attendance, tags?.Tags.Single());
-    }
-
-    [Fact]
     public void AdminTrainingLevelsController_ShouldRequireTrainingLevelAdminRolesUnderV1AdminTrainingLevels()
     {
         var route = typeof(AdminTrainingLevelsController).GetCustomAttribute<RouteAttribute>();

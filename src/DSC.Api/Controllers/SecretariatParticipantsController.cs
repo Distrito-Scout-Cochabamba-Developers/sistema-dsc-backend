@@ -50,7 +50,6 @@ public class SecretariatParticipantsController(
                 return Unauthorized();
             if (request?.Modality is not null)
                 return BadRequest();
-            var rover = false;
             // Carnet de Identidad es opcional para conservar el contrato de #157/#159; si llega, se reverifica bajo bloqueo.
             var enrollment = await enrollmentHandler.ExistingAsync(
                 sessionId,
@@ -58,18 +57,9 @@ public class SecretariatParticipantsController(
                 currentUser.Id.Value,
                 request?.Ci,
                 request?.Extension,
-                rover,
                 cancellationToken
             );
             return StatusCode(StatusCodes.Status201Created, new { enrollmentId = enrollment.Id });
-        }
-        catch (RoverHasAccountException)
-        {
-            return Problem(
-                statusCode: 409,
-                type: "urn:dsc:enrollment:rover-has-account",
-                detail: "La persona ya tiene una cuenta."
-            );
         }
         catch (EnrollmentConflictException ex)
         {

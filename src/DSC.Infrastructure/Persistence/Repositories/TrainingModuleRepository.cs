@@ -105,13 +105,6 @@ public class TrainingModuleRepository(ScoutDbContext dbContext) : ITrainingModul
         )
             return true;
 
-        var hasAttendance = await dbContext.ModuleAttendances.AnyAsync(
-            attendance => attendance.TrainingModuleId == id,
-            cancellationToken
-        );
-        if (hasAttendance)
-            return true;
-
         var hasSessions = await dbContext.TrainingModuleSessions.AnyAsync(
             session => session.TrainingModuleId == id,
             cancellationToken

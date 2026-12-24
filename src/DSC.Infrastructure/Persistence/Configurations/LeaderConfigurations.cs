@@ -74,6 +74,14 @@ public class ScoutLeaderTrainingLevelConfiguration
             .HasFilter("withdrawn_at IS NULL");
         builder.HasIndex(x => x.CertificateFileId).IsUnique();
 
+        // Destino de la clave compuesta de la confirmación de nivel.
+        builder.HasAlternateKey(x => new
+        {
+            x.Id,
+            x.PersonId,
+            x.TrainingLevelId,
+        });
+
         builder
             .HasOne(x => x.ScoutLeader)
             .WithMany(sl => sl.TrainingLevels)

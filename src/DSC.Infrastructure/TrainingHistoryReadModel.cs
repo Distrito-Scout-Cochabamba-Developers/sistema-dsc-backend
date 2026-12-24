@@ -81,20 +81,16 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         // Un nivel que ya estaba vigente conserva su fecha de obtención: la de confirmación es la del cierre.
         var uses = await db
             .VoluntaryModuleUses.AsNoTracking()
-            .Where(use => use.PersonId == personId && use.GrantedLevel.WithdrawnAt == null)
+            .Where(use =>
+                use.Confirmation.PersonId == personId
+                && use.Confirmation.GrantedLevel.WithdrawnAt == null
+            )
             .Select(use => new
             {
                 use.TrainingModuleId,
-                use.GrantedLevel.TrainingLevelId,
-                use.GrantedLevel.TrainingLevel.Code,
-                use.GrantedLevel.GrantedOn,
-                ClosedAt = db
-                    .Booklets.Where(booklet =>
-                        booklet.LeaderPersonId == personId
-                        && booklet.TrainingLevelId == use.GrantedLevel.TrainingLevelId
-                        && booklet.Status == BookletStatus.LevelConfirmed
-                    )
-                    .Max(booklet => booklet.ClosedAt),
+                use.Confirmation.TrainingLevelId,
+                use.Confirmation.GrantedLevel.TrainingLevel.Code,
+                ConfirmedAt = use.Confirmation.Booklet.ClosedAt!.Value,
             })
             .ToListAsync(cancellationToken);
         return uses.GroupBy(use => use.TrainingModuleId)
@@ -105,7 +101,7 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
                         .Select(use => new VoluntaryModuleUseRow(
                             use.TrainingLevelId,
                             use.Code,
-                            use.ClosedAt?.ToBoliviaDate() ?? use.GrantedOn
+                            use.ConfirmedAt.ToBoliviaDate()
                         ))
                         .MaxBy(use => use.ConfirmedOn)!
             );

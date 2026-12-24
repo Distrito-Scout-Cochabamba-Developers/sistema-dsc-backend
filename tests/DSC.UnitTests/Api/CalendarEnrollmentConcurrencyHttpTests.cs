@@ -155,7 +155,7 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
         await new DSC.Infrastructure.Persistence.Repositories.TrainingModuleSessionRepository(
             competing
         ).EnrollAsync(
-            new(session.Id, existing.Id, "AUTHENTICATED_USER", "Usuario autenticado", null, false)
+            new(session.Id, existing.Id, "AUTHENTICATED_USER", "Usuario autenticado", null)
         );
         using var request = NewLeaderRequest(session.Id, secretary, "9100053");
         var pending = client.SendAsync(request);
@@ -171,58 +171,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
                 e.TrainingModuleSessionId == session.Id
             )
         );
-    }
-
-    [Fact]
-    public async Task DigitalAttendanceWaitsForSameCiAndSeesRolledBackAssistedPerson()
-    {
-        var session = await CreateSessionAsync(capacity: 0);
-        var secretary = await CreatePersonAsync("9100041", "Secretaria");
-        await using var blocker = postgres.Open(db.Database.GetConnectionString()!);
-        await using var transaction = await blocker.Database.BeginTransactionAsync();
-        await blocker.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT 1 FROM training_module_session WHERE id = {session.Id} FOR UPDATE"
-        );
-        using var assisted = NewLeaderRequest(session.Id, secretary, "9100042");
-        var pendingAssisted = client.SendAsync(assisted);
-        // Observar el bloqueo de convocatoria confirma que el alta ya obtuvo el bloqueo de Carnet de Identidad.
-        var assistedBlocked = false;
-        for (var i = 0; i < 100 && !assistedBlocked; i++)
-        {
-            await using var probe = new NpgsqlCommand(
-                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%training_module_session%FOR UPDATE%')",
-                (NpgsqlConnection)db.Database.GetDbConnection()
-            );
-            assistedBlocked = (bool)(await probe.ExecuteScalarAsync())!;
-            if (!assistedBlocked)
-                await Task.Delay(50);
-        }
-        Assert.True(assistedBlocked);
-        using var attendance = new HttpRequestMessage(HttpMethod.Post, "/api/attendance/register")
-        {
-            Content = JsonContent.Create(
-                new
-                {
-                    sessionToken = module.Id.ToString(),
-                    ciNumber = "9100042",
-                    extension = "",
-                    firstName = "Dalia",
-                    lastName = "Prueba",
-                    phone = "",
-                }
-            ),
-        };
-        var pendingAttendance = client.SendAsync(attendance);
-        await Task.Delay(300);
-        Assert.False(pendingAttendance.IsCompleted);
-        await transaction.CommitAsync();
-        using var assistedResult = await pendingAssisted;
-        using var attendanceResult = await pendingAttendance;
-        Assert.Equal(HttpStatusCode.Conflict, assistedResult.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, attendanceResult.StatusCode);
-        var person = await db.Persons.SingleAsync(p => p.IdCard == "9100042");
-        Assert.False(await db.TrainingModuleEnrollments.AnyAsync(e => e.PersonId == person.Id));
-        Assert.True(await db.ModuleAttendances.AnyAsync(a => a.ScoutLeaderId == person.Id));
     }
 
     [Fact]
@@ -528,8 +476,7 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
                 rover.Id,
                 "SECRETARIAT",
                 "Inscripción asistida por Secretaría",
-                userIds[secretary.Id],
-                true
+                userIds[secretary.Id]
             )
         );
         var blocker = ((NpgsqlConnection)enrollmentDb.Database.GetDbConnection()).ProcessID;
@@ -881,13 +828,12 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
             TrainingModuleSessionStatusId = (status ?? open).Id,
             IsRegistrationOpen = isRegistrationOpen,
             Capacity = capacity,
-            QrToken = Guid.NewGuid(),
             Schedules =
             [
                 new TrainingModuleSchedule
                 {
                     PartNumber = 1,
-                    SessionDate = new DateOnly(2026, 12, 5),
+                    SessionDate = new DateOnly(2099, 12, 5),
                     StartTime = new TimeOnly(8, 30),
                     EndTime = new TimeOnly(12, 30),
                     FacilityId = facilityId,

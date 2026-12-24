@@ -133,6 +133,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -140,6 +141,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -168,6 +170,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -175,6 +178,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -210,6 +214,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -217,6 +222,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-01",
                         startTime = "09:30:00",
                         endTime = "12:00:00",
+                        modality = "IN_PERSON",
                     },
                 },
             }
@@ -298,6 +304,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             new
             {
                 capacity = 45,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -305,6 +312,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-06",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facility.Id,
                     },
                 },
@@ -320,6 +328,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             new
             {
                 capacity = (int?)null,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -327,6 +336,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-07",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         facilityId = facility.Id,
                     },
                 },
@@ -348,6 +358,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             new
             {
                 capacity = (int?)null,
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -355,6 +366,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-08",
                         startTime = "19:00:00",
                         endTime = "21:00:00",
+                        modality = "IN_PERSON",
                         customLocation = "https://meet.google.com/dsc-cbba",
                     },
                 },
@@ -382,6 +394,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -389,6 +402,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
                         sessionDate = "2026-12-08",
                         startTime = "19:00:00",
                         endTime = "21:00:00",
+                        modality = "IN_PERSON",
                         customLocation = new string('x', 201),
                     },
                 },

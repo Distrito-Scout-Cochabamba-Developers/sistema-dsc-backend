@@ -15,7 +15,7 @@ public record class CalendarSessionInstructorDto(
 
 /// <summary>
 /// Programación para el calendario. Fecha/hora salen de <c>training_module_schedule</c>
-/// (primer y último bloque). <c>moduleCode</c> es el id del módulo en texto
+/// (sesiones no canceladas). <c>isEnrollmentOpen</c> aplica el mismo criterio que la inscripción. <c>moduleCode</c> es el id del módulo en texto
 /// (el catálogo de módulos ya no tiene código).
 /// </summary>
 public record class CalendarSessionDto(
@@ -32,6 +32,7 @@ public record class CalendarSessionDto(
     int EnrolledCount,
     int? RemainingSeats,
     bool IsEnrolled,
+    bool IsEnrollmentOpen,
     CalendarSessionInstructorDto? Instructor = null,
     IReadOnlyList<CalendarSessionInstructorDto>? Instructors = null
 );

@@ -210,7 +210,8 @@ public class InstructorSessionHandlerTests
                         Instructor: new WriteTrainingModuleInstructorDto(
                             "INTERNAL",
                             UserId: seed.DanielUser.Id
-                        )
+                        ),
+                        Modality: "IN_PERSON"
                     ),
                 ])
             )
@@ -258,7 +259,8 @@ public class InstructorSessionHandlerTests
                             ExternalName: "  Dra. Elena Morales  ",
                             ExternalPhone: " 70712345 ",
                             ExternalInstitution: " Cruz Roja Boliviana "
-                        )
+                        ),
+                        Modality: "IN_PERSON"
                     ),
                     new WriteTrainingModuleScheduleDto(
                         new DateOnly(2026, 12, 6),
@@ -270,7 +272,8 @@ public class InstructorSessionHandlerTests
                             ExternalName: "Ing. Marco Quispe",
                             ExternalPhone: "71799999",
                             ExternalInstitution: "   "
-                        )
+                        ),
+                        Modality: "IN_PERSON"
                     ),
                 ])
             )
@@ -314,7 +317,8 @@ public class InstructorSessionHandlerTests
                     new DateOnly(2026, 12, 5),
                     new TimeOnly(8, 30),
                     new TimeOnly(12, 30),
-                    Instructor: instructor
+                    Instructor: instructor,
+                    Modality: "IN_PERSON"
                 ),
             ]);
 
@@ -421,7 +425,8 @@ public class InstructorSessionHandlerTests
                                 UserId: userId,
                                 ExternalName: name,
                                 ExternalPhone: phone
-                            )
+                            ),
+                            Modality: "IN_PERSON"
                         ),
                     ])
                 )

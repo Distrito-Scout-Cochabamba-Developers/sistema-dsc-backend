@@ -123,6 +123,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
             sessionDate = "2026-11-28",
             startTime = "08:30:00",
             endTime = "12:30:00",
+            modality = "IN_PERSON",
             facilityId = facility.Id,
         };
 
@@ -180,22 +181,55 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         var schedules = new[] { Schedule() };
         Assert.Equal(
             HttpStatusCode.Created,
-            (await client.PostAsJsonAsync(Create, new { schedules })).StatusCode
+            (
+                await client.PostAsJsonAsync(
+                    Create,
+                    new { instructor = TestInstructor.Common, schedules }
+                )
+            ).StatusCode
         );
         await CreateSession(7);
         Assert.Equal(
             HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync(Create, new { schedules, capacity = 21 })).StatusCode
+            (
+                await client.PostAsJsonAsync(
+                    Create,
+                    new
+                    {
+                        instructor = TestInstructor.Common,
+                        schedules,
+                        capacity = 21,
+                    }
+                )
+            ).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (
-                await client.PostAsJsonAsync(Create, new { schedules, capacity = (int?)null })
+                await client.PostAsJsonAsync(
+                    Create,
+                    new
+                    {
+                        instructor = TestInstructor.Common,
+                        schedules,
+                        capacity = (int?)null,
+                    }
+                )
             ).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync(Create, new { schedules, capacity = -1 })).StatusCode
+            (
+                await client.PostAsJsonAsync(
+                    Create,
+                    new
+                    {
+                        instructor = TestInstructor.Common,
+                        schedules,
+                        capacity = -1,
+                    }
+                )
+            ).StatusCode
         );
         facility.Capacity = 50;
         await db.SaveChangesAsync();
@@ -205,32 +239,6 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
                 session.Capacity
             )
         );
-    }
-
-    [Fact]
-    public async Task RoverModalityMigrationLeavesHistoricalEnrollmentUnknown()
-    {
-        const string previous = "20261124060906_AddAccountActivation";
-        await using var historicalLease = await postgres.CreateDatabase(
-            migrate: false,
-            seed: false
-        );
-        var historical = historicalLease.Context;
-        var migrator = historical.GetService<IMigrator>();
-        await migrator.MigrateAsync(previous);
-        await historical.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO person_status (id, code, name) VALUES (1, 'TEST', 'Prueba');
-            INSERT INTO person (id, id_card, first_name, first_last_name, person_status_id) VALUES (1, '1234567', 'Persona', 'Prueba', 1);
-            INSERT INTO training_module (id, name) VALUES (1, 'Módulo ficticio');
-            INSERT INTO training_module_session_status (id, code, name) VALUES (1, 'OPEN', 'Abierta');
-            INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id) VALUES (1, 1, 1);
-            INSERT INTO enrollment_source (id, code, name) VALUES (1, 'TEST', 'Prueba');
-            INSERT INTO training_module_enrollment (training_module_session_id, person_id, enrollment_source_id) VALUES (1, 1, 1);
-            """
-        );
-        await migrator.MigrateAsync();
-        Assert.Null((await historical.TrainingModuleEnrollments.SingleAsync()).RoverWithoutAccount);
     }
 
     [Fact]
@@ -300,7 +308,12 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     {
         using var response = await client.PostAsJsonAsync(
             Create,
-            new { schedules = new[] { Schedule() }, capacity }
+            new
+            {
+                instructor = TestInstructor.Common,
+                schedules = new[] { Schedule() },
+                capacity,
+            }
         );
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CalendarSessionDto>())!;

@@ -637,13 +637,12 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
             TrainingModuleSessionStatusId = open.Id,
             IsRegistrationOpen = true,
             Capacity = capacity,
-            QrToken = Guid.NewGuid(),
             Schedules =
             [
                 new TrainingModuleSchedule
                 {
                     PartNumber = 1,
-                    SessionDate = new DateOnly(2026, 12, 5),
+                    SessionDate = new DateOnly(2099, 12, 5),
                     StartTime = new TimeOnly(8, 30),
                     EndTime = new TimeOnly(12, 30),
                 },

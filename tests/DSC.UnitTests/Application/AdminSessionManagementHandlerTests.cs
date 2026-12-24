@@ -207,7 +207,6 @@ public class AdminSessionManagementHandlerTests
         db.TrainingModuleInstructors.Add(
             new TrainingModuleInstructor
             {
-                TrainingModuleSessionId = futureSession.Id,
                 TrainingModuleScheduleId = futureSchedule.Id,
                 InstructorType = InstructorType.Internal,
                 PersonId = seed.InstructorUser.PersonId,
@@ -350,7 +349,6 @@ public class AdminSessionManagementHandlerTests
         var existingSchedule = session.Schedules.Single();
         var existingInstructor = new TrainingModuleInstructor
         {
-            TrainingModuleSessionId = session.Id,
             TrainingModuleScheduleId = existingSchedule.Id,
             InstructorType = InstructorType.Internal,
             PersonId = seed.InstructorUser.PersonId,
@@ -383,7 +381,8 @@ public class AdminSessionManagementHandlerTests
                                 ExternalPhone: "70755511",
                                 ExternalInstitution: "ASB"
                             ),
-                            Id: existingSchedule.Id
+                            Id: existingSchedule.Id,
+                            Modality: "IN_PERSON"
                         ),
                         new WriteTrainingModuleScheduleDto(
                             new DateOnly(2026, 12, 7),
@@ -395,7 +394,8 @@ public class AdminSessionManagementHandlerTests
                                 "INTERNAL",
                                 UserId: seed.InstructorUser.Id,
                                 PersonId: seed.InstructorUser.PersonId
-                            )
+                            ),
+                            Modality: "IN_PERSON"
                         ),
                     ],
                     IsRegistrationOpen: false
@@ -443,7 +443,8 @@ public class AdminSessionManagementHandlerTests
                             ExternalName: "Lic. Patricia Gómez",
                             ExternalPhone: "70755511"
                         ),
-                        Id: updated.Schedules[0].Id
+                        Id: updated.Schedules[0].Id,
+                        Modality: "IN_PERSON"
                     ),
                 ])
                 {
@@ -500,23 +501,28 @@ public class AdminSessionManagementHandlerTests
         var updated = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 11, 29),
-                        new TimeOnly(8, 0),
-                        new TimeOnly(12, 0),
-                        PartNumber: 1,
-                        CustomLocation: "Detalle actualizado",
-                        Id: blocks[0].Id
-                    ),
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 6),
-                        new TimeOnly(9, 0),
-                        new TimeOnly(13, 0),
-                        PartNumber: 2,
-                        Id: blocks[1].Id
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 11, 29),
+                            new TimeOnly(8, 0),
+                            new TimeOnly(12, 0),
+                            PartNumber: 1,
+                            CustomLocation: "Detalle actualizado",
+                            Id: blocks[0].Id,
+                            Modality: "IN_PERSON"
+                        ),
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 6),
+                            new TimeOnly(9, 0),
+                            new TimeOnly(13, 0),
+                            PartNumber: 2,
+                            Id: blocks[1].Id,
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
             )
         );
         Assert.Equal(new DateOnly(2026, 12, 6), updated.Schedules[1].SessionDate);
@@ -526,22 +532,27 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 29),
-                            new TimeOnly(8, 0),
-                            new TimeOnly(12, 0),
-                            PartNumber: 1,
-                            Id: blocks[0].Id
-                        ),
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 30),
-                            new TimeOnly(9, 0),
-                            new TimeOnly(13, 0),
-                            PartNumber: 2,
-                            Id: blocks[1].Id
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 29),
+                                new TimeOnly(8, 0),
+                                new TimeOnly(12, 0),
+                                PartNumber: 1,
+                                Id: blocks[0].Id,
+                                Modality: "IN_PERSON"
+                            ),
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 30),
+                                new TimeOnly(9, 0),
+                                new TimeOnly(13, 0),
+                                PartNumber: 2,
+                                Id: blocks[1].Id,
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                 )
             )
         );
@@ -551,15 +562,19 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 11, 29),
-                            new TimeOnly(8, 0),
-                            new TimeOnly(12, 0),
-                            PartNumber: 1,
-                            Id: blocks[0].Id
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 11, 29),
+                                new TimeOnly(8, 0),
+                                new TimeOnly(12, 0),
+                                PartNumber: 1,
+                                Id: blocks[0].Id,
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                 )
             )
         );
@@ -613,13 +628,17 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30)
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                     {
                         Capacity = 1,
                     }
@@ -683,13 +702,17 @@ public class AdminSessionManagementHandlerTests
             updateHandler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 10),
-                            new TimeOnly(8, 0),
-                            new TimeOnly(12, 0)
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 10),
+                                new TimeOnly(8, 0),
+                                new TimeOnly(12, 0),
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                     {
                         Capacity = 20,
                     }
@@ -884,15 +907,19 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            FacilityId: seed.FacilityA.Id,
-                            Id: blockId
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                FacilityId: seed.FacilityA.Id,
+                                Id: blockId,
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                     {
                         Capacity = 26,
                     },
@@ -905,15 +932,19 @@ public class AdminSessionManagementHandlerTests
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
-                    new WriteTrainingModuleSessionDto([
-                        new WriteTrainingModuleScheduleDto(
-                            new DateOnly(2026, 12, 5),
-                            new TimeOnly(8, 30),
-                            new TimeOnly(12, 30),
-                            FacilityId: seed.FacilityA.Id,
-                            Id: blockId
-                        ),
-                    ])
+                    new WriteTrainingModuleSessionDto(
+                        [
+                            new WriteTrainingModuleScheduleDto(
+                                new DateOnly(2026, 12, 5),
+                                new TimeOnly(8, 30),
+                                new TimeOnly(12, 30),
+                                FacilityId: seed.FacilityA.Id,
+                                Id: blockId,
+                                Modality: "IN_PERSON"
+                            ),
+                        ],
+                        Instructor: TestInstructor.Common
+                    )
                     {
                         Capacity = null,
                     },
@@ -926,15 +957,19 @@ public class AdminSessionManagementHandlerTests
         var virtualUpdated = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
-                new WriteTrainingModuleSessionDto([
-                    new WriteTrainingModuleScheduleDto(
-                        new DateOnly(2026, 12, 5),
-                        new TimeOnly(8, 30),
-                        new TimeOnly(12, 30),
-                        CustomLocation: "Virtual",
-                        Id: blockId
-                    ),
-                ])
+                new WriteTrainingModuleSessionDto(
+                    [
+                        new WriteTrainingModuleScheduleDto(
+                            new DateOnly(2026, 12, 5),
+                            new TimeOnly(8, 30),
+                            new TimeOnly(12, 30),
+                            CustomLocation: "Virtual",
+                            Id: blockId,
+                            Modality: "IN_PERSON"
+                        ),
+                    ],
+                    Instructor: TestInstructor.Common
+                )
                 {
                     Capacity = null,
                 },

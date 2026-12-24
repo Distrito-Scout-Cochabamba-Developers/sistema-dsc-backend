@@ -44,3 +44,10 @@ public sealed class SessionFinishedException : EnrollmentConflictException
     public SessionFinishedException()
         : base("Esta programación ya finalizó.") { }
 }
+
+/// <summary>Ya se anotó asistencia de alguna sesión: la lista de inscritos no puede cambiar.</summary>
+public sealed class EnrollmentAttendanceRecordedException : EnrollmentConflictException
+{
+    public EnrollmentAttendanceRecordedException()
+        : base("No se permiten inscripciones cuando ya se anotó asistencia en la programación.") { }
+}

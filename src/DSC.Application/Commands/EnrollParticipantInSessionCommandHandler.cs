@@ -13,8 +13,7 @@ public record class EnrollParticipantInSessionCommand(
     long PersonId,
     string EnrollmentSourceCode,
     string EnrollmentSourceName,
-    long? RegisteredByUserId,
-    bool RoverWithoutAccount
+    long? RegisteredByUserId
 );
 
 /// <summary>
@@ -41,8 +40,7 @@ public class EnrollParticipantInSessionCommandHandler(
                         command.PersonId,
                         command.EnrollmentSourceCode,
                         command.EnrollmentSourceName,
-                        command.RegisteredByUserId,
-                        command.RoverWithoutAccount
+                        command.RegisteredByUserId
                     ),
                     token
                 ),

@@ -224,6 +224,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new object[]
                 {
                     new
@@ -231,6 +232,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         partNumber = 1,
                         instructor = new { type = "INTERNAL", userId = activeLeader.Id },
                     },
@@ -239,6 +241,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         sessionDate = "2026-12-06",
                         startTime = "14:00:00",
                         endTime = "18:00:00",
+                        modality = "IN_PERSON",
                         partNumber = 2,
                         instructor = new
                         {
@@ -282,6 +285,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -289,6 +293,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         instructor = new { type = "INTERNAL", userId = inactiveUser.Id },
                     },
                 },
@@ -300,6 +305,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -307,6 +313,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         instructor = new { type = "INTERNAL", personId = roverWithoutAccount.Id },
                     },
                 },
@@ -318,6 +325,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
             CreateSessionUrl,
             new
             {
+                instructor = TestInstructor.Common,
                 schedules = new[]
                 {
                     new
@@ -325,6 +333,7 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
                         sessionDate = "2026-12-05",
                         startTime = "08:30:00",
                         endTime = "12:30:00",
+                        modality = "IN_PERSON",
                         instructor = new
                         {
                             type = "EXTERNAL",
@@ -362,6 +371,8 @@ public class TrainingInstructorHttpTests(RequirementsPostgres postgres) : IAsync
             INSERT INTO training_module_session_status (id, code, name) VALUES (99, 'PLANNED_HIST', 'Planificada') ON CONFLICT DO NOTHING;
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
             VALUES (99, 99, (SELECT id FROM training_module_session_status LIMIT 1));
+            INSERT INTO training_module_schedule (training_module_session_id, session_date, start_time, end_time)
+            VALUES (99, '2026-12-05', '09:00', '12:00');
             INSERT INTO training_module_instructor (training_module_session_id, person_id)
             VALUES (99, 99);
             """

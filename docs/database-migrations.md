@@ -2,6 +2,26 @@
 
 Un solo `ScoutDbContext` y un solo `__EFMigrationsHistory`. No se reemplaza la migración inicial histórica ni se modifica el arranque de la aplicación.
 
+## Correcciones del modelo de formación
+
+`20261224055747_CorrectTrainingModel` retira de una vez el modelo antiguo de asistencia y lleva a PostgreSQL reglas que solo validaba el dominio.
+
+**Elimina** la tabla `ModuleAttendances`, `training_module_enrollment.attended`, `attendance_registered_at` y `rover_without_account`, `training_module_session.qr_token`, `training_module_instructor.training_module_session_id`, `voluntary_module_use.id`, `person_id` y `granted_level_id`, y el origen `QR_CODE` si nadie lo usa. Las presencias por módulo de `ModuleAttendances` y `attended` **no se conservan**: no identifican la sesión.
+
+**Añade**
+
+- `training_module_enrollment.had_account` y CHECK de `formation_condition` en inscripción y persona.
+- En `training_module_schedule`: `modality`, `status` y quién, cuándo y por qué se canceló. `training_module_instructor` pertenece siempre a una sesión.
+- `training_module_session_id` en `attendance_list` y su detalle, con claves compuestas: sesión, lista e inscripción son de la misma programación.
+- `file_observation.submission_id`, con claves compuestas: la observación es de un archivo del envío revisado.
+- `level_confirmation`: envío aprobado, cuadernillo y nivel otorgado de cada confirmación. `voluntary_module_use` cuelga de ella y de su `presented_module`. Quién y cuándo están en el cierre del cuadernillo.
+- `ck_submission_first_not_approved`, `ux_submission_booklet_under_review` y `ck_booklet_closure`.
+- Disparadores diferidos `tr_*_integrity` (función `check_submission_integrity`): al confirmar la transacción, todo envío terminado tiene revisión, todo observado tiene una observación y todo tercer envío, y solo él, tiene su cotejo. En una carga directa hay que insertar esas filas en la misma transacción.
+
+**Datos existentes.** Rellena solo lo demostrable: `had_account` según las cuentas anteriores a la inscripción, el disertante general en las sesiones que no tenían el suyo, la modalidad virtual cuando la ubicación era un enlace sin sede, y cada confirmación con el nivel vigente al cerrar el cuadernillo. Si hay envíos sin revisión o cotejo, primeros envíos aprobados o confirmaciones sin respaldo, **se detiene sin cambiar nada** y dice cuántos son. Las semillas de prueba anteriores a esta migración caen en ese caso: recrea la base local con `npm run db:reset`.
+
+`dbcontext script` no reproduce los disparadores; una base nueva se crea con la cadena completa de migraciones. Rollback: recrea las estructuras antiguas vacías (salvo los usos de voluntarios, que se derivan) y pierde cancelaciones por sesión, modalidades y el vínculo exacto de las confirmaciones; respaldar antes.
+
 ## Revisión de envíos (#290)
 
 `20261223133107_AddSubmissionReview` crea `submission_review` (una por envío y versión, con revisor y fecha UTC en que terminó; el resultado es `submission.status`) y `file_observation` (texto de hasta 4000 caracteres, no vacío, uno por archivo de envío). Los índices únicos sobre `submission_id` y `submission_file_id` impiden dos revisiones del mismo envío y dos observaciones del mismo archivo. Todas las FK son `RESTRICT`. Es aditiva. Rollback: elimina ambas tablas con las observaciones, por lo que deben respaldarse antes.

@@ -179,7 +179,7 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
         await WaitForBlockedAsync(1);
         // Lo que dejan guardado una revisión o una reasignación hechas con el cuadernillo bloqueado.
         if (reviewed)
-            await other.Database.ExecuteSqlAsync($"UPDATE submission SET status = 'OBSERVED'");
+            await ObserveSubmissionsAsync(other, Hugo);
         else
             await other.Database.ExecuteSqlAsync(
                 $"UPDATE review_assignment SET reviewer_person_id = {Iris}"

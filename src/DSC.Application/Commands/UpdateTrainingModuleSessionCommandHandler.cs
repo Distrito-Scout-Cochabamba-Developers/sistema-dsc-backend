@@ -54,9 +54,7 @@ public class UpdateTrainingModuleSessionCommandHandler(
 
         var incomingSchedules = command.Body.Schedules;
         if (incomingSchedules is null || incomingSchedules.Count == 0)
-            throw new RequestValidationException(
-                "La programación debe tener al menos un bloque de horario."
-            );
+            throw new RequestValidationException("La programación debe tener al menos una sesión.");
 
         var existingById = session.Schedules.ToDictionary(item => item.Id);
         var matchedSchedules =
@@ -75,6 +73,11 @@ public class UpdateTrainingModuleSessionCommandHandler(
                         $"El bloque de horario '{block.Id.Value}' no pertenece a la programación."
                     );
 
+                if (existing.IsCancelled)
+                    throw new InvalidOperationException(
+                        "No se puede modificar una sesión cancelada."
+                    );
+
                 if (!claimedIds.Add(existing.Id))
                     throw new RequestValidationException(
                         "Los bloques de horario no pueden repetir el mismo identificador."
@@ -83,7 +86,8 @@ public class UpdateTrainingModuleSessionCommandHandler(
             else
             {
                 existing = session.Schedules.FirstOrDefault(item =>
-                    !claimedIds.Contains(item.Id)
+                    !item.IsCancelled
+                    && !claimedIds.Contains(item.Id)
                     && item.PartNumber == block.PartNumber
                     && item.SessionDate == block.SessionDate
                     && item.StartTime == block.StartTime
@@ -140,33 +144,18 @@ public class UpdateTrainingModuleSessionCommandHandler(
         var syncSpecs = new List<TrainingModuleSession.ScheduleSyncSpec>(matchedSchedules.Count);
         foreach (var (block, existing) in matchedSchedules)
         {
-            var instructorDto = block.Instructor ?? command.Body.Instructor;
-            var instructorSpec = instructorDto is null
-                ? null
-                : await TrainingModuleSessionWriter.ResolveInstructorAsync(
-                    sessionRepository,
-                    instructorDto,
-                    validatedUsersByKey,
-                    cancellationToken
-                );
-
-            syncSpecs.Add(
-                new TrainingModuleSession.ScheduleSyncSpec(
-                    existing,
-                    block.SessionDate,
-                    block.StartTime,
-                    block.EndTime,
-                    block.FacilityId,
-                    TrainingModuleSessionWriter.NormalizeOptionalText(block.CustomLocation),
-                    block.PartNumber,
-                    TrainingModuleSessionWriter.NormalizeOptionalText(block.PartTitle),
-                    instructorSpec
-                )
+            var instructor = await TrainingModuleSessionWriter.ResolveScheduleInstructorAsync(
+                sessionRepository,
+                block,
+                command.Body.Instructor,
+                validatedUsersByKey,
+                cancellationToken
             );
+            syncSpecs.Add(TrainingModuleSessionWriter.ToSpec(block, existing, instructor));
         }
 
         var changesScheduleStructure =
-            matchedSchedules.Count != session.Schedules.Count
+            matchedSchedules.Count != session.Schedules.Count(item => !item.IsCancelled)
             || matchedSchedules.Any(item =>
                 item.Existing is null
                 || item.Existing.SessionDate != item.Dto.SessionDate

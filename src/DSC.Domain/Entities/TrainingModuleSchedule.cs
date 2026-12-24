@@ -1,10 +1,15 @@
+using DSC.Domain.Enums;
+using DSC.Domain.Exceptions;
+
 namespace DSC.Domain.Entities;
 
 /// <summary>
-/// Horario, fecha y locación/ambiente (Facility) asignado al dictado del módulo de formación.
+/// Sesión de una programación, con horario, modalidad, estado y disertante propios.
 /// </summary>
 public class TrainingModuleSchedule
 {
+    public const int CancellationReasonMaxLength = 255;
+
     public long Id { get; set; }
     public long TrainingModuleSessionId { get; set; }
     public long? FacilityId { get; set; }
@@ -14,9 +19,45 @@ public class TrainingModuleSchedule
     public DateOnly SessionDate { get; set; }
     public TimeOnly StartTime { get; set; }
     public TimeOnly EndTime { get; set; }
+    public SessionModality Modality { get; set; } = SessionModality.InPerson;
+    public TrainingSessionStatus Status { get; private set; } = TrainingSessionStatus.Scheduled;
+    public DateTime? CancelledAt { get; private set; }
+    public long? CancelledByUserId { get; private set; }
+    public string? CancellationReason { get; private set; }
+
+    /// <summary>Solo la cancelación propia; ver <see cref="IsEffectivelyCancelled"/>.</summary>
+    public bool IsCancelled => Status == TrainingSessionStatus.Cancelled;
+
+    /// <summary>Cancelada por sí misma o con toda su programación.</summary>
+    public bool IsEffectivelyCancelled => IsCancelled || Session.IsCancelled;
 
     // Navegación
     public TrainingModuleSession Session { get; set; } = null!;
     public Facility? Facility { get; set; }
     public TrainingModuleInstructor? Instructor { get; set; }
+    public AttendanceList? AttendanceList { get; set; }
+    public User? CancelledByUser { get; set; }
+
+    /// <exception cref="InvalidOperationException">Ya estaba cancelada o tiene asistencia anotada: 409.</exception>
+    internal void Cancel(DateTimeOffset utcNow, long cancelledByUserId, string? reason)
+    {
+        if (IsCancelled)
+            throw new InvalidOperationException("La sesión ya fue cancelada.");
+        // Una lista anotada prueba que la sesión se realizó: cancelarla descartaría esa evidencia.
+        if (AttendanceList is not null)
+            throw new InvalidOperationException(
+                "No se puede cancelar una sesión con asistencia anotada."
+            );
+
+        var trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (trimmed is { Length: > CancellationReasonMaxLength })
+            throw new RequestValidationException(
+                $"El motivo de cancelación no puede superar los {CancellationReasonMaxLength} caracteres."
+            );
+
+        Status = TrainingSessionStatus.Cancelled;
+        CancelledAt = utcNow.UtcDateTime;
+        CancelledByUserId = cancelledByUserId;
+        CancellationReason = trimmed;
+    }
 }

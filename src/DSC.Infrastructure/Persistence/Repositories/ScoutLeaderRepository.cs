@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -10,11 +11,8 @@ namespace DSC.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepository
 {
-    public Task LockCiAsync(
-        string ciNumber,
-        CancellationToken cancellationToken,
-        bool required = true
-    ) => PersonCiLock.AcquireAsync(dbContext, ciNumber, required, cancellationToken);
+    public Task LockCiAsync(string ciNumber, CancellationToken cancellationToken) =>
+        PersonCiLock.AcquireAsync(dbContext, ciNumber, required: true, cancellationToken);
 
     public Task<bool> LeaderExistsAsync(long personId, CancellationToken cancellationToken) =>
         dbContext.ScoutLeaders.AnyAsync(x => x.PersonId == personId, cancellationToken);
@@ -28,9 +26,6 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
                 )
                 .ToListAsync(cancellationToken);
     }
-
-    public Task<PersonCatalogIds> GetPersonCatalogIdsAsync(CancellationToken cancellationToken) =>
-        PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
 
     public async Task<Person> CreateSecretariatLeaderAsync(
         string ci,
@@ -52,7 +47,7 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
             FirstName = firstName,
             FirstLastName = lastName,
             PersonStatusId = catalogs.ActiveStatusId,
-            FormationCondition = "LEADER",
+            FormationCondition = FormationConditionCodes.Leader,
             ScoutLeader = new ScoutLeader(),
             ContactMechanisms =
             [
@@ -109,18 +104,6 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
             .Select(p => p.IdCardExtension)
             .ToListAsync(cancellationToken);
 
-    public async Task<Person?> GetByCiNumberAsync(
-        string ciNumber,
-        CancellationToken cancellationToken
-    )
-    {
-        var trimmed = ciNumber.Trim();
-        return await dbContext
-            .Persons.Include(p => p.ContactMechanisms)
-            .Include(p => p.ScoutLeader)
-            .FirstOrDefaultAsync(x => x.IdCard == trimmed, cancellationToken);
-    }
-
     public async Task<Person?> GetByIdAsync(long id, CancellationToken cancellationToken)
     {
         return await dbContext
@@ -148,17 +131,5 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
             dbContext.Entry(person).State = EntityState.Detached;
             throw new PersonCiConflictException();
         }
-    }
-
-    public async Task UpdateAsync(Person person, CancellationToken cancellationToken)
-    {
-        var tracked = dbContext.Persons.Local.FirstOrDefault(x => x.Id == person.Id);
-        if (tracked != null && !ReferenceEquals(tracked, person))
-        {
-            dbContext.Entry(tracked).State = EntityState.Detached;
-        }
-
-        dbContext.Persons.Update(person);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

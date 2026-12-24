@@ -1,4 +1,5 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -28,7 +29,14 @@ public class TrainingModuleEnrollmentConfiguration
 {
     public void Configure(EntityTypeBuilder<TrainingModuleEnrollment> builder)
     {
-        builder.ToTable("training_module_enrollment");
+        builder.ToTable(
+            "training_module_enrollment",
+            table =>
+                table.HasCheckConstraint(
+                    "ck_training_module_enrollment_formation_condition",
+                    $"formation_condition IN ('{FormationConditionCodes.Rover}','{FormationConditionCodes.Leader}')"
+                )
+        );
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -40,7 +48,7 @@ public class TrainingModuleEnrollmentConfiguration
 
         builder.Property(x => x.PersonId).HasColumnName("person_id").IsRequired();
 
-        builder.Property(x => x.RoverWithoutAccount).HasColumnName("rover_without_account");
+        builder.Property(x => x.HadAccount).HasColumnName("had_account").IsRequired();
         builder
             .Property(x => x.FormationCondition)
             .HasColumnName("formation_condition")
@@ -50,14 +58,6 @@ public class TrainingModuleEnrollmentConfiguration
             .Property(x => x.EnrollmentSourceId)
             .HasColumnName("enrollment_source_id")
             .IsRequired();
-
-        builder
-            .Property(x => x.Attended)
-            .HasColumnName("attended")
-            .HasDefaultValue(false)
-            .IsRequired();
-
-        builder.Property(x => x.AttendanceRegisteredAt).HasColumnName("attendance_registered_at");
 
         builder.Property(x => x.RegisteredByUserId).HasColumnName("registered_by_user_id");
 
@@ -74,6 +74,9 @@ public class TrainingModuleEnrollmentConfiguration
             .IsRequired();
 
         builder.HasIndex(x => new { x.TrainingModuleSessionId, x.PersonId }).IsUnique();
+
+        // Destino de la clave compuesta de las entradas de asistencia.
+        builder.HasAlternateKey(x => new { x.Id, x.TrainingModuleSessionId });
 
         builder
             .HasOne(x => x.Session)

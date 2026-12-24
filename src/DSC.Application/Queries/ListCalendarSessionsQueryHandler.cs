@@ -8,7 +8,8 @@ public record class ListCalendarSessionsQuery(DateOnly? From = null, DateOnly? T
 
 public class ListCalendarSessionsQueryHandler(
     ITrainingModuleSessionRepository sessionRepository,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    TimeProvider clock
 )
 {
     public async Task<IReadOnlyList<CalendarSessionDto>> HandleAsync(
@@ -22,8 +23,9 @@ public class ListCalendarSessionsQueryHandler(
             cancellationToken
         );
 
+        var utcNow = clock.GetUtcNow();
         return sessions
-            .Select(session => CalendarSessionMapping.ToDto(session, currentUser.PersonId))
+            .Select(session => CalendarSessionMapping.ToDto(session, currentUser.PersonId, utcNow))
             .OrderBy(session => session.StartsAt)
             .ToArray();
     }
