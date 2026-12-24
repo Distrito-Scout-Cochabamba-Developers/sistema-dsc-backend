@@ -1,6 +1,6 @@
-# Formación DSC
+# Formación y especialidades scout
 
-Vocabulario del esquema de formación de dirigentes.
+Vocabulario de la formación de dirigentes y de las especialidades del Programa de Jóvenes.
 
 ## Language
 
@@ -208,6 +208,42 @@ _Avoid_: Trayectoria.
 **Rama actual**:
 Rama del único registro principal vigente del historial de un dirigente; puede haber otros vigentes no principales. Los registros cerrados son las ramas que lideró.
 _Avoid_: Rama principal (sin vigencia), última rama.
+
+## Especialidades del Programa de Jóvenes
+
+**Catálogo de especialidades**:
+Colección pública de especialidades oficiales de la Asociación de Scouts de Bolivia, organizada por **Rama** y **Categoría**.
+
+**Categoría**:
+Agrupación temática de especialidades según la clasificación oficial de una **Rama**. Su nombre y las especialidades que incluye pueden variar entre ramas.
+
+**Especialidad**:
+Conjunto de conocimientos y habilidades que un beneficiario desarrolla en un área de interés. Pertenece a una sola **Rama** y a una sola **Categoría** de esa rama, aunque exista otra especialidad con el mismo nombre en otra rama.
+_Avoid_: Competencia como sinónimo de especialidad en Lobatos y Exploradores.
+
+**Ficha de especialidad**:
+Descripción de una **Especialidad** de una **Rama** concreta, con su nombre, **Categoría**, **Insignia de especialidad** y requisitos.
+
+**Palabra clave de especialidad**:
+Palabra o expresión cotidiana que relaciona un interés del beneficiario con una **Especialidad**, aunque no figure en su nombre. Por ejemplo, «nudos» para Cabuyería.
+
+**Especialidad relacionada**:
+Otra **Especialidad** de la misma **Rama** que comparte una **Categoría** o intereses con la que se está consultando.
+
+**Insignia de especialidad**:
+Distintivo que representa una **Especialidad** obtenida por un beneficiario.
+
+**Requisito**:
+Condición, actividad o conocimiento que el manual oficial establece para obtener una **Especialidad**.
+
+**Marca personal**:
+Indicación del beneficiario de que considera cumplido un **Requisito**. Por sí sola no acredita el cumplimiento del requisito ni la obtención de la **Especialidad**.
+
+**Progreso personal**:
+Cantidad de requisitos con **Marca personal** respecto del total vigente de una **Especialidad**. «En progreso» indica que hay algunos marcados y otros pendientes; «Todos marcados» indica que se marcaron todos, sin implicar aprobación oficial.
+
+**Prerrequisito**:
+**Requisito** que exige haber obtenido otra **Especialidad**. Por ejemplo, en Lobatos se debe obtener Cabuyería antes de obtener Pionerías.
 
 ## Historial formativo
 
