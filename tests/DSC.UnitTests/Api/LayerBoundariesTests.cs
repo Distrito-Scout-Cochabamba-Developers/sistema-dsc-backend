@@ -12,7 +12,7 @@ public class LayerBoundariesTests
         var infrastructure = typeof(DependencyInjection).Assembly;
 
         var violations =
-            from type in typeof(HealthController).Assembly.GetTypes()
+            from type in typeof(CalendarController).Assembly.GetTypes()
             from method in type.GetConstructors(All)
                 .Concat<MethodBase>(type.GetMethods(All).Where(method => method.IsPublic))
             from parameter in method.GetParameters()

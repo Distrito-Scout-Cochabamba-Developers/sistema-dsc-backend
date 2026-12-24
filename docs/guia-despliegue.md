@@ -278,8 +278,6 @@ Estas fueron las verificaciones reales de la publicación inicial.
 | Comprobación | Resultado obtenido |
 | --- | --- |
 | Frontend y API por HTTPS | Certificados válidos |
-| `GET /api/health` | HTTP 200 y conexión a PostgreSQL confirmada |
-| `GET /api/health/db-check` | HTTP 200 |
 | `GET /api/v1/auth/me` sin iniciar sesión | HTTP 401 |
 | Preflight desde el origen de Pages | HTTP 204 y origen permitido exacto |
 | Login con la cuenta ficticia | HTTP 200 y JWT emitido |
@@ -289,11 +287,11 @@ Estas fueron las verificaciones reales de la publicación inicial.
 Para repetir las comprobaciones básicas en Windows puedes consultar únicamente los códigos HTTP.
 
 ```powershell
-curl.exe --silent --show-error --output NUL --write-out "HTTP %{http_code}\n" https://dsc-api-pruebas.runasp.net/api/health
+curl.exe --silent --show-error --output NUL --write-out "HTTP %{http_code}\n" https://dsc-api-pruebas.runasp.net/api/v1/calendar/sessions
 curl.exe --silent --show-error --output NUL --write-out "HTTP %{http_code}\n" https://dsc-api-pruebas.runasp.net/api/v1/auth/me
 ```
 
-Los resultados esperados son 200 para salud y 401 para `/me` sin token.
+Los resultados esperados son 200 para el calendario, que confirma la conexión con PostgreSQL, y 401 para `/me` sin token.
 
 Para revisar CORS puedes consultar las cabeceras del preflight.
 
