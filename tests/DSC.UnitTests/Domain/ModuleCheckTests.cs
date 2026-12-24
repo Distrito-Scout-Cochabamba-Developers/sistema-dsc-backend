@@ -36,6 +36,30 @@ public class ModuleCheckTests
     }
 
     [Theory]
+    [InlineData(2, 10, true)]
+    [InlineData(3, 9, true)]
+    [InlineData(4, 8, true)]
+    [InlineData(1, 11, false)]
+    [InlineData(2, 9, false)]
+    [InlineData(4, 7, false)]
+    public void ExtraMandatoryModulesReplaceVoluntaryOnesInTheTotal(
+        int mandatory,
+        int voluntary,
+        bool meets
+    )
+    {
+        var level = Level(ImI_II, mandatory: [1, 2, 3, 4], minimum: 2, total: 12);
+        var ids = Enumerable.Range(1, mandatory).Concat(Enumerable.Range(5, voluntary));
+
+        var check = ModuleCheck.Calculate(level, ids.Select(id => Module(id)), AsOf);
+
+        Assert.Equal(
+            (mandatory, mandatory + voluntary, meets),
+            (check.MandatoryCount, check.TotalCount, check.MeetsRequirement)
+        );
+    }
+
+    [Theory]
     [InlineData("2024-12-05", true)]
     [InlineData("2024-12-04", false)]
     public void Scenario3_AModuleOfMoreThanTwoYearsIsNotPresentable(string approval, bool listed)
@@ -134,15 +158,20 @@ public class ModuleCheckTests
         params TrainingLevelId[] used
     ) => new(id, $"Módulo {id}", DateOnly.Parse(approval), [Line], used);
 
-    /// <summary>Exige 3 módulos, con todos los obligatorios de la lista.</summary>
-    private static TrainingLevel Level(TrainingLevelId id, long[] mandatory)
+    /// <param name="minimum">Por defecto, todos los obligatorios de la lista.</param>
+    private static TrainingLevel Level(
+        TrainingLevelId id,
+        long[] mandatory,
+        int? minimum = null,
+        int total = 3
+    )
     {
         var level = new TrainingLevel(id, $"L{id.Value}", "Nivel", Line);
         level.Requirements.Add(
             TrainingLevelRequirement.Create(
                 id,
-                3,
-                mandatory.Length,
+                total,
+                minimum ?? mandatory.Length,
                 [.. mandatory.Select(m => new TrainingModule { Id = m, Name = $"Módulo {m}" })]
             )
         );
