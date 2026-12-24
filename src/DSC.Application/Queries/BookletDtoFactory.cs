@@ -48,17 +48,14 @@ public class BookletDtoFactory(ILeaderBranchQuery branches, KeyDateRules rules, 
             booklet.StartedAt,
             booklet.Branch is { } branch ? new BranchDto(branch.Code, branch.Name) : null,
             leaderCurrentBranch,
-            BranchUpdatePending: booklet.RejectedBranch is { } rejected
-                && rejected.Code == leaderCurrentBranch?.Code,
+            BranchUpdatePending: booklet.IsBranchUpdatePending(leaderCurrentBranch?.Code),
             advisory is null ? null : AdvisoryDto.From(advisory),
             booklet.CurrentReviewAssignment is { } review
                 ? PersonRefDto.From(review.Reviewer)
                 : null,
             DeadlineRules(levelCode, booklet.Branch?.Code ?? leaderCurrentBranch?.Code),
             KeyDates(booklet),
-            booklet.NextSubmission is { } next
-                ? new NextSubmissionDto(next.Number, next.Version, Available: true)
-                : null,
+            NextSubmissionDto.From(booklet.NextSubmission),
             booklet
                 .Submissions.OrderBy(x => x.Number)
                 .ThenBy(x => x.Version)

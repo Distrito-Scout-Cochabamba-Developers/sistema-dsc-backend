@@ -65,6 +65,8 @@ public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
         CancellationToken cancellationToken = default
     ) =>
         await WithDetails()
+            .Include(x => x.Booklet)
+                .ThenInclude(b => b.Submissions)
             .AsNoTracking()
             .Where(x => x.AdvisorPersonId == advisorPersonId)
             .OrderByDescending(x => x.RequestedAt)

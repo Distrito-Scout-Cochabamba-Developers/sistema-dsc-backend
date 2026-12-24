@@ -21,12 +21,14 @@ public class AdvisoriesController(
     [HttpGet("v1/me/advisories")]
     [EndpointSummary("Lista las solicitudes de asesoría y los vínculos en los que soy el asesor")]
     [EndpointDescription(
-        "Requiere JWT con personId. Incluye todos los estados; la solicitud más reciente primero."
+        "Requiere JWT con personId. Incluye todos los estados; la solicitud más reciente primero. `nextSubmission` es "
+            + "el envío que puedo hacer ahora; es null si el vínculo no está ACCEPTED, el cuadernillo no está "
+            + "IN_PROGRESS, hay un envío en revisión o el dirigente debe registrar o actualizar su rama."
     )]
-    [ProducesResponseType(typeof(IReadOnlyList<AdvisoryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<MyAdvisoryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<AdvisoryDto>>> ListMine(
+    public async Task<ActionResult<IReadOnlyList<MyAdvisoryDto>>> ListMine(
         CancellationToken cancellationToken
     )
     {
