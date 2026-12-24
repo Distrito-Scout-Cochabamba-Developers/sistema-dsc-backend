@@ -306,10 +306,10 @@ public class AdminCatalogHandlerTests
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             new UpdateTrainingModuleCommandHandler(
-            repository,
-            lines,
-            new TrainingLevelRepository(db)
-        ).HandleAsync(
+                repository,
+                lines,
+                new TrainingLevelRepository(db)
+            ).HandleAsync(
                 new UpdateTrainingModuleCommand(
                     created.Id,
                     new WriteTrainingModuleDto("Modificado", "Modificada", ["AE", "ZZ"])
