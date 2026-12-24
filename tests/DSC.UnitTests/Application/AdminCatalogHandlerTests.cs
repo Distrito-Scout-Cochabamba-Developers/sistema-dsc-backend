@@ -126,7 +126,8 @@ public class AdminCatalogHandlerTests
 
         var handler = new UpdateTrainingModuleCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingLineRepository(db)
+            new TrainingLineRepository(db),
+            new TrainingLevelRepository(db)
         );
 
         var result = await handler.HandleAsync(
@@ -153,7 +154,8 @@ public class AdminCatalogHandlerTests
         await SeedLineAsync(db);
         var handler = new UpdateTrainingModuleCommandHandler(
             new TrainingModuleRepository(db),
-            new TrainingLineRepository(db)
+            new TrainingLineRepository(db),
+            new TrainingLevelRepository(db)
         );
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
@@ -267,7 +269,11 @@ public class AdminCatalogHandlerTests
         );
         db.ChangeTracker.Clear();
 
-        var result = await new UpdateTrainingModuleCommandHandler(repository, lines).HandleAsync(
+        var result = await new UpdateTrainingModuleCommandHandler(
+            repository,
+            lines,
+            new TrainingLevelRepository(db)
+        ).HandleAsync(
             new UpdateTrainingModuleCommand(
                 created.Id,
                 new WriteTrainingModuleDto("Compartido", null, ["AE", "PJ"])
@@ -299,7 +305,11 @@ public class AdminCatalogHandlerTests
         var originalLink = Assert.Single(tracked.ModuleLines);
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-            new UpdateTrainingModuleCommandHandler(repository, lines).HandleAsync(
+            new UpdateTrainingModuleCommandHandler(
+            repository,
+            lines,
+            new TrainingLevelRepository(db)
+        ).HandleAsync(
                 new UpdateTrainingModuleCommand(
                     created.Id,
                     new WriteTrainingModuleDto("Modificado", "Modificada", ["AE", "ZZ"])
