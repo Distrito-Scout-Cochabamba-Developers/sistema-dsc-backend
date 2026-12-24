@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<ITrainingModuleRepository, TrainingModuleRepository>();
         services.AddScoped<ITrainingModuleSessionRepository, TrainingModuleSessionRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IDatabaseHealthQuery, DatabaseHealthQuery>();
         services.AddScoped<ITrainingLineRepository, TrainingLineRepository>();
         services.AddScoped<ITrainingLevelRepository, TrainingLevelRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

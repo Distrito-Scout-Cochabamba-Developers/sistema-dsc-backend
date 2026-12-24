@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace DSC.Application.DTOs;
 
 /// <summary>
@@ -50,8 +48,5 @@ public record class WriteTrainingModuleSessionDto(
         }
     }
 
-    [JsonIgnore]
     internal bool HasCapacity { get; private init; }
 }
-
-public record class ExpandTrainingModuleSessionCapacityDto([property: JsonRequired] int? Capacity);
