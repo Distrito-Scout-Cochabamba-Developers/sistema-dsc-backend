@@ -15,17 +15,21 @@ public interface ITrainingHistoryReadModel
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Nivel vigente en que se usó cada módulo voluntario; si son varios, el último confirmado.</summary>
-    Task<IReadOnlyDictionary<long, VoluntaryModuleUseRow>> ListUsesAsync(
+    /// <summary>
+    /// Voluntarios usados en niveles vigentes o reservados por el último tercer envío de un cuadernillo activo.
+    /// </summary>
+    Task<IReadOnlyList<VoluntaryModuleCommitment>> ListCommitmentsAsync(
         long personId,
         CancellationToken cancellationToken = default
     );
 }
 
-public sealed record VoluntaryModuleUseRow(
+/// <param name="ConfirmedOn">Fecha de la confirmación de nivel; null si el módulo solo está reservado.</param>
+public sealed record VoluntaryModuleCommitment(
+    long ModuleId,
     TrainingLevelId LevelId,
     string LevelCode,
-    DateOnly ConfirmedOn
+    DateOnly? ConfirmedOn
 );
 
 public sealed record TrainingHistoryModuleRow(

@@ -51,7 +51,8 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         long ModuleId,
         bool Approved,
         bool PresentableToday,
-        UseItem? UsedInLevel
+        UseItem? UsedInLevel,
+        string? ReservedForLevelCode
     );
 
     private sealed record History(LevelItem[] Levels, HistoryModule[] Modules);
@@ -167,6 +168,58 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
             (await HistoryAsync(ana)).Modules,
             m => Assert.True(m is { PresentableToday: true, UsedInLevel: null })
         );
+    }
+
+    [Fact]
+    public async Task TheHistoryFollowsAReservedVoluntaryModuleUntilItsLevelIsWithdrawn()
+    {
+        await ApproveAsync(Recent, Legal, Tierra, Equipos);
+        await ApproveAsync("2026-01-01", Tierra);
+        var first = await ReadyForThirdAsync();
+        await ReviewedAsync(await ThirdAsync(first.Id, 1, Legal, Tierra));
+        var second = await AnotherReadyForThirdAsync();
+        Assert.Equal("IM III", second.LevelCode);
+
+        await AssertPresentableAsync(second.Id, Legal, Equipos);
+        await AssertHistoryAsync(Tierra, 2, presentable: false, reservedFor: "IM I-II");
+        await AssertHistoryAsync(Equipos, 1, presentable: true);
+        await AssertHistoryAsync(Legal, 1, presentable: true);
+
+        var resent = await ThirdAsync(first.Id, 2, Legal, Equipos);
+
+        await AssertPresentableAsync(second.Id, Legal, Tierra);
+        await AssertHistoryAsync(Tierra, 2, presentable: true);
+        await AssertHistoryAsync(Equipos, 1, presentable: false, reservedFor: "IM I-II");
+
+        await ReviewedAsync(resent, "APPROVED");
+        await ConfirmedAsync(first.Id);
+
+        await AssertPresentableAsync(second.Id, Legal, Tierra);
+        await AssertHistoryAsync(Tierra, 2, presentable: true);
+        await AssertHistoryAsync(Equipos, 1, presentable: false, usedIn: "IM I-II");
+
+        await WithdrawLevelsAsync();
+
+        await AssertPresentableAsync(second.Id, Legal, Tierra, Equipos);
+        await AssertHistoryAsync(Equipos, 1, presentable: true);
+    }
+
+    [Fact]
+    public async Task ClosingABookletAsNotApprovedFreesItsReservedModulesInTheHistory()
+    {
+        await ApproveAsync(Recent, Tierra);
+        var booklet = await ReadyForThirdAsync();
+        await ThirdAsync(booklet.Id, 1, Tierra);
+        await AssertHistoryAsync(Tierra, 1, presentable: false, reservedFor: "IM I-II");
+
+        AsManager();
+        using var closed = await client.PostAsJsonAsync(
+            $"{Booklets}/{booklet.Id}/not-approved",
+            new { reason = "La práctica no concluyó." }
+        );
+
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        await AssertHistoryAsync(Tierra, 1, presentable: true);
     }
 
     [Fact]
@@ -460,6 +513,24 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
     {
         Authenticate(personId);
         return await GetAsync<History>("/api/v1/me/training-history");
+    }
+
+    /// <summary>Comprueba todas las apariciones de un módulo en el historial de Ana.</summary>
+    private async Task AssertHistoryAsync(
+        long moduleId,
+        int appearances,
+        bool presentable,
+        string? reservedFor = null,
+        string? usedIn = null
+    )
+    {
+        var entries = (await HistoryAsync(ana)).Modules.Where(m => m.ModuleId == moduleId);
+        Assert.Equal(
+            Enumerable.Repeat((presentable, reservedFor, usedIn), appearances),
+            entries.Select(m =>
+                (m.PresentableToday, m.ReservedForLevelCode, m.UsedInLevel?.LevelCode)
+            )
+        );
     }
 
     private async Task AssertNothingConfirmedAsync(long[] bookletIds)
