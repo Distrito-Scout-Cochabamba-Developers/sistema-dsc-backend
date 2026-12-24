@@ -31,9 +31,11 @@ public sealed record TrackingOptionsDto(
     IReadOnlyList<PersonRefDto> Reviewers
 );
 
+/// <param name="ReviewDays">Días vigentes para revisar un envío; pasados estos, alerta REVIEW_OVERDUE.</param>
 public sealed record BookletTrackingDto(
     IReadOnlyList<TrackingItemDto> Items,
-    TrackingOptionsDto Options
+    TrackingOptionsDto Options,
+    int ReviewDays
 );
 
 public sealed record BookletTrackingQueryRequest(
