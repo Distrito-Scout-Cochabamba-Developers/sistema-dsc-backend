@@ -17,7 +17,7 @@ public class ReviewAssignmentTests
     private static Booklet AdvisedBooklet()
     {
         var booklet = Booklet.Start(Leader, new TrainingLevelId(1), T0);
-        Advisory.Request(booklet, Advisor, T0).Accept(Advisor, T0);
+        Advisory.Request(booklet, Advisor, T0).TryAccept(Advisor, EligibleLevels.Of(Advisor), T0);
         return booklet;
     }
 
@@ -58,7 +58,7 @@ public class ReviewAssignmentTests
     {
         var booklet = Booklet.Start(Leader, new TrainingLevelId(1), T0);
         var advisory = Advisory.Request(booklet, Advisor, T0);
-        advisory.Accept(Advisor, T0);
+        advisory.TryAccept(Advisor, EligibleLevels.Of(Advisor), T0);
         var day = new DateOnly(2027, 3, 6);
         booklet.ConfirmBranch(1, new KeyDates(day, day, day, day));
         booklet.Submit(

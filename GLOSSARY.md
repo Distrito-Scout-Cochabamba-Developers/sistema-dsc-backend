@@ -96,7 +96,7 @@ Dirigente con el nivel de formación Asesor Personal de Formación y el nivel IM
 _Avoid_: APF, asesor.
 
 **Vínculo de asesoría**:
-Relación entre un cuadernillo y el Asesor Personal de Formación que eligió el dirigente. Puede estar solicitado, aceptado, rechazado o terminado, y conserva quién hizo cada cambio y cuándo. Un cuadernillo tiene como máximo un vínculo aceptado a la vez; solo ese asesor hace los envíos.
+Relación entre un cuadernillo y el Asesor Personal de Formación que eligió el dirigente. Puede estar solicitado, aceptado, rechazado, cancelado o terminado, y conserva quién hizo cada cambio y cuándo. Un cuadernillo tiene como máximo un vínculo aceptado a la vez; solo ese asesor hace los envíos. La solicitud se cancela si, al aceptarla, el asesor ya no tiene los niveles requeridos; el dirigente puede elegir a otro.
 _Avoid_: Asesoría asignada, tutoría.
 
 **Comisión Revisora**:
@@ -104,7 +104,7 @@ Conjunto de dirigentes que aceptaron la invitación del Responsable de Formació
 _Avoid_: Comisión de revisores, panel.
 
 **Invitación a la Comisión Revisora**:
-Propuesta del Responsable de Formación Distrital a un dirigente para que integre la Comisión Revisora. Llega como notificación, no por correo; el invitado la acepta o la rechaza dentro del sistema, y vence a los 7 días si no responde.
+Propuesta del Responsable de Formación Distrital a un dirigente para que integre la Comisión Revisora. Llega como notificación, no por correo; el invitado la acepta o la rechaza dentro del sistema, y vence a los 7 días si no responde. Si al aceptarla ya no tiene IM III y Asesor Personal de Formación vigentes, no pasa a ser miembro y la invitación queda cancelada; puede recibir otra cuando los recupere.
 _Avoid_: Invitación (sin calificar), invitación de cuenta.
 
 **Coordinador de Adultos en el Escultismo**:

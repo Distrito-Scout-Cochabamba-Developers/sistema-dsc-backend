@@ -130,7 +130,7 @@ public class AdvisoryConfiguration : IEntityTypeConfiguration<Advisory>
             {
                 table.HasCheckConstraint(
                     "ck_advisory_status",
-                    $"status IN ('{AdvisoryStatusCodes.Requested}','{AdvisoryStatusCodes.Accepted}','{AdvisoryStatusCodes.Rejected}','{AdvisoryStatusCodes.Terminated}')"
+                    $"status IN ('{AdvisoryStatusCodes.Requested}','{AdvisoryStatusCodes.Accepted}','{AdvisoryStatusCodes.Rejected}','{AdvisoryStatusCodes.Terminated}','{AdvisoryStatusCodes.Cancelled}')"
                 );
             }
         );
@@ -182,7 +182,7 @@ public class AdvisoryChangeConfiguration : IEntityTypeConfiguration<AdvisoryChan
             {
                 table.HasCheckConstraint(
                     "ck_advisory_change_status",
-                    $"status IN ('{AdvisoryStatusCodes.Requested}','{AdvisoryStatusCodes.Accepted}','{AdvisoryStatusCodes.Rejected}','{AdvisoryStatusCodes.Terminated}')"
+                    $"status IN ('{AdvisoryStatusCodes.Requested}','{AdvisoryStatusCodes.Accepted}','{AdvisoryStatusCodes.Rejected}','{AdvisoryStatusCodes.Terminated}','{AdvisoryStatusCodes.Cancelled}')"
                 );
                 table.HasCheckConstraint(
                     "ck_advisory_change_reason",

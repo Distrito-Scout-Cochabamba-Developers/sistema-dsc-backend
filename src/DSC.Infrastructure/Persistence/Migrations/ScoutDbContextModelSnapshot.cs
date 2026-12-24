@@ -130,7 +130,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.ToTable("advisory", null, t =>
                         {
-                            t.HasCheckConstraint("ck_advisory_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED')");
+                            t.HasCheckConstraint("ck_advisory_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED','CANCELLED')");
                         });
                 });
 
@@ -176,7 +176,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_advisory_change_reason", "reason IS NULL OR length(btrim(reason)) > 0");
 
-                            t.HasCheckConstraint("ck_advisory_change_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED')");
+                            t.HasCheckConstraint("ck_advisory_change_status", "status IN ('REQUESTED','ACCEPTED','REJECTED','TERMINATED','CANCELLED')");
                         });
                 });
 
@@ -1330,7 +1330,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_review_commission_membership_expiry", "expires_at > invited_at");
 
-                            t.HasCheckConstraint("ck_review_commission_membership_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+                            t.HasCheckConstraint("ck_review_commission_membership_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','CANCELLED','REMOVED')");
                         });
                 });
 
@@ -1374,7 +1374,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
                     b.ToTable("review_commission_membership_change", null, t =>
                         {
-                            t.HasCheckConstraint("ck_review_commission_membership_change_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','REMOVED')");
+                            t.HasCheckConstraint("ck_review_commission_membership_change_status", "status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','CANCELLED','REMOVED')");
 
                             t.HasCheckConstraint("ck_review_commission_membership_change_user", "(changed_by_user_id IS NULL) = (status = 'EXPIRED')");
                         });

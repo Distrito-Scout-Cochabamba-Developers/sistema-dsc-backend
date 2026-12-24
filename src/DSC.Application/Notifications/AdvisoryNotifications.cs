@@ -37,6 +37,14 @@ public static class AdvisoryNotifications
             $"advisory:{advisory.Id}:rejected"
         );
 
+    public static NotificationMessage Cancelled(Advisory advisory) =>
+        new(
+            NotificationTypes.AdvisoryCancelled,
+            $"Se canceló la solicitud de asesoría de tu cuadernillo {LevelOf(advisory)}: {advisory.Advisor.FullName} ya no puede ser Asesor Personal de Formación. Puedes elegir otro.",
+            LeaderLink,
+            $"advisory:{advisory.Id}:cancelled"
+        );
+
     public static NotificationMessage TerminatedByLeader(Advisory advisory) =>
         new(
             NotificationTypes.AdvisoryTerminated,

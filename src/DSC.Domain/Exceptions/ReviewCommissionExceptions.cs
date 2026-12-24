@@ -16,6 +16,11 @@ public sealed class ReviewCommissionInvitationAlreadyAnsweredException()
 public sealed class ReviewCommissionInvitationExpiredException()
     : InvalidOperationException("La invitación venció.");
 
+public sealed class ReviewCommissionInvitationCancelledException()
+    : InvalidOperationException(
+        "La invitación quedó cancelada: al aceptarla ya no tenías vigentes IM III y el nivel Asesor Personal de Formación."
+    );
+
 public sealed class NotAReviewCommissionMemberException()
     : InvalidOperationException("El dirigente no es miembro de la Comisión Revisora.");
 

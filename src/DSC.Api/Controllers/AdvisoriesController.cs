@@ -57,7 +57,9 @@ public class AdvisoriesController(
     [HttpPost("v1/advisories/{id:long}/accept")]
     [EndpointSummary("Acepta una solicitud de asesoría")]
     [EndpointDescription(
-        "Solo el asesor solicitado. El cuadernillo pasa a IN_PROGRESS y se notifica al dirigente; 409 si ya se respondió."
+        "Solo el asesor solicitado. El cuadernillo pasa a IN_PROGRESS y se notifica al dirigente; 409 si ya se respondió. "
+            + "Si ya no tiene vigentes IM III y Asesor Personal de Formación, la solicitud pasa a CANCELLED, se notifica "
+            + "al dirigente, que puede elegir a otro, y responde 409."
     )]
     [ProducesResponseType(typeof(AdvisoryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

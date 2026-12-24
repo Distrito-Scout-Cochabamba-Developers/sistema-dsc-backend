@@ -1,5 +1,4 @@
 using DSC.Domain.Entities;
-using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 
 namespace DSC.UnitTests.Domain;
@@ -54,7 +53,12 @@ public class ReviewCommissionMembershipTests
     {
         var membership = Invite();
 
-        membership.Accept(InviteePersonId, InviteeUserId, Now.AddDays(1));
+        membership.TryAccept(
+            InviteePersonId,
+            InviteeUserId,
+            EligibleLevels.Of(InviteePersonId),
+            Now.AddDays(1)
+        );
 
         Assert.True(membership.IsMember);
         Assert.Equal(ReviewCommissionMembershipStatus.Accepted, membership.Status);
@@ -65,6 +69,40 @@ public class ReviewCommissionMembershipTests
             Now.AddDays(1)
         );
         Assert.Equal(2, membership.Changes.Count);
+    }
+
+    [Theory]
+    [InlineData("ASESOR_PERSONAL_FORMACION")]
+    [InlineData("IM III")]
+    public void AcceptingWithoutARequiredLevelCancelsTheInvitationAndAdmitsAnother(string heldLevel)
+    {
+        var membership = Invite();
+
+        Assert.False(
+            membership.TryAccept(
+                InviteePersonId,
+                InviteeUserId,
+                [Granted(heldLevel), .. EligibleLevels.Of(InviteePersonId + 1)],
+                Now.AddDays(1)
+            )
+        );
+
+        Assert.False(membership.IsMember);
+        AssertChange(
+            membership,
+            ReviewCommissionMembershipStatus.Cancelled,
+            InviteeUserId,
+            Now.AddDays(1)
+        );
+        Assert.NotNull(membership.Changes.Last().Reason);
+        Assert.Throws<ReviewCommissionInvitationCancelledException>(() =>
+            membership.Reject(InviteePersonId, InviteeUserId, Now.AddDays(1))
+        );
+        Assert.False(membership.TryExpire(membership.ExpiresAt));
+        Assert.Equal(
+            ReviewCommissionMembershipStatus.Pending,
+            Invite(history: [membership]).Status
+        );
     }
 
     [Fact]
@@ -89,7 +127,7 @@ public class ReviewCommissionMembershipTests
         var membership = Invite();
 
         Assert.Throws<ResourceAccessDeniedException>(() =>
-            membership.Accept(99, ManagerUserId, Now)
+            membership.TryAccept(99, ManagerUserId, EligibleLevels.Of(99), Now)
         );
         Assert.Throws<ResourceAccessDeniedException>(() =>
             membership.Reject(99, ManagerUserId, Now)
@@ -115,12 +153,22 @@ public class ReviewCommissionMembershipTests
         var membership = Invite();
 
         Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
-            membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt)
+            membership.TryAccept(
+                InviteePersonId,
+                InviteeUserId,
+                EligibleLevels.Of(InviteePersonId),
+                membership.ExpiresAt
+            )
         );
         Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
             membership.Reject(InviteePersonId, InviteeUserId, membership.ExpiresAt)
         );
-        membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt.AddSeconds(-1));
+        membership.TryAccept(
+            InviteePersonId,
+            InviteeUserId,
+            EligibleLevels.Of(InviteePersonId),
+            membership.ExpiresAt.AddSeconds(-1)
+        );
         Assert.True(membership.IsMember);
     }
 
@@ -142,7 +190,12 @@ public class ReviewCommissionMembershipTests
         );
         Assert.Equal(2, membership.Changes.Count);
         Assert.Throws<ReviewCommissionInvitationExpiredException>(() =>
-            membership.Accept(InviteePersonId, InviteeUserId, membership.ExpiresAt)
+            membership.TryAccept(
+                InviteePersonId,
+                InviteeUserId,
+                EligibleLevels.Of(InviteePersonId),
+                membership.ExpiresAt
+            )
         );
     }
 
@@ -232,7 +285,7 @@ public class ReviewCommissionMembershipTests
     ) =>
         ReviewCommissionMembership.Invite(
             InviteePersonId,
-            levels ?? [Granted("ASESOR_PERSONAL_FORMACION"), Granted("IM III")],
+            levels ?? EligibleLevels.Of(InviteePersonId),
             history ?? [],
             ManagerUserId,
             now ?? Now,
@@ -242,7 +295,12 @@ public class ReviewCommissionMembershipTests
     private static ReviewCommissionMembership Accepted()
     {
         var membership = Invite();
-        membership.Accept(InviteePersonId, InviteeUserId, Now);
+        membership.TryAccept(
+            InviteePersonId,
+            InviteeUserId,
+            EligibleLevels.Of(InviteePersonId),
+            Now
+        );
         return membership;
     }
 
@@ -261,21 +319,6 @@ public class ReviewCommissionMembershipTests
         );
     }
 
-    private static ScoutLeaderTrainingLevel Granted(string code, long personId = InviteePersonId)
-    {
-        var level = ScoutLeaderTrainingLevel.Grant(
-            personId,
-            1,
-            TrainingLevelOrigin.ManualRegistration,
-            new DateOnly(2025, 1, 1),
-            ManagerUserId,
-            Now,
-            null,
-            null,
-            new DateOnly(2027, 1, 10),
-            []
-        );
-        level.TrainingLevel = new TrainingLevel(1, code, code, new TrainingLine(1, "PJ", "PJ"));
-        return level;
-    }
+    private static ScoutLeaderTrainingLevel Granted(string code, long personId = InviteePersonId) =>
+        EligibleLevels.Granted(code, personId);
 }
