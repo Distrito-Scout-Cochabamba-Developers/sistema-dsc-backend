@@ -211,7 +211,7 @@ public class AdvisoriesHttpTests(RequirementsPostgres postgres) : BookletHttpHos
 
         Authenticate(beto);
         var accepting = PostAsync(booklet.Advisory!.Id, "accept");
-        await Task.Delay(300);
+        await db.AssertBlockedByAsync(otherDb);
         Assert.False(accepting.IsCompleted);
         await WithdrawAsync(beto, "IM III");
         await transaction.CommitAsync();
@@ -235,14 +235,7 @@ public class AdvisoriesHttpTests(RequirementsPostgres postgres) : BookletHttpHos
             .ToArray();
 
     private Task WithdrawAsync(long personId, string levelCode) =>
-        db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE scout_leader_training_level
-            SET withdrawn_at = now(), withdrawn_by_user_id = {GrantingUser}, withdrawal_reason = 'Error'
-            WHERE person_id = {personId} AND withdrawn_at IS NULL
-                AND training_level_id = (SELECT id FROM training_level WHERE code = {levelCode})
-            """
-        );
+        db.WithdrawLevelAsync(personId, levelCode, GrantingUser);
 
     [Fact]
     public async Task Request_IsOnlyForTheLeaderWithAnEligibleAdvisorAndNoOpenAdvisory()

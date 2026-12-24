@@ -401,7 +401,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
             }
         );
         await writer.SaveChangesAsync();
-        var blocker = ((NpgsqlConnection)writer.Database.GetDbConnection()).ProcessID;
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             $"/api/v1/secretariat/participants/{rover.Id}/sessions/{session.Id}/enrollments"
@@ -411,7 +410,7 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
             Token(secretary, "DISTRICT_SECRETARY")
         );
         var pending = client.SendAsync(request);
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(writer);
         Assert.False(pending.IsCompleted);
         await transaction.CommitAsync();
         using var response = await pending;
@@ -455,7 +454,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
                 userIds[secretary.Id]
             )
         );
-        var blocker = ((NpgsqlConnection)enrollmentDb.Database.GetDbConnection()).ProcessID;
 
         await using var writer = postgres.Open(db.Database.GetConnectionString()!);
         writer.Users.Add(
@@ -469,7 +467,7 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
             }
         );
         var pending = writer.SaveChangesAsync();
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(enrollmentDb);
         Assert.False(pending.IsCompleted);
         Assert.False(await db.Users.AnyAsync(u => u.PersonId == rover.Id));
         await transaction.CommitAsync();
@@ -480,20 +478,6 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
             )
         );
         Assert.True(await db.Users.AnyAsync(u => u.PersonId == rover.Id));
-    }
-
-    private async Task AssertBlockedByAsync(int blockerPid)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        await using var observer = new NpgsqlConnection(db.Database.GetConnectionString());
-        await observer.OpenAsync(timeout.Token);
-        await using var command = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @pid = ANY(pg_blocking_pids(pid)))",
-            observer
-        );
-        command.Parameters.AddWithValue("pid", blockerPid);
-        while (!(bool)(await command.ExecuteScalarAsync(timeout.Token))!)
-            await Task.Delay(25, timeout.Token);
     }
 
     [Fact]

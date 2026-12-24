@@ -336,7 +336,7 @@ public sealed class ReviewCommissionResponsesHttpTests(RequirementsPostgres post
 
         Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
         var accepting = PostActionAsync(invited.Id, "accept");
-        await Task.Delay(300);
+        await db.AssertBlockedByAsync(otherDb);
         Assert.False(accepting.IsCompleted);
         await WithdrawAsync(AnaEligible, "IM III");
         await transaction.CommitAsync();
@@ -368,14 +368,7 @@ public sealed class ReviewCommissionResponsesHttpTests(RequirementsPostgres post
     }
 
     private Task WithdrawAsync(long personId, string levelCode) =>
-        db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE scout_leader_training_level
-            SET withdrawn_at = now(), withdrawn_by_user_id = {MartaManagerUser}, withdrawal_reason = 'Error'
-            WHERE person_id = {personId} AND withdrawn_at IS NULL
-                AND training_level_id = (SELECT id FROM training_level WHERE code = {levelCode})
-            """
-        );
+        db.WithdrawLevelAsync(personId, levelCode, MartaManagerUser);
 
     private Task GrantAsync(long personId, string levelCode) =>
         db.Database.ExecuteSqlAsync(

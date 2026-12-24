@@ -7,7 +7,6 @@ using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace DSC.UnitTests.Api;
 
@@ -36,7 +35,6 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
         );
-        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = Task.Run(async () =>
         {
             using var scope = app.Services.CreateScope();
@@ -46,7 +44,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                 repository.ExpandCapacityAsync(Programming, null)
             );
         });
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE training_module_session SET training_module_session_status_id = 92 WHERE id = 900"
         );
@@ -64,7 +62,6 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
         );
-        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = cancel
             ? client.PostAsync("/api/v1/admin/sessions/900/cancel", null)
             : client.PutAsJsonAsync(
@@ -104,7 +101,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                     },
                 }
             );
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO attendance_list (training_module_schedule_id, training_module_session_id, recorded_by_user_id, recorded_at) VALUES (902, 900, 803, '2026-12-03T16:00:00Z')"
         );
@@ -134,9 +131,8 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
         );
-        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = RecordAsync(TodaySchedule, AllOf(true, true, true));
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE training_module_schedule SET session_date = '2026-12-11' WHERE id = 903"
         );
@@ -162,9 +158,8 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
         );
-        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = RecordAsync(TodaySchedule, AllOf(true, true, true));
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE training_module_session SET training_module_session_status_id = 92 WHERE id = 900"
         );
@@ -188,12 +183,11 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         await db.Database.ExecuteSqlRawAsync(
             "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
         );
-        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         var pending = client.PostAsJsonAsync(
             $"{ListPath(TodaySchedule)}/corrections",
             Entries((AnaEnrollment, true))
         );
-        await AssertBlockedByAsync(blocker);
+        await db.AssertBlockedByAsync(db);
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE training_module_schedule SET status = 'CANCELLED', cancelled_at = '2026-12-03T16:00:00Z', cancelled_by_user_id = 803 WHERE id = 903"
         );
@@ -203,20 +197,6 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         var approvals = await db.ModuleApprovals.AsNoTracking().ToListAsync();
         Assert.Equal(3, approvals.Count);
         Assert.All(approvals, approval => Assert.True(approval.Approved));
-    }
-
-    private async Task AssertBlockedByAsync(int blocker)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        await using var connection = new NpgsqlConnection(db.Database.GetConnectionString());
-        await connection.OpenAsync(timeout.Token);
-        await using var command = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @pid = ANY(pg_blocking_pids(pid)))",
-            connection
-        );
-        command.Parameters.AddWithValue("pid", blocker);
-        while (!(bool)(await command.ExecuteScalarAsync(timeout.Token))!)
-            await Task.Delay(25, timeout.Token);
     }
 
     [Theory]

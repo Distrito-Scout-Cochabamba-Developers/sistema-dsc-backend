@@ -67,14 +67,7 @@ public sealed class ReviewCommissionInvitationsHttpTests(RequirementsPostgres po
         AuthenticateManager();
         Assert.Contains(await GetCandidatesAsync(), c => c.PersonId == AnaEligible);
 
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE scout_leader_training_level
-            SET withdrawn_at = now(), withdrawn_by_user_id = {MartaManagerUser}, withdrawal_reason = 'Error'
-            WHERE person_id = {AnaEligible}
-                AND training_level_id = (SELECT id FROM training_level WHERE code = {levelCode})
-            """
-        );
+        await db.WithdrawLevelAsync(AnaEligible, levelCode, MartaManagerUser);
 
         Assert.DoesNotContain(await GetCandidatesAsync(), c => c.PersonId == AnaEligible);
         using var response = await client.PostAsJsonAsync(
