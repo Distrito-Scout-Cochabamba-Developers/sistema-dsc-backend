@@ -33,7 +33,7 @@ public sealed class SecretariatCatalogs : Migration
                         SELECT 1 FROM person GROUP BY id_card, COALESCE(id_card_extension, '') HAVING count(*) > 1
                     ) d;
                     IF duplicate_groups > 0 THEN
-                        RAISE EXCEPTION 'Hay % grupo(s) de personas con Carnet de Identidad duplicados (mismo Carnet de Identidad y complemento). Fusione o corrija los duplicados antes de migrar; consulte docs/database-migrations.md.', duplicate_groups;
+                        RAISE EXCEPTION 'Hay % grupo(s) de personas con Carnet de Identidad duplicados (mismo Carnet de Identidad y complemento). Fusione o corrija los duplicados antes de migrar.', duplicate_groups;
                     END IF;
                 END IF;
             END $$;
