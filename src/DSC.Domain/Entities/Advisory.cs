@@ -75,11 +75,7 @@ public class Advisory
         EnsureCanRespond(actorPersonId);
         if (Booklet.IsClosed)
             throw new BookletClosedException();
-        if (
-            !TrainingAdvisorEligibility.IsEligible(
-                levels.Where(level => level.PersonId == AdvisorPersonId)
-            )
-        )
+        if (!TrainingAdvisorEligibility.IsEligible(AdvisorPersonId, levels))
         {
             Status = AdvisoryStatus.Cancelled;
             RecordChange(

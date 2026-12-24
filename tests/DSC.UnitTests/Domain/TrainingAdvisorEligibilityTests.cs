@@ -13,7 +13,7 @@ public class TrainingAdvisorEligibilityTests
     {
         var levels = new[] { Granted("ASESOR_PERSONAL_FORMACION"), Granted("IM III") };
 
-        Assert.True(TrainingAdvisorEligibility.IsEligible(levels));
+        Assert.True(TrainingAdvisorEligibility.IsEligible(1, levels));
         Assert.Empty(TrainingAdvisorEligibility.MissingLevelCodes(levels));
     }
 
@@ -25,7 +25,7 @@ public class TrainingAdvisorEligibilityTests
     {
         var levels = new[] { Granted(held) };
 
-        Assert.False(TrainingAdvisorEligibility.IsEligible(levels));
+        Assert.False(TrainingAdvisorEligibility.IsEligible(1, levels));
         Assert.Contains(missing, TrainingAdvisorEligibility.MissingLevelCodes(levels));
     }
 
@@ -36,7 +36,7 @@ public class TrainingAdvisorEligibilityTests
         withdrawn.Withdraw("Otorgado por error", 2, Now);
         var levels = new[] { Granted("ASESOR_PERSONAL_FORMACION"), withdrawn };
 
-        Assert.False(TrainingAdvisorEligibility.IsEligible(levels));
+        Assert.False(TrainingAdvisorEligibility.IsEligible(1, levels));
         Assert.Equal(["IM III"], TrainingAdvisorEligibility.MissingLevelCodes(levels));
     }
 

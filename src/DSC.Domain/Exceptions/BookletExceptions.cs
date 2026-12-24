@@ -1,3 +1,5 @@
+using DSC.Domain.Services;
+
 namespace DSC.Domain.Exceptions;
 
 /// <summary>409 <c>urn:dsc:booklet:level-completed</c>.</summary>
@@ -62,7 +64,7 @@ public sealed class AdvisoryAlreadyRespondedException()
 /// <summary>409 <c>urn:dsc:advisory:cancelled</c>.</summary>
 public sealed class AdvisoryCancelledException()
     : InvalidOperationException(
-        "La solicitud quedó cancelada: al aceptarla ya no tenías vigentes IM III y el nivel Asesor Personal de Formación."
+        $"La solicitud quedó cancelada: {TrainingAdvisorEligibility.LostLevelsReason}"
     );
 
 /// <summary>409 <c>urn:dsc:advisory:not-active</c>.</summary>

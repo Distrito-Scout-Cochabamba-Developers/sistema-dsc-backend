@@ -1,3 +1,5 @@
+using DSC.Domain.Services;
+
 namespace DSC.Domain.Exceptions;
 
 public sealed class ReviewCommissionInviteeNotEligibleException()
@@ -18,7 +20,7 @@ public sealed class ReviewCommissionInvitationExpiredException()
 
 public sealed class ReviewCommissionInvitationCancelledException()
     : InvalidOperationException(
-        "La invitación quedó cancelada: al aceptarla ya no tenías vigentes IM III y el nivel Asesor Personal de Formación."
+        $"La invitación quedó cancelada: {TrainingAdvisorEligibility.LostLevelsReason}"
     );
 
 public sealed class NotAReviewCommissionMemberException()

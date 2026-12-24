@@ -39,11 +39,7 @@ public class ReviewCommissionMembership
         TimeSpan validity
     )
     {
-        if (
-            !TrainingAdvisorEligibility.IsEligible(
-                levels.Where(level => level.PersonId == personId)
-            )
-        )
+        if (!TrainingAdvisorEligibility.IsEligible(personId, levels))
             throw new ReviewCommissionInviteeNotEligibleException();
         foreach (var previous in personHistory)
         {
@@ -72,11 +68,7 @@ public class ReviewCommissionMembership
     )
     {
         EnsureCanRespond(respondingPersonId, nowUtc);
-        if (
-            !TrainingAdvisorEligibility.IsEligible(
-                levels.Where(level => level.PersonId == PersonId)
-            )
-        )
+        if (!TrainingAdvisorEligibility.IsEligible(PersonId, levels))
         {
             ChangeTo(
                 ReviewCommissionMembershipStatus.Cancelled,
