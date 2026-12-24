@@ -12,7 +12,7 @@ public record class CancelScheduleCommand(long ProgrammingId, long ScheduleId, s
 /// <summary>Cancela una sesión y vuelve a evaluar los módulos con las sesiones que quedan.</summary>
 public class CancelScheduleCommandHandler(
     ITrainingModuleSessionRepository programmings,
-    IAttendanceListRepository attendance,
+    ModuleApprovalRecalculator approvals,
     ICurrentUser user,
     TimeProvider clock,
     IUnitOfWork unitOfWork
@@ -35,7 +35,8 @@ public class CancelScheduleCommandHandler(
                     );
                 var now = clock.GetUtcNow();
                 programming.CancelSchedule(command.ScheduleId, now, userId, command.Reason);
-                await attendance.SaveAndRecalculateAsync(programming.Id, now.UtcDateTime, token);
+                await programmings.SaveChangesAsync(token);
+                await approvals.RecalculateAsync(programming.Id, now.UtcDateTime, token);
 
                 var reloaded =
                     await programmings.GetByIdForCalendarAsync(programming.Id, token)

@@ -178,6 +178,33 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
         );
     }
 
+    [Fact]
+    public async Task CorrectionWaitsForTheProgrammingChangeAndEvaluatesWithIt()
+    {
+        Authenticate(Sara);
+        using var past = await RecordAsync(PastSchedule, AllOf(true, true, true));
+        using var today = await RecordAsync(TodaySchedule, AllOf(false, true, true));
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM training_module_session WHERE id = 900 FOR UPDATE"
+        );
+        var blocker = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
+        var pending = client.PostAsJsonAsync(
+            $"{ListPath(TodaySchedule)}/corrections",
+            Entries((AnaEnrollment, true))
+        );
+        await AssertBlockedByAsync(blocker);
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE training_module_schedule SET status = 'CANCELLED', cancelled_at = '2026-12-03T16:00:00Z', cancelled_by_user_id = 803 WHERE id = 903"
+        );
+        await transaction.CommitAsync();
+        using var response = await pending;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var approvals = await db.ModuleApprovals.AsNoTracking().ToListAsync();
+        Assert.Equal(3, approvals.Count);
+        Assert.All(approvals, approval => Assert.True(approval.Approved));
+    }
+
     private async Task AssertBlockedByAsync(int blocker)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
