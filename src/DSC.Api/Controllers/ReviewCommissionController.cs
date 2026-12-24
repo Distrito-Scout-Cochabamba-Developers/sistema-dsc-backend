@@ -127,7 +127,8 @@ public class ReviewCommissionController(
     [HttpPost("review-commission/invitations/{id:long}/accept")]
     [EndpointSummary("Acepta una invitación a la Comisión Revisora")]
     [EndpointDescription(
-        "Solo el dirigente invitado. 403 si es otra persona, 404 si no existe, 409 si ya se respondió o venció."
+        "Solo el dirigente invitado. 403 si es otra persona, 404 si no existe, 409 si ya se respondió o venció. "
+            + "Si ya no tiene vigentes IM III y Asesor Personal de Formación, la invitación pasa a CANCELLED y responde 409."
     )]
     [ProducesResponseType(typeof(ReviewCommissionMembershipDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

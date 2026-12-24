@@ -11,6 +11,10 @@ public static class TrainingAdvisorEligibility
     public const string PersonalTrainingAdvisorLevelCode = "ASESOR_PERSONAL_FORMACION";
     public const string WoodBadgeIIILevelCode = "IM III";
 
+    /// <summary>Motivo con el que se cierra lo que la persona intentó aceptar sin los niveles.</summary>
+    public const string CancellationReason =
+        "Se canceló automáticamente: al aceptar, ya no tenía vigentes IM III y el nivel Asesor Personal de Formación.";
+
     public static readonly IReadOnlyList<string> RequiredLevelCodes =
     [
         PersonalTrainingAdvisorLevelCode,

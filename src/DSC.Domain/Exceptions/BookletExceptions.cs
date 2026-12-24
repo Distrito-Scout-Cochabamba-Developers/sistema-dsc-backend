@@ -59,6 +59,12 @@ public sealed class OpenAdvisoryAlreadyExistsException()
 public sealed class AdvisoryAlreadyRespondedException()
     : InvalidOperationException("La solicitud de asesoría ya fue respondida.");
 
+/// <summary>409 <c>urn:dsc:advisory:cancelled</c>.</summary>
+public sealed class AdvisoryCancelledException()
+    : InvalidOperationException(
+        "La solicitud quedó cancelada: al aceptarla ya no tenías vigentes IM III y el nivel Asesor Personal de Formación."
+    );
+
 /// <summary>409 <c>urn:dsc:advisory:not-active</c>.</summary>
 public sealed class AdvisoryNotActiveException()
     : InvalidOperationException("Solo se puede terminar un vínculo de asesoría activo.");

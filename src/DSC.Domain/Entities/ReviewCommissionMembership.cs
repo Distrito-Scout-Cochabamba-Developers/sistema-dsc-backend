@@ -62,10 +62,33 @@ public class ReviewCommissionMembership
         return membership;
     }
 
-    public void Accept(long respondingPersonId, long respondingUserId, DateTime nowUtc)
+    /// <param name="levels">Niveles otorgados al dirigente, que pudo perderlos después de la invitación.</param>
+    /// <returns>Falso si ya no es elegible: la invitación queda cancelada y ese cambio debe guardarse.</returns>
+    public bool TryAccept(
+        long respondingPersonId,
+        long respondingUserId,
+        IEnumerable<ScoutLeaderTrainingLevel> levels,
+        DateTime nowUtc
+    )
     {
         EnsureCanRespond(respondingPersonId, nowUtc);
+        if (
+            !TrainingAdvisorEligibility.IsEligible(
+                levels.Where(level => level.PersonId == PersonId)
+            )
+        )
+        {
+            ChangeTo(
+                ReviewCommissionMembershipStatus.Cancelled,
+                respondingUserId,
+                nowUtc,
+                TrainingAdvisorEligibility.CancellationReason
+            );
+            return false;
+        }
+
         ChangeTo(ReviewCommissionMembershipStatus.Accepted, respondingUserId, nowUtc);
+        return true;
     }
 
     public void Reject(long respondingPersonId, long respondingUserId, DateTime nowUtc)
@@ -101,6 +124,8 @@ public class ReviewCommissionMembership
             throw new ResourceAccessDeniedException();
         if (Status == ReviewCommissionMembershipStatus.Expired)
             throw new ReviewCommissionInvitationExpiredException();
+        if (Status == ReviewCommissionMembershipStatus.Cancelled)
+            throw new ReviewCommissionInvitationCancelledException();
         if (Status != ReviewCommissionMembershipStatus.Pending)
             throw new ReviewCommissionInvitationAlreadyAnsweredException();
         if (nowUtc >= ExpiresAt)

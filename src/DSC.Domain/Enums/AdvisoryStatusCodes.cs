@@ -6,6 +6,7 @@ public static class AdvisoryStatusCodes
     public const string Accepted = "ACCEPTED";
     public const string Rejected = "REJECTED";
     public const string Terminated = "TERMINATED";
+    public const string Cancelled = "CANCELLED";
 
     public static string ToCode(this AdvisoryStatus status) =>
         status switch
@@ -14,6 +15,7 @@ public static class AdvisoryStatusCodes
             AdvisoryStatus.Accepted => Accepted,
             AdvisoryStatus.Rejected => Rejected,
             AdvisoryStatus.Terminated => Terminated,
+            AdvisoryStatus.Cancelled => Cancelled,
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
         };
 
@@ -24,6 +26,7 @@ public static class AdvisoryStatusCodes
             Accepted => AdvisoryStatus.Accepted,
             Rejected => AdvisoryStatus.Rejected,
             Terminated => AdvisoryStatus.Terminated,
+            Cancelled => AdvisoryStatus.Cancelled,
             _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
         };
 }

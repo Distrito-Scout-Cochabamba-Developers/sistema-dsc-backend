@@ -64,7 +64,7 @@ public class BookletAndAdvisoryTests
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
         var acceptedAt = T0.AddHours(2);
 
-        advisory.Accept(AdvisorA, acceptedAt);
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), acceptedAt);
 
         Assert.Equal(AdvisoryStatus.Accepted, advisory.Status);
         Assert.Equal(BookletStatus.InProgress, booklet.Status);
@@ -85,7 +85,7 @@ public class BookletAndAdvisoryTests
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
 
         Assert.Throws<ResourceAccessDeniedException>(() =>
-            advisory.Accept(actorPersonId, T0.AddHours(1))
+            advisory.TryAccept(actorPersonId, EligibleLevels.Of(actorPersonId), T0.AddHours(1))
         );
         Assert.Throws<ResourceAccessDeniedException>(() =>
             advisory.Reject(actorPersonId, T0.AddHours(1))
@@ -98,14 +98,48 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
 
         Assert.Throws<AdvisoryAlreadyRespondedException>(() =>
-            advisory.Accept(AdvisorA, T0.AddHours(2))
+            advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(2))
         );
         Assert.Throws<AdvisoryAlreadyRespondedException>(() =>
             advisory.Reject(AdvisorA, T0.AddHours(2))
         );
+    }
+
+    [Fact]
+    public void AcceptingWithoutTheRequiredLevelsCancelsTheRequestAndAllowsANewOne()
+    {
+        var booklet = Booklet.Start(LeaderId, 1, T0);
+        var advisory = Advisory.Request(booklet, AdvisorA, T0);
+
+        Assert.False(advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorB), T0.AddHours(1)));
+
+        Assert.Equal(AdvisoryStatus.Cancelled, advisory.Status);
+        Assert.Equal(BookletStatus.AwaitingAdvisor, booklet.Status);
+        var change = advisory.Changes.Last();
+        Assert.Equal(
+            (AdvisoryStatus.Cancelled, AdvisorA),
+            (change.Status, change.ChangedByPersonId)
+        );
+        Assert.NotNull(change.Reason);
+        Assert.Throws<AdvisoryCancelledException>(() => advisory.Reject(AdvisorA, T0.AddHours(2)));
+        Assert.Equal(
+            AdvisoryStatus.Requested,
+            Advisory.Request(booklet, AdvisorB, T0.AddHours(2)).Status
+        );
+    }
+
+    [Fact]
+    public void ARequestOfAClosedBookletIsNotCancelled()
+    {
+        var booklet = Booklet.Start(LeaderId, 1, T0);
+        var advisory = Advisory.Request(booklet, AdvisorA, T0);
+        booklet.MarkNotApproved(10, T0, "Plazo vencido");
+
+        Assert.Throws<BookletClosedException>(() => advisory.TryAccept(AdvisorA, [], T0));
+        Assert.Equal(AdvisoryStatus.Requested, advisory.Status);
     }
 
     [Fact]
@@ -138,7 +172,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
         var terminatedAt = T0.AddDays(5);
 
         advisory.Terminate(actorPersonId, terminatedAt, reason);
@@ -165,7 +199,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
         booklet.MarkThirdSubmissionApproved();
 
         advisory.Terminate(actorPersonId, T0.AddDays(1));
@@ -176,7 +210,7 @@ public class BookletAndAdvisoryTests
         Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
 
         var replacement = Advisory.Request(booklet, AdvisorB, T0.AddDays(4));
-        replacement.Accept(AdvisorB, T0.AddDays(5));
+        replacement.TryAccept(AdvisorB, EligibleLevels.Of(AdvisorB), T0.AddDays(5));
         Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
         Assert.Equal(AdvisoryStatus.Accepted, replacement.Status);
     }
@@ -186,7 +220,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
 
         Assert.Throws<ResourceAccessDeniedException>(() =>
             advisory.Terminate(StrangerId, T0.AddDays(1), "Intruso")
@@ -214,7 +248,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
         var tooLong = new string('a', AdvisoryChange.ReasonMaxLength + 1);
 
         Assert.Throws<InvalidAdvisoryReasonException>(() =>
@@ -227,7 +261,7 @@ public class BookletAndAdvisoryTests
     {
         var booklet = Booklet.Start(LeaderId, 1, T0);
         var advisory = Advisory.Request(booklet, AdvisorA, T0);
-        advisory.Accept(AdvisorA, T0.AddHours(1));
+        advisory.TryAccept(AdvisorA, EligibleLevels.Of(AdvisorA), T0.AddHours(1));
 
         booklet.MarkThirdSubmissionApproved();
         Assert.Equal(BookletStatus.ThirdSubmissionApproved, booklet.Status);
@@ -305,6 +339,7 @@ public class BookletAndAdvisoryTests
         Assert.Equal("ACCEPTED", AdvisoryStatus.Accepted.ToCode());
         Assert.Equal("REJECTED", AdvisoryStatus.Rejected.ToCode());
         Assert.Equal("TERMINATED", AdvisoryStatus.Terminated.ToCode());
+        Assert.Equal("CANCELLED", AdvisoryStatus.Cancelled.ToCode());
 
         foreach (var status in Enum.GetValues<AdvisoryStatus>())
             Assert.Equal(status, AdvisoryStatusCodes.ToAdvisoryStatus(status.ToCode()));

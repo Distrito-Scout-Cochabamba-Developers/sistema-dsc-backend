@@ -6,6 +6,7 @@ public static class NotificationTypes
     public const string AdvisoryAccepted = "ADVISORY_ACCEPTED";
     public const string AdvisoryRejected = "ADVISORY_REJECTED";
     public const string AdvisoryTerminated = "ADVISORY_TERMINATED";
+    public const string AdvisoryCancelled = "ADVISORY_CANCELLED";
     public const string CommissionInvitation = "COMMISSION_INVITATION";
     public const string ReviewAssigned = "REVIEW_ASSIGNED";
     public const string ReviewerReplaced = "REVIEWER_REPLACED";
@@ -25,6 +26,7 @@ public static class NotificationTypes
         AdvisoryAccepted,
         AdvisoryRejected,
         AdvisoryTerminated,
+        AdvisoryCancelled,
         CommissionInvitation,
         ReviewAssigned,
         ReviewerReplaced,

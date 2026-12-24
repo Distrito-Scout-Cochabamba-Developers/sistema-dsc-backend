@@ -1,5 +1,6 @@
 using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
+using DSC.Domain.Services;
 
 namespace DSC.Domain.Entities;
 
@@ -62,28 +63,42 @@ public class Advisory
         return advisory;
     }
 
-    public void Accept(long actorPersonId, DateTime acceptedAtUtc)
+    /// <param name="levels">Niveles otorgados al asesor, que pudo perderlos después de la solicitud.</param>
+    /// <returns>Falso si ya no es elegible: la solicitud queda cancelada y ese cambio debe guardarse.</returns>
+    public bool TryAccept(
+        long actorPersonId,
+        IEnumerable<ScoutLeaderTrainingLevel> levels,
+        DateTime acceptedAtUtc
+    )
     {
-        if (actorPersonId != AdvisorPersonId)
-            throw new ResourceAccessDeniedException();
-        if (Status != AdvisoryStatus.Requested)
-            throw new AdvisoryAlreadyRespondedException();
-        if (Booklet is null)
-            throw new InvalidOperationException("El cuadernillo del vínculo no está cargado.");
+        EnsureCanRespond(actorPersonId);
+        if (Booklet.IsClosed)
+            throw new BookletClosedException();
+        if (
+            !TrainingAdvisorEligibility.IsEligible(
+                levels.Where(level => level.PersonId == AdvisorPersonId)
+            )
+        )
+        {
+            Status = AdvisoryStatus.Cancelled;
+            RecordChange(
+                AdvisoryStatus.Cancelled,
+                actorPersonId,
+                acceptedAtUtc,
+                TrainingAdvisorEligibility.CancellationReason
+            );
+            return false;
+        }
 
         Booklet.OnAdvisoryAccepted();
         Status = AdvisoryStatus.Accepted;
         RecordChange(AdvisoryStatus.Accepted, actorPersonId, acceptedAtUtc, reason: null);
+        return true;
     }
 
     public void Reject(long actorPersonId, DateTime rejectedAtUtc)
     {
-        if (actorPersonId != AdvisorPersonId)
-            throw new ResourceAccessDeniedException();
-        if (Status != AdvisoryStatus.Requested)
-            throw new AdvisoryAlreadyRespondedException();
-        if (Booklet is null)
-            throw new InvalidOperationException("El cuadernillo del vínculo no está cargado.");
+        EnsureCanRespond(actorPersonId);
 
         Booklet.OnAdvisoryRejected();
         Status = AdvisoryStatus.Rejected;
@@ -104,6 +119,18 @@ public class Advisory
         Booklet.OnAdvisoryTerminated();
         Status = AdvisoryStatus.Terminated;
         RecordChange(AdvisoryStatus.Terminated, actorPersonId, terminatedAtUtc, normalizedReason);
+    }
+
+    private void EnsureCanRespond(long actorPersonId)
+    {
+        if (actorPersonId != AdvisorPersonId)
+            throw new ResourceAccessDeniedException();
+        if (Status == AdvisoryStatus.Cancelled)
+            throw new AdvisoryCancelledException();
+        if (Status != AdvisoryStatus.Requested)
+            throw new AdvisoryAlreadyRespondedException();
+        if (Booklet is null)
+            throw new InvalidOperationException("El cuadernillo del vínculo no está cargado.");
     }
 
     private void RecordChange(

@@ -226,6 +226,7 @@ public class GlobalExceptionHandlingMiddleware(
                 InvalidAdvisoryReasonException => "urn:dsc:advisory:invalid-reason",
                 OpenAdvisoryAlreadyExistsException => "urn:dsc:advisory:open-already-exists",
                 AdvisoryAlreadyRespondedException => "urn:dsc:advisory:already-responded",
+                AdvisoryCancelledException => "urn:dsc:advisory:cancelled",
                 AdvisoryNotActiveException => "urn:dsc:advisory:not-active",
                 MissingSubmissionFileException => "urn:dsc:submission:missing-file",
                 SubmissionOutOfSequenceException => "urn:dsc:submission:out-of-sequence",
@@ -248,6 +249,8 @@ public class GlobalExceptionHandlingMiddleware(
                     "urn:dsc:review-commission:invitation-already-answered",
                 ReviewCommissionInvitationExpiredException =>
                     "urn:dsc:review-commission:invitation-expired",
+                ReviewCommissionInvitationCancelledException =>
+                    "urn:dsc:review-commission:invitation-cancelled",
                 NotAReviewCommissionMemberException => "urn:dsc:review-commission:not-a-member",
                 ReviewCommissionMemberNotFoundException =>
                     "urn:dsc:review-commission:member-not-found",
