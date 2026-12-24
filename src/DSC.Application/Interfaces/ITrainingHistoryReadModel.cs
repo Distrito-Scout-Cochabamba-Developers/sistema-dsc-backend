@@ -18,14 +18,14 @@ public interface ITrainingHistoryReadModel
     /// <summary>
     /// Voluntarios usados en niveles vigentes o reservados por el último tercer envío de un cuadernillo activo.
     /// </summary>
-    Task<IReadOnlyList<VoluntaryModuleCommitment>> ListCommitmentsAsync(
+    Task<IReadOnlyList<UsedOrReservedModule>> ListUsedOrReservedModulesAsync(
         long personId,
         CancellationToken cancellationToken = default
     );
 }
 
 /// <param name="ConfirmedOn">Fecha de la confirmación de nivel; null si el módulo solo está reservado.</param>
-public sealed record VoluntaryModuleCommitment(
+public sealed record UsedOrReservedModule(
     long ModuleId,
     TrainingLevelId LevelId,
     string LevelCode,

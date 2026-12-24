@@ -48,11 +48,11 @@ public class GetTrainingHistoryQueryHandler(
                 level.GrantedBy
             ))
             .ToArray();
-        var commitments = (
-            await readModel.ListCommitmentsAsync(personId, cancellationToken)
-        ).ToLookup(commitment => commitment.ModuleId);
+        var usedOrReserved = (
+            await readModel.ListUsedOrReservedModulesAsync(personId, cancellationToken)
+        ).ToLookup(module => module.ModuleId);
         var modules = (await readModel.ListModulesAsync(personId, cancellationToken))
-            .Select(row => ToDto(row, commitments[row.ModuleId], asOf))
+            .Select(row => ToDto(row, usedOrReserved[row.ModuleId], asOf))
             .OrderBy(module => module.ApprovalDate is null)
             .ThenByDescending(module => module.ApprovalDate)
             .ThenBy(module => module.ModuleName, StringComparer.CurrentCulture)
@@ -63,14 +63,14 @@ public class GetTrainingHistoryQueryHandler(
 
     private static TrainingHistoryModuleDto ToDto(
         TrainingHistoryModuleRow row,
-        IEnumerable<VoluntaryModuleCommitment> moduleCommitments,
+        IEnumerable<UsedOrReservedModule> usedOrReserved,
         DateOnly asOf
     )
     {
         // El uso y la reserva son del módulo aprobado, no de los intentos fallidos del mismo módulo.
-        VoluntaryModuleCommitment[] commitments = row.Approved ? [.. moduleCommitments] : [];
-        var use = commitments.Where(x => x.ConfirmedOn is not null).MaxBy(x => x.ConfirmedOn);
-        var reservation = commitments.FirstOrDefault(x => x.ConfirmedOn is null);
+        UsedOrReservedModule[] applicable = row.Approved ? [.. usedOrReserved] : [];
+        var use = applicable.Where(x => x.ConfirmedOn is not null).MaxBy(x => x.ConfirmedOn);
+        var reservation = applicable.FirstOrDefault(x => x.ConfirmedOn is null);
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
             row.ModuleId,
@@ -85,7 +85,7 @@ public class GetTrainingHistoryQueryHandler(
                     row.ApprovalDate,
                     [],
                     mandatory,
-                    [.. commitments.Select(x => x.LevelId)]
+                    [.. applicable.Select(x => x.LevelId)]
                 ),
                 asOf
             ),

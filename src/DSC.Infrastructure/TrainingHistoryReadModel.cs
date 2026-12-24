@@ -74,7 +74,7 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         ];
     }
 
-    public async Task<IReadOnlyList<VoluntaryModuleCommitment>> ListCommitmentsAsync(
+    public async Task<IReadOnlyList<UsedOrReservedModule>> ListUsedOrReservedModulesAsync(
         long personId,
         CancellationToken cancellationToken = default
     )
@@ -120,13 +120,13 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
 
         return
         [
-            .. reserved.Select(x => new VoluntaryModuleCommitment(
+            .. reserved.Select(x => new UsedOrReservedModule(
                 x.TrainingModuleId,
                 x.TrainingLevelId,
                 x.Code,
                 ConfirmedOn: null
             )),
-            .. used.Select(x => new VoluntaryModuleCommitment(
+            .. used.Select(x => new UsedOrReservedModule(
                 x.TrainingModuleId,
                 x.TrainingLevelId,
                 x.Code,

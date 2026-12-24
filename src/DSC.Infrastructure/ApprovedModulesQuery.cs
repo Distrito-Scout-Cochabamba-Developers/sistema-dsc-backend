@@ -17,10 +17,9 @@ public sealed class ApprovedModulesQuery(ScoutDbContext db, ITrainingHistoryRead
         var lineIds = await db
             .TrainingLines.AsNoTracking()
             .ToDictionaryAsync(x => x.Code, x => x.Id, cancellationToken);
-        var levels = (await history.ListCommitmentsAsync(personId, cancellationToken)).ToLookup(
-            x => x.ModuleId,
-            x => x.LevelId
-        );
+        var levels = (
+            await history.ListUsedOrReservedModulesAsync(personId, cancellationToken)
+        ).ToLookup(x => x.ModuleId, x => x.LevelId);
 
         return
         [
