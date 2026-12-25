@@ -12,6 +12,7 @@ Env.TraversePath().Load();
 
 var seedDate = ResolveSeedDate(args);
 var demo = args.Contains("--demo", StringComparer.OrdinalIgnoreCase);
+var demoModules = args.Contains("--demo-modulos", StringComparer.OrdinalIgnoreCase);
 var resetAllPasswords = args.Any(argument =>
     string.Equals(argument, "--reset-all-passwords", StringComparison.OrdinalIgnoreCase)
 );
@@ -47,11 +48,16 @@ if (string.IsNullOrWhiteSpace(connectionString))
     return 1;
 }
 
-if (demo && !DatabaseReset.IsLocal(connectionString))
+if ((demo || demoModules) && !DatabaseReset.IsLocal(connectionString))
 {
-    Console.Error.WriteLine("--demo solo admite una base de datos local.");
+    Console.Error.WriteLine(
+        $"{(demo ? "--demo" : "--demo-modulos")} solo admite una base de datos local."
+    );
     return 1;
 }
+
+if (demoModules)
+    return await SeedDemoModulesAsync(connectionString);
 
 var password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") ?? ReadPassword();
 var services = new ServiceCollection();
@@ -360,6 +366,34 @@ Console.WriteLine($"  Roles asignados:        {createdAssignments}");
 Console.WriteLine($"  Contraseñas reseteadas: {resetPasswords}");
 Console.WriteLine($"  Fecha de inicio roles:  {seedDate:yyyy-MM-dd}");
 return 0;
+
+static async Task<int> SeedDemoModulesAsync(string connectionString)
+{
+    var services = new ServiceCollection();
+    services.AddInfrastructure(connectionString);
+    await using var provider = services.BuildServiceProvider();
+    using var scope = provider.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
+    try
+    {
+        var created = 0;
+        await db
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                created = await CalendarDemoSeeder.SeedAsync(db, DateTimeOffset.UtcNow);
+                await transaction.CommitAsync();
+            });
+        Console.WriteLine($"Programaciones de demo creadas: {created}.");
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Carga abortada: {ex.GetBaseException().Message}");
+        return 1;
+    }
+}
 
 static DateOnly ResolveSeedDate(string[] args)
 {

@@ -17,6 +17,8 @@ La API escucha en http://localhost:5090. En desarrollo, el contrato HTTP está e
 
 `dotnet run --project tools/DSC.Seeder` carga lo que falte sin borrar nada. Pide la contraseña de los usuarios o la lee de `DSC_SEED_PASSWORD`. Los usuarios están en [dev-users.json](./tools/DSC.Seeder/dev-users.json). Con `-- --reset-all-passwords` reemplaza la contraseña de **todas** las cuentas.
 
+`npm run db:demo:modulos` programa 13 módulos para revisar la interfaz: hoy, con varias sesiones, cupo lleno, inscrito, cancelado, etc. El primero empieza una hora después de ejecutarlo. Se puede repetir: reemplaza los suyos y no toca los demás. Solo acepta bases locales y no pide contraseña.
+
 En desarrollo la API aplica las migraciones al arrancar. En producción se ejecuta a mano el script revisado, con un respaldo previo:
 
 ```powershell

@@ -8,7 +8,8 @@
     "format": "dotnet csharpier format .",
     "format:check": "dotnet csharpier check .",
     "db:reset": "dotnet run --project tools/DSC.Seeder -- --reset",
-    "db:demo": "dotnet run --project tools/DSC.Seeder -- --demo"
+    "db:demo": "dotnet run --project tools/DSC.Seeder -- --demo",
+    "db:demo:modulos": "dotnet run --project tools/DSC.Seeder -- --demo-modulos"
   },
   "lint-staged": {
     "*.cs": [

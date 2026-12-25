@@ -28,7 +28,7 @@ public class DemoSeederTests(RequirementsPostgres postgres)
                 .Select(r => r.Version)
                 .SingleAsync();
             db.ChangeTracker.Clear();
-            await RunDemo(db, root.FullName, password);
+            await RunSeeder(db, root.FullName, "--demo", password);
             Assert.True(
                 await db.TrainingLevelRequirements.AnyAsync(r => r.Version == originalVersion)
             );
@@ -120,7 +120,7 @@ public class DemoSeederTests(RequirementsPostgres postgres)
             open.IsRegistrationOpen = false;
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
-            await RunDemo(db, root.FullName, Guid.NewGuid().ToString());
+            await RunSeeder(db, root.FullName, "--demo", Guid.NewGuid().ToString());
             Assert.False(
                 (
                     await db.TrainingModuleSessions.SingleAsync(s => s.Id == open.Id)
@@ -139,7 +139,12 @@ public class DemoSeederTests(RequirementsPostgres postgres)
         }
     }
 
-    private static async Task RunDemo(ScoutDbContext db, string root, string password)
+    internal static async Task RunSeeder(
+        ScoutDbContext db,
+        string root,
+        string option,
+        string? password = null
+    )
     {
         var info = new ProcessStartInfo("dotnet")
         {
@@ -155,7 +160,7 @@ public class DemoSeederTests(RequirementsPostgres postgres)
                 "--depsfile",
                 Path.ChangeExtension(typeof(DemoSeederTests).Assembly.Location, "deps.json"),
                 typeof(RoleSeeder).Assembly.Location,
-                "--demo",
+                option,
             },
             WorkingDirectory = root,
             UseShellExecute = false,
