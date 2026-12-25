@@ -653,7 +653,7 @@ public class AdminSessionManagementHandlerTests
     [InlineData("AFTER_END")]
     [InlineData("CLOSED")]
     [InlineData("CANCELLED")]
-    public async Task UpdateAndExpandCapacity_WhenImmutable_ShouldThrowInvalidOperationException(
+    public async Task UpdateSession_WhenImmutable_ShouldThrowInvalidOperationException(
         string scenario
     )
     {
@@ -696,7 +696,6 @@ public class AdminSessionManagementHandlerTests
         var clock = new FixedTimeProvider(nowUtc);
         var repo = new TrainingModuleSessionRepository(db);
         var updateHandler = new UpdateTrainingModuleSessionCommandHandler(repo, clock);
-        var expandHandler = new ExpandTrainingModuleSessionCapacityCommandHandler(repo, clock);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             updateHandler.HandleAsync(
@@ -718,10 +717,6 @@ public class AdminSessionManagementHandlerTests
                     }
                 )
             )
-        );
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            expandHandler.HandleAsync(session.Id, 20)
         );
     }
 

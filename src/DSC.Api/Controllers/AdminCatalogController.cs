@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using DSC.Application.Authorization;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
@@ -8,9 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace DSC.Api.Controllers;
-
-/// <param name="Capacity">Cupo nuevo; null quita el límite. Omitirlo es un error.</param>
-public sealed record ExpandSessionCapacityRequest([property: JsonRequired] int? Capacity);
 
 [ApiController]
 [Authorize(Roles = SessionAdminRoles.PolicyRoles)]
@@ -351,29 +347,6 @@ public class AdminCatalogController(
                 cancellationToken
             )
         );
-
-    [HttpPut("sessions/{id:long}/capacity")]
-    [Authorize(Roles = CatalogAdminRoles.Admin)]
-    [EndpointSummary("Amplía el cupo de una programación (solo ADMIN)")]
-    [EndpointDescription(
-        "capacity es obligatorio: entero no negativo para ampliar o null para quitar el límite."
-    )]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> ExpandSessionCapacity(
-        [FromRoute] long id,
-        [FromBody] ExpandSessionCapacityRequest body,
-        [FromServices] ExpandTrainingModuleSessionCapacityCommandHandler handler,
-        CancellationToken cancellationToken
-    )
-    {
-        await handler.HandleAsync(id, body.Capacity, cancellationToken);
-        return NoContent();
-    }
 
     [HttpGet("training-lines")]
     [EndpointSummary("Lista líneas de formación (AE, PJ, GI)")]

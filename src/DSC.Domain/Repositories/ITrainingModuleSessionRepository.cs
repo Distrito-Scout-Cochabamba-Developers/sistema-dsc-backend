@@ -99,13 +99,6 @@ public interface ITrainingModuleSessionRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
-    Task ExpandCapacityAsync(
-        long sessionId,
-        int? capacity,
-        DateTimeOffset? utcNow = null,
-        CancellationToken cancellationToken = default
-    );
-
     /// <summary>
     /// Inscribe a una persona validando ventana, duplicado y cupo en una sola
     /// operación. En PostgreSQL requiere una transacción ambiente (la abre

@@ -128,53 +128,6 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         };
 
     [Fact]
-    public async Task OnlyAdminCanExpandAnExistingConvocatoria()
-    {
-        Authenticate("ADMIN");
-        var session = await CreateSession(3);
-        var path = $"/api/v1/admin/sessions/{session.Id}/capacity";
-
-        Authenticate("DISTRICT_SECRETARY");
-        Assert.Equal(
-            HttpStatusCode.Forbidden,
-            (await client.PutAsJsonAsync(path, new { capacity = 8 })).StatusCode
-        );
-        Assert.Equal(
-            HttpStatusCode.Forbidden,
-            (await client.PutAsJsonAsync(path, new { capacity = (int?)null })).StatusCode
-        );
-        Assert.Equal(
-            3,
-            (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().Capacity
-        );
-
-        Authenticate("ADMIN");
-        Assert.Equal(
-            HttpStatusCode.NoContent,
-            (await client.PutAsJsonAsync(path, new { capacity = 8 })).StatusCode
-        );
-        Assert.Equal(
-            8,
-            (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().Capacity
-        );
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (await client.PutAsJsonAsync(path, new { capacity = 7 })).StatusCode
-        );
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await client.PutAsJsonAsync(path, new { })).StatusCode
-        );
-        Assert.Equal(
-            HttpStatusCode.NoContent,
-            (await client.PutAsJsonAsync(path, new { capacity = (int?)null })).StatusCode
-        );
-        Assert.Null(
-            (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().RemainingSeats
-        );
-    }
-
-    [Fact]
     public async Task EditingKeepsAnOmittedCapacityAndRemovesTheLimitWithAnExplicitNull()
     {
         Authenticate("ADMIN");

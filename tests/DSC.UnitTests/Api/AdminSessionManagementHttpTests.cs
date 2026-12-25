@@ -514,7 +514,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
     }
 
     [Fact]
-    public async Task AfterEndOrClosedOrCancelled_BothPutAndCapacityEndpointReturn409Conflict()
+    public async Task UpdateSession_AfterEndOrCancelled_Returns409Conflict()
     {
         Authenticate("ADMIN");
         using var createResp = await client.PostAsJsonAsync(
@@ -565,37 +565,15 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         );
         Assert.Equal(HttpStatusCode.Conflict, putAfterEnd.StatusCode);
 
-        using var capAfterEnd = await client.PutAsJsonAsync(
-            $"/api/v1/admin/sessions/{created.Id}/capacity",
-            new { capacity = 10 }
-        );
-        Assert.Equal(HttpStatusCode.Conflict, capAfterEnd.StatusCode);
-
-        // Regresar reloj antes del fin y probar estado CLOSED y CANCELLED
+        // Regresar reloj antes del fin y probar estado CANCELLED
         clock.UtcNow = new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero);
-        var closedStatus = new TrainingModuleSessionStatus { Code = "CLOSED", Name = "Cerrada" };
         var cancelledStatus = new TrainingModuleSessionStatus
         {
             Code = "CANCELLED",
             Name = "Cancelada",
         };
-        db.TrainingModuleSessionStatuses.AddRange(closedStatus, cancelledStatus);
+        db.TrainingModuleSessionStatuses.Add(cancelledStatus);
         await db.SaveChangesAsync();
-
-        await db
-            .TrainingModuleSessions.Where(s => s.Id == created.Id)
-            .ExecuteUpdateAsync(setters =>
-                setters.SetProperty(s => s.TrainingModuleSessionStatusId, closedStatus.Id)
-            );
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (
-                await client.PutAsJsonAsync(
-                    $"/api/v1/admin/sessions/{created.Id}/capacity",
-                    new { capacity = 10 }
-                )
-            ).StatusCode
-        );
 
         await db
             .TrainingModuleSessions.Where(s => s.Id == created.Id)
@@ -742,7 +720,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         );
         Assert.Equal(HttpStatusCode.Conflict, enrollResp.StatusCode);
 
-        // Bloquea futuras ediciones, cambio de cupo y re-cancelación -> 409
+        // Bloquea futuras ediciones y re-cancelación -> 409
         Authenticate("ADMIN", activeLeader.Id);
         Assert.Equal(
             HttpStatusCode.Conflict,
@@ -766,15 +744,6 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                             },
                         },
                     }
-                )
-            ).StatusCode
-        );
-        Assert.Equal(
-            HttpStatusCode.Conflict,
-            (
-                await client.PutAsJsonAsync(
-                    $"/api/v1/admin/sessions/{created.Id}/capacity",
-                    new { capacity = 25 }
                 )
             ).StatusCode
         );

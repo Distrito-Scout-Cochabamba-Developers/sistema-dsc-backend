@@ -39,29 +39,6 @@ public class AtomicEnrollmentPostgresTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task EnrollmentWaitsForCapacityExpansionAndUsesNewCapacity()
-    {
-        await using var dbLease = await postgres.CreateDatabase();
-        var db = dbLease.Context;
-        var fixture = await SeedAsync(db, capacity: 0);
-        var person = await AddPersonAsync(db, fixture.PersonStatusId, "9920001", "Dalia");
-        await using var expanding = postgres.Open(db.Database.GetConnectionString()!);
-        await using var transaction = await expanding.Database.BeginTransactionAsync();
-        await new TrainingModuleSessionRepository(expanding).ExpandCapacityAsync(
-            fixture.SessionId,
-            1,
-            new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero)
-        );
-        var attempt = CreateHandler(db)
-            .HandleAsync(new(fixture.SessionId, person.Id, SourceCode, "Usuario", null));
-        await Task.Delay(300);
-        Assert.False(attempt.IsCompleted);
-        await transaction.CommitAsync();
-        await attempt;
-        Assert.Equal(1, await db.TrainingModuleEnrollments.CountAsync());
-    }
-
-    [Fact]
     public async Task OldRepeatableReadSnapshotCannotEnrollPastCapacity()
     {
         await using var dbLease = await postgres.CreateDatabase();

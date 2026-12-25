@@ -384,56 +384,6 @@ public class TrainingModuleSessionRepository(
         && postgres.ConstraintName
             == "IX_training_module_enrollment_training_module_session_id_perso~";
 
-    public async Task ExpandCapacityAsync(
-        long sessionId,
-        int? capacity,
-        DateTimeOffset? utcNow = null,
-        CancellationToken cancellationToken = default
-    )
-    {
-        await new UnitOfWork(dbContext).ExecuteInTransactionAsync(
-            async token =>
-            {
-                await LockProgrammingAsync(sessionId, token);
-                await ExpandCapacityLockedAsync(sessionId, capacity, utcNow, token);
-                return true;
-            },
-            cancellationToken
-        );
-    }
-
-    private async Task ExpandCapacityLockedAsync(
-        long sessionId,
-        int? capacity,
-        DateTimeOffset? utcNow,
-        CancellationToken cancellationToken
-    )
-    {
-        var loaded =
-            await dbContext
-                .TrainingModuleSessions.AsNoTracking()
-                .Include(item => item.Status)
-                .Include(item => item.Schedules)
-                .FirstOrDefaultAsync(item => item.Id == sessionId, cancellationToken)
-            ?? throw new KeyNotFoundException(
-                $"No se encontró la programación con el id '{sessionId}'."
-            );
-
-        loaded.EnsureCanEdit(utcNow ?? DateTimeOffset.UtcNow);
-
-        var session = dbContext.TrainingModuleSessions.Where(item => item.Id == sessionId);
-        var updated = await session
-            .Where(item => capacity == null || (item.Capacity != null && item.Capacity <= capacity))
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.Capacity, capacity),
-                cancellationToken
-            );
-        if (updated != 0)
-            return;
-
-        throw new InvalidOperationException("La ampliación no puede reducir el cupo actual.");
-    }
-
     private IQueryable<TrainingModuleSession> CalendarQuery() =>
         dbContext
             .TrainingModuleSessions.AsNoTracking()
