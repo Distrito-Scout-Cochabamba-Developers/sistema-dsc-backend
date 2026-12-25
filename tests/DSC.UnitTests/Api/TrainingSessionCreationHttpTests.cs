@@ -33,7 +33,7 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
     private const string CreateSessionUrl = "/api/v1/admin/modules/1/sessions";
     private const string ListModulesUrl = "/api/v1/admin/modules";
     private const string ListLinesUrl = "/api/v1/admin/training-lines";
-    private const string ListFacilitiesUrl = "/api/v1/admin/facilities";
+    private const string FacilitiesUrl = "/api/v1/admin/facilities";
     private const string CalendarSessionsUrl = "/api/v1/calendar/sessions";
     private const string CreateModuleUrl = "/api/v1/admin/modules";
     private static readonly SymmetricSecurityKey Key = new(new byte[32]);
@@ -237,116 +237,180 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
     [InlineData("ADMIN")]
     [InlineData("DISTRICT_SECRETARY")]
     [InlineData("ADULT_RESOURCES_COORDINATOR")]
-    public async Task ListFacilities_ReturnsActiveFacilitiesForAuthorizedRoles(string role)
+    public async Task Facilities_CanBeManagedByWhoeverSchedules(string role)
     {
-        var hallType = new FacilityType { Code = "HALL", Name = "Salón" };
-        db.FacilityTypes.Add(hallType);
-        db.Facilities.AddRange(
-            new Facility
-            {
-                FacilityType = hallType,
-                Code = "CASA",
-                Name = "Casa Distrital",
-                PhysicalAddress = "Av. Heroínas",
-                Capacity = 20,
-                IsActive = true,
-            },
-            new Facility
-            {
-                FacilityType = hallType,
-                Code = "OLD",
-                Name = "Sede Inactiva",
-                Capacity = 10,
-                IsActive = false,
-            }
-        );
-        await db.SaveChangesAsync();
-
         Authenticate(role, userId: operatorUserId);
-        var response = await client.GetAsync(ListFacilitiesUrl);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var facilities = (await response.Content.ReadFromJsonAsync<FacilityDto[]>())!;
-        var active = Assert.Single(facilities);
-        Assert.Equal("Casa Distrital", active.Name);
-        Assert.Equal((short)20, active.Capacity);
+        var created = await CreateFacility("  Casa   Distrital ", 20);
+        Assert.Equal("Casa Distrital", created.Name);
+        Assert.False(created.IsUsed);
+
+        var deactivated = await UpdateFacility(created.Id, "Casa Distrital", 30, isActive: false);
+        Assert.False(deactivated.IsActive);
+        Assert.Equal((short)30, deactivated.Capacity);
+        Assert.Empty((await client.GetFromJsonAsync<FacilityDto[]>(FacilitiesUrl))!);
+        Assert.Single(
+            (await client.GetFromJsonAsync<FacilityDto[]>($"{FacilitiesUrl}?includeInactive=true"))!
+        );
+
+        using var deleted = await client.DeleteAsync($"{FacilitiesUrl}/{created.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using var missing = await client.DeleteAsync($"{FacilitiesUrl}/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     [Fact]
-    public async Task ListFacilities_RejectsUnauthorizedRoleWith403()
+    public async Task Facilities_RejectUnauthorizedRoleWith403()
     {
         Authenticate("SCOUT_LEADER", userId: operatorUserId);
-        var response = await client.GetAsync(ListFacilitiesUrl);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using var list = await client.GetAsync(FacilitiesUrl);
+        Assert.Equal(HttpStatusCode.Forbidden, list.StatusCode);
+        using var create = await client.PostAsJsonAsync(FacilitiesUrl, new { name = "Parque" });
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("", null, HttpStatusCode.BadRequest)]
+    [InlineData("Parque", 0, HttpStatusCode.BadRequest)]
+    [InlineData("Parque", 40000, HttpStatusCode.BadRequest)]
+    [InlineData("SALÓN  peña", null, HttpStatusCode.Conflict)]
+    [InlineData("salon pena", null, HttpStatusCode.Conflict)]
+    public async Task CreateFacility_RejectsInvalidOrRepeatedPlaces(
+        string name,
+        int? capacity,
+        HttpStatusCode expected
+    )
+    {
+        Authenticate("DISTRICT_SECRETARY", userId: operatorUserId);
+        var existing = await CreateFacility("Salón Peña", null);
+        await UpdateFacility(existing.Id, "Salón Peña", null, isActive: false);
+
+        using var response = await client.PostAsJsonAsync(FacilitiesUrl, new { name, capacity });
+
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Theory]
     [InlineData("ADMIN")]
+    [InlineData("DISTRICT_SECRETARY")]
     [InlineData("ADULT_RESOURCES_COORDINATOR")]
-    public async Task AdminAndCae_CanOverrideFacilityCapacityAndSetUnlimited(string role)
+    public async Task PlaceCapacity_LimitsEveryRole(string role)
     {
-        var hallType = new FacilityType { Code = "HALL", Name = "Salón" };
-        var facility = new Facility
-        {
-            FacilityType = hallType,
-            Code = "CASA",
-            Name = "Casa Distrital",
-            Capacity = 20,
-            IsActive = true,
-        };
-        db.Facilities.Add(facility);
-        await db.SaveChangesAsync();
-
         Authenticate(role, userId: operatorUserId);
+        var place = await CreateFacility("Casa Distrital", 20);
 
-        using var expanded = await client.PostAsJsonAsync(
-            CreateSessionUrl,
-            new
-            {
-                capacity = 45,
-                instructor = TestInstructor.Common,
-                schedules = new[]
-                {
-                    new
-                    {
-                        sessionDate = "2026-12-06",
-                        startTime = "08:30:00",
-                        endTime = "12:30:00",
-                        modality = "IN_PERSON",
-                        facilityId = facility.Id,
-                    },
-                },
-            }
-        );
-        Assert.Equal(HttpStatusCode.Created, expanded.StatusCode);
-        var expandedDto = (await expanded.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
-        Assert.Equal(45, expandedDto.Capacity);
-        Assert.Equal("Casa Distrital", expandedDto.Location);
+        using var above = await Schedule(place.Id, 21);
+        Assert.Equal(HttpStatusCode.BadRequest, above.StatusCode);
+        using var unlimited = await Schedule(place.Id, null);
+        Assert.Equal(HttpStatusCode.BadRequest, unlimited.StatusCode);
 
-        using var unlimited = await client.PostAsJsonAsync(
-            CreateSessionUrl,
-            new
-            {
-                capacity = (int?)null,
-                instructor = TestInstructor.Common,
-                schedules = new[]
-                {
-                    new
-                    {
-                        sessionDate = "2026-12-07",
-                        startTime = "08:30:00",
-                        endTime = "12:30:00",
-                        modality = "IN_PERSON",
-                        facilityId = facility.Id,
-                    },
-                },
-            }
-        );
-        Assert.Equal(HttpStatusCode.Created, unlimited.StatusCode);
-        var unlimitedDto = (await unlimited.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
-        Assert.Null(unlimitedDto.Capacity);
-        Assert.Null(unlimitedDto.RemainingSeats);
+        using var smaller = await Schedule(place.Id, 10);
+        Assert.Equal(HttpStatusCode.Created, smaller.StatusCode);
+        Assert.Equal(10, (await smaller.Content.ReadFromJsonAsync<CalendarSessionDto>())!.Capacity);
     }
+
+    [Fact]
+    public async Task UsedPlace_KeepsItsHistoryAndWarnsWhenItsCapacityShrinks()
+    {
+        Authenticate("DISTRICT_SECRETARY", userId: operatorUserId);
+        var place = await CreateFacility("Casa Distrital", 40);
+        using var scheduled = await Schedule(place.Id, 30);
+        var session = (await scheduled.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+
+        using var deleted = await client.DeleteAsync($"{FacilitiesUrl}/{place.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, deleted.StatusCode);
+
+        var shrunk = await UpdateFacility(place.Id, "Casa Distrital", 20, isActive: false);
+        Assert.True(shrunk.IsUsed);
+        var exceeding = Assert.Single(shrunk.ExceedingSessions);
+        Assert.Equal((session.Id, 30), (exceeding.Id, exceeding.Capacity));
+
+        // Desactivado no se ofrece para programaciones nuevas...
+        using var rejected = await Schedule(place.Id, 10);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        // ...pero la existente se puede editar mientras no cambie su cupo ni su lugar.
+        using var sameCapacity = await Reschedule(session.Id, place.Id, 30);
+        Assert.Equal(HttpStatusCode.OK, sameCapacity.StatusCode);
+        using var otherCapacity = await Reschedule(session.Id, place.Id, 25);
+        Assert.Equal(HttpStatusCode.BadRequest, otherCapacity.StatusCode);
+        using var withinLimit = await Reschedule(session.Id, place.Id, 20);
+        Assert.Equal(HttpStatusCode.OK, withinLimit.StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionLocation_IsPendingWithoutPlaceAndVirtualSessionsTakeNone()
+    {
+        Authenticate("DISTRICT_SECRETARY", userId: operatorUserId);
+        using var pending = await Schedule(facilityId: null, capacity: null);
+        Assert.Equal(
+            "Lugar por confirmar",
+            (await pending.Content.ReadFromJsonAsync<CalendarSessionDto>())!.Location
+        );
+
+        var place = await CreateFacility("Casa Distrital", null);
+        using var virtualWithPlace = await Schedule(place.Id, null, "VIRTUAL");
+        Assert.Equal(HttpStatusCode.BadRequest, virtualWithPlace.StatusCode);
+        using var virtualOnly = await Schedule(null, null, "VIRTUAL");
+        Assert.Null((await virtualOnly.Content.ReadFromJsonAsync<CalendarSessionDto>())!.Location);
+    }
+
+    private async Task<FacilityDto> CreateFacility(string name, int? capacity)
+    {
+        using var response = await client.PostAsJsonAsync(FacilitiesUrl, new { name, capacity });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<FacilityDto>())!;
+    }
+
+    private async Task<UpdatedFacilityDto> UpdateFacility(
+        long id,
+        string name,
+        int? capacity,
+        bool isActive
+    )
+    {
+        using var response = await client.PutAsJsonAsync(
+            $"{FacilitiesUrl}/{id}",
+            new
+            {
+                name,
+                capacity,
+                isActive,
+            }
+        );
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<UpdatedFacilityDto>())!;
+    }
+
+    private static object SessionBody(long? facilityId, int? capacity, string modality) =>
+        new
+        {
+            capacity,
+            instructor = TestInstructor.Common,
+            schedules = new[]
+            {
+                new
+                {
+                    sessionDate = "2026-12-06",
+                    startTime = "08:30:00",
+                    endTime = "12:30:00",
+                    modality,
+                    facilityId,
+                },
+            },
+        };
+
+    private Task<HttpResponseMessage> Schedule(
+        long? facilityId,
+        int? capacity,
+        string modality = "IN_PERSON"
+    ) => client.PostAsJsonAsync(CreateSessionUrl, SessionBody(facilityId, capacity, modality));
+
+    private Task<HttpResponseMessage> Reschedule(long id, long facilityId, int capacity) =>
+        client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{id}",
+            SessionBody(facilityId, capacity, "IN_PERSON")
+        );
 
     [Fact]
     public async Task Secretariat_CanScheduleWithCustomLocationAndUnlimitedCapacity()

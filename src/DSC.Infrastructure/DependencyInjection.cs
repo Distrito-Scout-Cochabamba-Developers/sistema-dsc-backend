@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IScoutLeaderRepository, ScoutLeaderRepository>();
         services.AddScoped<IRoverRegistrationRepository, RoverRegistrationRepository>();
         services.AddScoped<ITrainingModuleRepository, TrainingModuleRepository>();
+        services.AddScoped<IFacilityRepository, FacilityRepository>();
         services.AddScoped<ITrainingModuleSessionRepository, TrainingModuleSessionRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITrainingLineRepository, TrainingLineRepository>();

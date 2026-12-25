@@ -16,7 +16,6 @@ public class AdminCatalogController(
     ListTrainingModulesQueryHandler listModulesHandler,
     GetTrainingModuleByIdQueryHandler getModuleHandler,
     ListTrainingLinesQueryHandler listTrainingLinesHandler,
-    ListFacilitiesQueryHandler listFacilitiesHandler,
     CreateTrainingModuleCommandHandler createHandler,
     UpdateTrainingModuleCommandHandler updateHandler,
     DeleteTrainingModuleCommandHandler deleteHandler,
@@ -240,7 +239,7 @@ public class AdminCatalogController(
     [HttpPost("modules/{id:long}/sessions")]
     [EndpointSummary("Crea una programación de un módulo")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Fecha y horas van en schedules (training_module_schedule). statusCode por defecto PLANNED (Programado). La sede (facilityId) es opcional."
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Fecha y horas van en schedules (training_module_schedule). statusCode por defecto PLANNED (Programado). El lugar (facilityId) es opcional; si tiene capacidad, limita el cupo."
     )]
     [ProducesResponseType(typeof(CalendarSessionDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -254,7 +253,7 @@ public class AdminCatalogController(
     )
     {
         var created = await createSessionHandler.HandleAsync(
-            new CreateTrainingModuleSessionCommand(id, body, CanCurrentUserExpandCapacity()),
+            new CreateTrainingModuleSessionCommand(id, body),
             cancellationToken
         );
         return Created($"/api/v1/calendar/sessions/{created.Id}", created);
@@ -281,15 +280,11 @@ public class AdminCatalogController(
     )
     {
         var updated = await updateSessionHandler.HandleAsync(
-            new UpdateTrainingModuleSessionCommand(id, body, CanCurrentUserExpandCapacity()),
+            new UpdateTrainingModuleSessionCommand(id, body),
             cancellationToken
         );
         return Ok(updated);
     }
-
-    private bool CanCurrentUserExpandCapacity() =>
-        User.IsInRole(CatalogAdminRoles.Admin)
-        || User.IsInRole(SessionAdminRoles.AdultResourcesCoordinator);
 
     /// <summary>
     /// Cancela una programación existente antes de la finalización de su última sesión y registra la transición en historial.
@@ -362,24 +357,5 @@ public class AdminCatalogController(
     {
         var lines = await listTrainingLinesHandler.HandleAsync(cancellationToken);
         return Ok(lines);
-    }
-
-    /// <summary>
-    /// Lista sedes activas disponibles para programar sesiones.
-    /// </summary>
-    [HttpGet("facilities")]
-    [EndpointSummary("Lista sedes activas (admin / secretaría / CAE)")]
-    [EndpointDescription(
-        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Devuelve facility activas ordenadas por nombre."
-    )]
-    [ProducesResponseType(typeof(IReadOnlyList<FacilityDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<FacilityDto>>> ListFacilities(
-        CancellationToken cancellationToken
-    )
-    {
-        var facilities = await listFacilitiesHandler.HandleAsync(cancellationToken);
-        return Ok(facilities);
     }
 }

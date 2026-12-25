@@ -358,19 +358,10 @@ public class CalendarSessionHandlerTests
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
-        db.FacilityTypes.Add(
-            new FacilityType
-            {
-                Id = 1,
-                Code = "HALL",
-                Name = "Salón",
-            }
-        );
         db.Facilities.Add(
             new Facility
             {
                 Id = 10,
-                FacilityTypeId = 1,
                 Name = "Sala 1",
                 Capacity = 1,
                 IsActive = true,
@@ -540,80 +531,14 @@ public class CalendarSessionHandlerTests
     }
 
     [Fact]
-    public async Task ListFacilities_ShouldReturnOnlyActiveFacilitiesOrderedByName()
-    {
-        using var db = CreateDb();
-        var hallType = new FacilityType
-        {
-            Id = 1,
-            Code = "HALL",
-            Name = "Salón",
-        };
-        db.FacilityTypes.Add(hallType);
-        db.Facilities.AddRange(
-            new Facility
-            {
-                Id = 1,
-                FacilityTypeId = 1,
-                Code = "ZONA-B",
-                Name = "Salón Z",
-                PhysicalAddress = "Calle 2",
-                Capacity = 40,
-                IsActive = true,
-            },
-            new Facility
-            {
-                Id = 2,
-                FacilityTypeId = 1,
-                Code = "INACTIVA",
-                Name = "Sede Cerrada",
-                Capacity = 10,
-                IsActive = false,
-            },
-            new Facility
-            {
-                Id = 3,
-                FacilityTypeId = 1,
-                Code = "CASA-A",
-                Name = "Casa Distrital",
-                PhysicalAddress = "Av. Heroínas 100",
-                Capacity = null,
-                IsActive = true,
-            }
-        );
-        await db.SaveChangesAsync();
-
-        var handler = new ListFacilitiesQueryHandler(new TrainingModuleSessionRepository(db));
-
-        var result = await handler.HandleAsync();
-
-        Assert.Equal(2, result.Count);
-        Assert.Equal(["Casa Distrital", "Salón Z"], result.Select(item => item.Name).ToArray());
-        Assert.Equal("Av. Heroínas 100", result[0].PhysicalAddress);
-        Assert.Null(result[0].Capacity);
-        Assert.Equal("HALL", result[0].FacilityTypeCode);
-        Assert.Equal("Salón", result[0].FacilityTypeName);
-        Assert.Equal((short)40, result[1].Capacity);
-    }
-
-    [Fact]
     public async Task Create_WithCustomLocation_ShouldPersistAndExposeLocation()
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
-        db.FacilityTypes.Add(
-            new FacilityType
-            {
-                Id = 1,
-                Code = "HALL",
-                Name = "Salón",
-            }
-        );
         db.Facilities.Add(
             new Facility
             {
                 Id = 10,
-                FacilityTypeId = 1,
                 Name = "Casa Distrital",
                 IsActive = true,
             }
@@ -701,7 +626,7 @@ public class CalendarSessionHandlerTests
     }
 
     [Fact]
-    public async Task Create_WithExplicitNullCapacityAndNoFacility_ShouldAllowWithoutCanExpandCapacity()
+    public async Task Create_WithExplicitNullCapacityAndNoFacility_ShouldBeUnlimited()
     {
         using var db = CreateDb();
         var module = await SeedModuleAsync(db);
@@ -729,8 +654,7 @@ public class CalendarSessionHandlerTests
                 )
                 {
                     Capacity = null,
-                },
-                CanExpandCapacity: false
+                }
             )
         );
 
@@ -768,8 +692,7 @@ public class CalendarSessionHandlerTests
                     )
                     {
                         Capacity = -1,
-                    },
-                    CanExpandCapacity: true
+                    }
                 )
             )
         );

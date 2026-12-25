@@ -3,26 +3,24 @@ using DSC.Domain.Repositories;
 
 namespace DSC.Application.Queries;
 
-/// <summary>
-/// Lista las sedes activas ordenadas alfabéticamente para programar módulos.
-/// </summary>
-public class ListFacilitiesQueryHandler(ITrainingModuleSessionRepository sessionRepository)
+/// <summary>Lista los lugares por nombre; por defecto, solo los activos.</summary>
+public class ListFacilitiesQueryHandler(IFacilityRepository facilityRepository)
 {
     public async Task<IReadOnlyList<FacilityDto>> HandleAsync(
+        bool includeInactive = false,
         CancellationToken cancellationToken = default
     )
     {
-        var facilities = await sessionRepository.ListActiveFacilitiesAsync(cancellationToken);
-        return facilities
-            .Select(facility => new FacilityDto(
-                facility.Id,
-                facility.Code,
-                facility.Name,
-                facility.PhysicalAddress,
-                facility.Capacity,
-                facility.FacilityType?.Code,
-                facility.FacilityType?.Name
-            ))
-            .ToArray();
+        var facilities = await facilityRepository.ListAsync(includeInactive, cancellationToken);
+        return
+        [
+            .. facilities.Select(item => new FacilityDto(
+                item.Facility.Id,
+                item.Facility.Name,
+                item.Facility.Capacity,
+                item.Facility.IsActive,
+                item.IsUsed
+            )),
+        ];
     }
 }

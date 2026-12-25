@@ -34,10 +34,6 @@ public class GlobalExceptionHandlingMiddleware(
             );
             await HandleExceptionAsync(context, ex);
         }
-        catch (CapacityPermissionException ex)
-        {
-            await HandleExceptionAsync(context, ex);
-        }
         catch (ResourceAccessDeniedException ex)
         {
             logger.LogWarning(
@@ -106,12 +102,6 @@ public class GlobalExceptionHandlingMiddleware(
                 "Credenciales Inválidas",
                 "Las credenciales son inválidas."
             ),
-            CapacityPermissionException permissionEx => (
-                HttpStatusCode.Forbidden,
-                "Acceso denegado",
-                permissionEx.Message
-            ),
-
             // Autorización por recurso: mensaje fijo, sin datos del recurso ni de su dueño.
             ResourceAccessDeniedException => (
                 HttpStatusCode.Forbidden,

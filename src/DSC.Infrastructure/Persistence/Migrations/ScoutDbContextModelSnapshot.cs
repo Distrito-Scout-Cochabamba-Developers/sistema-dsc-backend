@@ -631,19 +631,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("capacity");
 
-                    b.Property<string>("Code")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("text")
-                        .HasColumnName("description");
-
-                    b.Property<short>("FacilityTypeId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("facility_type_id");
-
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -656,59 +643,18 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
-                    b.Property<long?>("ParentFacilityId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("parent_facility_id");
-
-                    b.Property<string>("PhysicalAddress")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("physical_address");
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("normalized_name");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("NormalizedName")
                         .IsUnique();
-
-                    b.HasIndex("FacilityTypeId");
-
-                    b.HasIndex("ParentFacilityId");
 
                     b.ToTable("facility", (string)null);
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.FacilityType", b =>
-                {
-                    b.Property<short>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("name");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("facility_type", (string)null);
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.FileAsset", b =>
@@ -3003,24 +2949,6 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.Navigation("EvaluatorType");
                 });
 
-            modelBuilder.Entity("DSC.Domain.Entities.Facility", b =>
-                {
-                    b.HasOne("DSC.Domain.Entities.FacilityType", "FacilityType")
-                        .WithMany("Facilities")
-                        .HasForeignKey("FacilityTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("DSC.Domain.Entities.Facility", "ParentFacility")
-                        .WithMany("ChildFacilities")
-                        .HasForeignKey("ParentFacilityId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("FacilityType");
-
-                    b.Navigation("ParentFacility");
-                });
-
             modelBuilder.Entity("DSC.Domain.Entities.FileAsset", b =>
                 {
                     b.HasOne("DSC.Domain.Entities.User", "UploadedByUser")
@@ -3717,7 +3645,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.Facility", "Facility")
                         .WithMany("Schedules")
                         .HasForeignKey("FacilityId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DSC.Domain.Entities.TrainingModuleSession", "Session")
                         .WithMany("Schedules")
@@ -3890,16 +3818,9 @@ namespace DSC.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DSC.Domain.Entities.Facility", b =>
                 {
-                    b.Navigation("ChildFacilities");
-
                     b.Navigation("Schedules");
 
                     b.Navigation("ScoutGroups");
-                });
-
-            modelBuilder.Entity("DSC.Domain.Entities.FacilityType", b =>
-                {
-                    b.Navigation("Facilities");
                 });
 
             modelBuilder.Entity("DSC.Domain.Entities.LevelConfirmation", b =>

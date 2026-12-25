@@ -10,6 +10,7 @@ internal static class CalendarSessionMapping
 
     internal const string AuthenticatedEnrollmentSourceCode = "AUTHENTICATED_USER";
     internal const string AuthenticatedEnrollmentSourceName = "Usuario autenticado";
+    internal const string PendingLocation = "Lugar por confirmar";
     internal const string DefaultSessionStatusCode = "PLANNED";
 
     public static DateTimeOffset At(DateOnly date, TimeOnly time) =>
@@ -73,19 +74,14 @@ internal static class CalendarSessionMapping
 
     private static IEnumerable<string> BlockLocationParts(TrainingModuleSchedule block)
     {
-        var facility = block.Facility;
-        var facilityLocation = string.IsNullOrWhiteSpace(facility?.Name)
-            ? (
-                string.IsNullOrWhiteSpace(facility?.PhysicalAddress)
-                    ? null
-                    : facility.PhysicalAddress.Trim()
-            )
-            : facility.Name.Trim();
-        if (facilityLocation is not null)
-            yield return facilityLocation;
+        var details = block.CustomLocation?.Trim();
+        if (block.Facility is not null)
+            yield return block.Facility.Name;
+        else if (string.IsNullOrEmpty(details) && block.Modality == SessionModality.InPerson)
+            yield return PendingLocation;
 
-        if (!string.IsNullOrWhiteSpace(block.CustomLocation))
-            yield return block.CustomLocation.Trim();
+        if (!string.IsNullOrEmpty(details))
+            yield return details;
     }
 
     internal static CalendarSessionInstructorDto MapInstructor(

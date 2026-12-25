@@ -8,8 +8,7 @@ namespace DSC.Application.Commands;
 
 public record class UpdateTrainingModuleSessionCommand(
     long SessionId,
-    WriteTrainingModuleSessionDto Body,
-    bool CanExpandCapacity = false
+    WriteTrainingModuleSessionDto Body
 );
 
 public class UpdateTrainingModuleSessionCommandHandler(
@@ -123,22 +122,25 @@ public class UpdateTrainingModuleSessionCommandHandler(
                 "La última sesión debe finalizar en una fecha y hora posterior a la actual."
             );
 
+        var currentFacilityIds = session
+            .Schedules.Where(item => !item.IsCancelled)
+            .Select(item => item.FacilityId)
+            .OfType<long>()
+            .ToHashSet();
         var facilities = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
             sessionRepository,
             incomingSchedules,
+            currentFacilityIds,
             cancellationToken
         );
 
-        var facilityCapacityLimit = TrainingModuleSessionWriter.GetDefaultFacilityCapacity(
-            incomingSchedules,
-            facilities
-        );
+        // Reducir la capacidad de un lugar no invalida lo ya programado: solo se exige al cambiar cupo o lugar.
         var resultingCapacity = command.Body.HasCapacity ? command.Body.Capacity : session.Capacity;
-        TrainingModuleSessionWriter.EnsureCapacityPermission(
-            command.CanExpandCapacity,
-            facilityCapacityLimit,
-            resultingCapacity
-        );
+        if (resultingCapacity != session.Capacity || !currentFacilityIds.SetEquals(facilities.Keys))
+            TrainingModuleSessionWriter.EnsureCapacityFits(
+                TrainingModuleSessionWriter.GetCapacityLimit(facilities),
+                resultingCapacity
+            );
 
         var validatedUsersByKey = new Dictionary<(long? UserId, long? PersonId), User>();
         var syncSpecs = new List<TrainingModuleSession.ScheduleSyncSpec>(matchedSchedules.Count);

@@ -218,7 +218,7 @@ public class TrainingModuleScheduleConfiguration : IEntityTypeConfiguration<Trai
             .HasOne(x => x.Facility)
             .WithMany(f => f.Schedules)
             .HasForeignKey(x => x.FacilityId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

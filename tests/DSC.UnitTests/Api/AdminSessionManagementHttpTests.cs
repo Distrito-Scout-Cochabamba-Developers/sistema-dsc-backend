@@ -95,19 +95,14 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         db.Users.Add(activeLeader);
         db.Persons.AddRange(participant1, participant2);
 
-        var hallType = new FacilityType { Code = "HALL", Name = "Salón" };
         facilityA = new Facility
         {
-            FacilityType = hallType,
-            Code = "CASA",
             Name = "Casa Distrital",
             Capacity = 25,
             IsActive = true,
         };
         facilityB = new Facility
         {
-            FacilityType = hallType,
-            Code = "CAMPO",
             Name = "Campo Escuela",
             Capacity = 40,
             IsActive = true,
@@ -826,7 +821,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
     }
 
     [Fact]
-    public async Task PutSession_EnforcesCapacityPermissionForDistrictSecretary_AndProjectsDistinctBlockLocations()
+    public async Task PutSession_LimitsCapacityToTheSmallestPlace_AndProjectsDistinctBlockLocations()
     {
         // DISTRICT_SECRETARY crea sesión en facilityA (tope 25) con cupo 20
         Authenticate("DISTRICT_SECRETARY");
@@ -858,7 +853,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         )!;
         var blockId = Assert.Single(Assert.Single(adminSessions).Schedules).Id;
 
-        // DISTRICT_SECRETARY no puede ampliar cupo sobre tope de sede ni quitar límite vía PUT -> 403
+        // Nadie puede superar la capacidad del lugar ni quitar el límite
         using var raiseResp = await client.PutAsJsonAsync(
             $"/api/v1/admin/sessions/{created.Id}",
             new
@@ -881,7 +876,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                 },
             }
         );
-        Assert.Equal(HttpStatusCode.Forbidden, raiseResp.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, raiseResp.StatusCode);
 
         using var unlimitedResp = await client.PutAsJsonAsync(
             $"/api/v1/admin/sessions/{created.Id}",
@@ -905,15 +900,49 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
                 },
             }
         );
-        Assert.Equal(HttpStatusCode.Forbidden, unlimitedResp.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unlimitedResp.StatusCode);
 
-        // CAE sí puede ampliar cupo sobre el tope y agregar un segundo bloque con ubicación distinta
+        // Con dos lugares manda el más pequeño (facilityA, 25)
         Authenticate("ADULT_RESOURCES_COORDINATOR");
+        using var aboveSmallestResp = await client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{created.Id}",
+            new
+            {
+                capacity = 26,
+                instructor = TestInstructor.Common,
+                schedules = new object[]
+                {
+                    new
+                    {
+                        id = blockId,
+                        partNumber = 1,
+                        sessionDate = "2026-12-05",
+                        startTime = "08:30:00",
+                        endTime = "12:30:00",
+                        modality = "IN_PERSON",
+                        facilityId = facilityA.Id,
+                        customLocation = "Salón 1",
+                    },
+                    new
+                    {
+                        partNumber = 2,
+                        sessionDate = "2026-12-06",
+                        startTime = "14:00:00",
+                        endTime = "18:00:00",
+                        modality = "IN_PERSON",
+                        facilityId = facilityB.Id,
+                        customLocation = "Patio",
+                    },
+                },
+            }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, aboveSmallestResp.StatusCode);
+
         using var caeResp = await client.PutAsJsonAsync(
             $"/api/v1/admin/sessions/{created.Id}",
             new
             {
-                capacity = 35,
+                capacity = 25,
                 instructor = TestInstructor.Common,
                 schedules = new object[]
                 {
@@ -943,7 +972,7 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
         );
         Assert.Equal(HttpStatusCode.OK, caeResp.StatusCode);
         var updated = (await caeResp.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
-        Assert.Equal(35, updated.Capacity);
+        Assert.Equal(25, updated.Capacity);
         Assert.Equal(2, updated.Schedules.Count);
 
         client.DefaultRequestHeaders.Authorization = null;

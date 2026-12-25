@@ -9,8 +9,7 @@ namespace DSC.Application.Commands;
 
 public record class CreateTrainingModuleSessionCommand(
     long TrainingModuleId,
-    WriteTrainingModuleSessionDto Body,
-    bool CanExpandCapacity = false
+    WriteTrainingModuleSessionDto Body
 );
 
 public class CreateTrainingModuleSessionCommandHandler(
@@ -39,25 +38,15 @@ public class CreateTrainingModuleSessionCommandHandler(
         var facilities = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
             sessionRepository,
             schedules,
+            currentFacilityIds: new HashSet<long>(),
             cancellationToken
         );
 
-        var defaultCapacity = TrainingModuleSessionWriter.GetDefaultFacilityCapacity(
-            schedules,
-            facilities
-        );
-        var capacity = command.Body.HasCapacity ? command.Body.Capacity : defaultCapacity;
+        var capacityLimit = TrainingModuleSessionWriter.GetCapacityLimit(facilities);
+        var capacity = command.Body.HasCapacity ? command.Body.Capacity : capacityLimit;
         if (capacity is < 0)
             throw new RequestValidationException("El cupo no puede ser negativo.");
-
-        if (command.Body.HasCapacity)
-        {
-            TrainingModuleSessionWriter.EnsureCapacityPermission(
-                command.CanExpandCapacity,
-                defaultCapacity,
-                capacity
-            );
-        }
+        TrainingModuleSessionWriter.EnsureCapacityFits(capacityLimit, capacity);
 
         var statusCode = string.IsNullOrWhiteSpace(command.Body.StatusCode)
             ? CalendarSessionMapping.DefaultSessionStatusCode

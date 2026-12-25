@@ -23,30 +23,8 @@ public static class CalendarCatalogSeeder
         await EnsureStatusAsync(db, "CLOSED", "Cerrada", cancellationToken);
         await EnsureStatusAsync(db, "CANCELLED", "Cancelada", cancellationToken);
 
-        var facilityType = await EnsureFacilityTypeAsync(
-            db,
-            "SEDE",
-            "Sede distrital",
-            cancellationToken
-        );
-        await EnsureFacilityAsync(
-            db,
-            facilityType.Id,
-            "CASA_DISTRITAL",
-            "Casa Distrital Cochabamba",
-            "Av. Heroínas, Cochabamba",
-            40,
-            cancellationToken
-        );
-        await EnsureFacilityAsync(
-            db,
-            facilityType.Id,
-            "SALON_PRINCIPAL",
-            "Salón Principal Casa Distrital",
-            "Av. Heroínas, Cochabamba",
-            25,
-            cancellationToken
-        );
+        await EnsureFacilityAsync(db, "Casa Distrital Cochabamba", 40, cancellationToken);
+        await EnsureFacilityAsync(db, "Salón Principal Casa Distrital", 25, cancellationToken);
 
         await EnsureEnrollmentSourceAsync(
             db,
@@ -117,55 +95,23 @@ public static class CalendarCatalogSeeder
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static async Task<FacilityType> EnsureFacilityTypeAsync(
-        ScoutDbContext db,
-        string code,
-        string name,
-        CancellationToken cancellationToken
-    )
-    {
-        var existing = await db.FacilityTypes.FirstOrDefaultAsync(
-            type => type.Code == code,
-            cancellationToken
-        );
-        if (existing is not null)
-            return existing;
-
-        var created = new FacilityType
-        {
-            Code = code,
-            Name = name,
-            Description = name,
-        };
-        db.FacilityTypes.Add(created);
-        await db.SaveChangesAsync(cancellationToken);
-        return created;
-    }
-
     private static async Task EnsureFacilityAsync(
         ScoutDbContext db,
-        short facilityTypeId,
-        string code,
         string name,
-        string? address,
-        short? capacity,
+        short capacity,
         CancellationToken cancellationToken
     )
     {
-        if (await db.Facilities.AnyAsync(facility => facility.Code == code, cancellationToken))
+        var normalized = Facility.NormalizeName(name);
+        if (
+            await db.Facilities.AnyAsync(
+                facility => facility.NormalizedName == normalized,
+                cancellationToken
+            )
+        )
             return;
 
-        db.Facilities.Add(
-            new Facility
-            {
-                FacilityTypeId = facilityTypeId,
-                Code = code,
-                Name = name,
-                PhysicalAddress = address,
-                Capacity = capacity,
-                IsActive = true,
-            }
-        );
+        db.Facilities.Add(new Facility { Name = name, Capacity = capacity });
         await db.SaveChangesAsync(cancellationToken);
     }
 

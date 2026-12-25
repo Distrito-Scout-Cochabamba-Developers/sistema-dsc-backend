@@ -750,12 +750,7 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
     [Fact]
     public async Task SessionCapacityWinsOverTheFacilityCapacity()
     {
-        var facility = new Facility
-        {
-            FacilityType = new FacilityType { Code = "TEST", Name = "Sede ficticia" },
-            Name = "Sede ficticia",
-            Capacity = 10,
-        };
+        var facility = new Facility { Name = "Sede ficticia", Capacity = 10 };
         db.Facilities.Add(facility);
         await db.SaveChangesAsync();
         var session = await CreateSessionAsync(capacity: 1, facilityId: facility.Id);

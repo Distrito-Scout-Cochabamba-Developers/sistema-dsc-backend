@@ -168,17 +168,6 @@ public class TrainingModuleSessionRepository(
             .Facilities.AsNoTracking()
             .FirstOrDefaultAsync(facility => facility.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<Facility>> ListActiveFacilitiesAsync(
-        CancellationToken cancellationToken = default
-    ) =>
-        await dbContext
-            .Facilities.AsNoTracking()
-            .Include(facility => facility.FacilityType)
-            .Where(facility => facility.IsActive)
-            .OrderBy(facility => facility.Name)
-            .ThenBy(facility => facility.Id)
-            .ToListAsync(cancellationToken);
-
     public async Task<IReadOnlyList<User>> SearchActiveInstructorCandidatesAsync(
         string? search,
         int limit,

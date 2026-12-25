@@ -64,10 +64,6 @@ public interface ITrainingModuleSessionRepository
 
     Task<Facility?> GetFacilityByIdAsync(long id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Facility>> ListActiveFacilitiesAsync(
-        CancellationToken cancellationToken = default
-    );
-
     /// <summary>
     /// Busca usuarios con cuenta activa (y persona asociada) aptos como disertante interno.
     /// </summary>

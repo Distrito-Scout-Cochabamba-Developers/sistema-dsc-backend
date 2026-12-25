@@ -17,7 +17,6 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     // 2. Mecanismos de Contacto y Ubicaciones
     public DbSet<ContactMechanismType> ContactMechanismTypes => Set<ContactMechanismType>();
     public DbSet<ContactPurposeType> ContactPurposeTypes => Set<ContactPurposeType>();
-    public DbSet<FacilityType> FacilityTypes => Set<FacilityType>();
     public DbSet<Facility> Facilities => Set<Facility>();
 
     // 3. Estructura Organizacional y Parties

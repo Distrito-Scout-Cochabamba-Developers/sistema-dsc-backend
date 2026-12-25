@@ -109,18 +109,9 @@ public class AdminSessionManagementHandlerTests
         };
         db.TrainingModuleSessionStatuses.AddRange(planned, open, closed, cancelled);
 
-        var facilityType = new FacilityType
-        {
-            Id = 1,
-            Code = "HALL",
-            Name = "Salón",
-        };
-        db.FacilityTypes.Add(facilityType);
         var facilityA = new Facility
         {
             Id = 1,
-            FacilityTypeId = 1,
-            Code = "CASA",
             Name = "Casa Distrital",
             Capacity = 25,
             IsActive = true,
@@ -128,8 +119,6 @@ public class AdminSessionManagementHandlerTests
         var facilityB = new Facility
         {
             Id = 2,
-            FacilityTypeId = 1,
-            Code = "CAMPO",
             Name = "Campo Escuela",
             Capacity = 40,
             IsActive = true,
@@ -427,7 +416,7 @@ public class AdminSessionManagementHandlerTests
             )
         );
 
-        // 2. Pasar cupo a null (sin límite) cuando CanExpandCapacity es true también funciona
+        // 2. Sin lugar, el cupo puede quedar sin límite
         var unlimited = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
@@ -436,7 +425,6 @@ public class AdminSessionManagementHandlerTests
                         new DateOnly(2026, 12, 6),
                         new TimeOnly(9, 0),
                         new TimeOnly(13, 0),
-                        FacilityId: seed.FacilityB.Id,
                         PartNumber: 1,
                         Instructor: new WriteTrainingModuleInstructorDto(
                             "EXTERNAL",
@@ -449,8 +437,7 @@ public class AdminSessionManagementHandlerTests
                 ])
                 {
                     Capacity = null,
-                },
-                CanExpandCapacity: true
+                }
             )
         );
         Assert.Null(unlimited.Capacity);
@@ -866,7 +853,7 @@ public class AdminSessionManagementHandlerTests
     }
 
     [Fact]
-    public async Task UpdateSession_EnforcesCanExpandCapacityOnFiniteFacility()
+    public async Task UpdateSession_RejectsCapacityAboveThePlace()
     {
         using var db = CreateDb();
         var seed = await SeedAsync(db);
@@ -898,7 +885,7 @@ public class AdminSessionManagementHandlerTests
             clock
         );
 
-        await Assert.ThrowsAsync<CapacityPermissionException>(() =>
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
@@ -917,13 +904,12 @@ public class AdminSessionManagementHandlerTests
                     )
                     {
                         Capacity = 26,
-                    },
-                    CanExpandCapacity: false
+                    }
                 )
             )
         );
 
-        await Assert.ThrowsAsync<CapacityPermissionException>(() =>
+        await Assert.ThrowsAsync<RequestValidationException>(() =>
             handler.HandleAsync(
                 new UpdateTrainingModuleSessionCommand(
                     session.Id,
@@ -942,13 +928,12 @@ public class AdminSessionManagementHandlerTests
                     )
                     {
                         Capacity = null,
-                    },
-                    CanExpandCapacity: false
+                    }
                 )
             )
         );
 
-        // Sin sede con tope finito, incluso CanExpandCapacity=false puede quitar límite
+        // Sin lugar con tope se puede quitar el límite
         var virtualUpdated = await handler.HandleAsync(
             new UpdateTrainingModuleSessionCommand(
                 session.Id,
@@ -967,8 +952,7 @@ public class AdminSessionManagementHandlerTests
                 )
                 {
                     Capacity = null,
-                },
-                CanExpandCapacity: false
+                }
             )
         );
         Assert.Null(virtualUpdated.Capacity);

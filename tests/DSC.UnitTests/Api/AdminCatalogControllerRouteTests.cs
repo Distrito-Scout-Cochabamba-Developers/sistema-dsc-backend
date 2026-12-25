@@ -128,15 +128,6 @@ public class AdminCatalogControllerRouteTests
     }
 
     [Fact]
-    public void ListFacilities_ShouldBeHttpGetFacilities()
-    {
-        var method = typeof(AdminCatalogController).GetMethod(
-            nameof(AdminCatalogController.ListFacilities)
-        );
-        Assert.Equal("facilities", method?.GetCustomAttribute<HttpGetAttribute>()?.Template);
-    }
-
-    [Fact]
     public void Delete_ShouldBeHttpDeleteModulesById()
     {
         var method = typeof(AdminCatalogController).GetMethod(

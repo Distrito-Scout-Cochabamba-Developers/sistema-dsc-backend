@@ -44,12 +44,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
     {
         dbLease = await postgres.CreateDatabase();
         db = dbLease.Context;
-        facility = new Facility
-        {
-            FacilityType = new FacilityType { Code = "TEST", Name = "Sede ficticia" },
-            Name = "Sede ficticia",
-            Capacity = 20,
-        };
+        facility = new Facility { Name = "Lugar ficticio", Capacity = 20 };
         db.Facilities.Add(facility);
         await db.SaveChangesAsync();
 
@@ -114,7 +109,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         var sessions = (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!;
         Assert.Equal(new int?[] { 3, 8 }, sessions.Select(session => session.Capacity));
         Assert.Equal(new int?[] { 3, 8 }, sessions.Select(session => session.RemainingSeats));
-        Assert.All(sessions, session => Assert.Equal("Sede ficticia", session.Location));
+        Assert.All(sessions, session => Assert.Equal("Lugar ficticio", session.Location));
     }
 
     private object Schedule() =>
@@ -128,7 +123,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         };
 
     [Fact]
-    public async Task EditingKeepsAnOmittedCapacityAndRemovesTheLimitWithAnExplicitNull()
+    public async Task EditingKeepsAnOmittedCapacityAndCannotRemoveTheLimitOfThePlace()
     {
         Authenticate("ADMIN");
         var session = await CreateSession(3);
@@ -154,14 +149,15 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
                 capacity = (int?)null,
             }
         );
-        Assert.Equal(HttpStatusCode.OK, unlimited.StatusCode);
-        Assert.Null(
+        Assert.Equal(HttpStatusCode.BadRequest, unlimited.StatusCode);
+        Assert.Equal(
+            3,
             (await client.GetFromJsonAsync<CalendarSessionDto[]>(Calendar))!.Single().Capacity
         );
     }
 
     [Fact]
-    public async Task SecretariatCanCreateButCannotRaiseTheDefaultOrExplicitlyRemoveTheLimit()
+    public async Task CreatingDefaultsToThePlaceCapacityAndCannotExceedIt()
     {
         Authenticate("DISTRICT_SECRETARY");
         var schedules = new[] { Schedule() };
@@ -176,7 +172,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         );
         await CreateSession(7);
         Assert.Equal(
-            HttpStatusCode.Forbidden,
+            HttpStatusCode.BadRequest,
             (
                 await client.PostAsJsonAsync(
                     Create,
@@ -190,7 +186,7 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
             ).StatusCode
         );
         Assert.Equal(
-            HttpStatusCode.Forbidden,
+            HttpStatusCode.BadRequest,
             (
                 await client.PostAsJsonAsync(
                     Create,

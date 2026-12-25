@@ -32,11 +32,15 @@ _Avoid_: IM I e IM II como niveles independientes.
 Contenido formativo del catálogo de módulos curricular, perteneciente a una o más líneas de formación, que se imparte en una o varias sesiones.
 
 **Programación de un módulo de formación**:
-Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior. Puede cancelarse entera mientras ninguna de sus sesiones tenga asistencia anotada.
+Oferta de un módulo para fechas concretas, a la que las personas pueden inscribirse. Una nueva programación del mismo módulo permite una nueva inscripción; el cupo corresponde a la programación y no puede superar la capacidad de ninguno de sus lugares. Admite inscripciones hasta que termina su última sesión no cancelada, salvo cierre anterior. Puede cancelarse entera mientras ninguna de sus sesiones tenga asistencia anotada.
 _Avoid_: Convocatoria.
 
 **Sesión**:
 Encuentro presencial o virtual que forma parte de un módulo de formación programado. Sus fechas, horarios y modalidades pueden diferir; la inscripción comprende todas sus sesiones. Puede cancelarse una sola sin afectar a las demás, salvo que ya tenga asistencia anotada; la cancelada no cuenta para aprobar el módulo.
+
+**Lugar**:
+Espacio físico registrado donde se realiza una sesión presencial. Puede tener una capacidad: la cantidad de personas que caben. Una sesión puede publicarse con el lugar por confirmar y añadir detalles para ubicarse dentro de él. Uno ya usado se desactiva en vez de eliminarse, para conservar su historial.
+_Avoid_: Sede, ubicación; «cupo» para la capacidad del lugar.
 
 **Disertante**:
 Persona que imparte una sesión de formación. Cada sesión tiene un solo disertante; distintas sesiones de una programación pueden tener disertantes diferentes.

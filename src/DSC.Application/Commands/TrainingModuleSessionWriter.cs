@@ -8,51 +8,37 @@ namespace DSC.Application.Commands;
 
 internal static class TrainingModuleSessionWriter
 {
-    public static int? GetDefaultFacilityCapacity(
-        IEnumerable<WriteTrainingModuleScheduleDto> schedules,
-        IReadOnlyDictionary<long, Facility> facilities
-    )
-    {
-        var firstFacility = schedules
-            .Where(block => block.FacilityId.HasValue)
-            .OrderBy(block => block.PartNumber)
-            .ThenBy(block => block.SessionDate)
-            .ThenBy(block => block.StartTime)
-            .FirstOrDefault();
+    /// <summary>Capacidad del lugar más pequeño; null si ninguno tiene tope.</summary>
+    public static int? GetCapacityLimit(IReadOnlyDictionary<long, Facility> facilities) =>
+        facilities.Values.Min(facility => (int?)facility.Capacity);
 
-        return
-            firstFacility is not null
-            && facilities[firstFacility.FacilityId!.Value].Capacity is short facilityCapacity
-            ? Math.Max(0, (int)facilityCapacity)
-            : null;
+    public static void EnsureCapacityFits(int? capacityLimit, int? capacity)
+    {
+        if (capacityLimit is int limit && (capacity is null || capacity > limit))
+            throw new RequestValidationException(
+                $"El cupo no puede superar la capacidad del lugar ({limit} personas)."
+            );
     }
 
-    public static void EnsureCapacityPermission(
-        bool canExpandCapacity,
-        int? facilityCapacityLimit,
-        int? resultingCapacity
-    )
-    {
-        if (
-            !canExpandCapacity
-            && facilityCapacityLimit is not null
-            && (resultingCapacity is null || resultingCapacity > facilityCapacityLimit)
-        )
-            throw new CapacityPermissionException();
-    }
-
+    /// <param name="currentFacilityIds">Lugares que la programación ya tenía: se conservan aunque estén desactivados.</param>
     public static async Task<Dictionary<long, Facility>> LoadFacilitiesAsync(
         ITrainingModuleSessionRepository sessionRepository,
         IEnumerable<WriteTrainingModuleScheduleDto> schedules,
+        IReadOnlySet<long> currentFacilityIds,
         CancellationToken cancellationToken
     )
     {
         var facilities = new Dictionary<long, Facility>();
         foreach (var id in schedules.Select(block => block.FacilityId).OfType<long>().Distinct())
         {
-            facilities[id] =
+            var facility =
                 await sessionRepository.GetFacilityByIdAsync(id, cancellationToken)
-                ?? throw new KeyNotFoundException($"No se encontró la sede con el id '{id}'.");
+                ?? throw new KeyNotFoundException($"No se encontró el lugar con el id '{id}'.");
+            if (!facility.IsActive && !currentFacilityIds.Contains(id))
+                throw new RequestValidationException(
+                    $"El lugar '{facility.Name}' está desactivado. Elige otro."
+                );
+            facilities[id] = facility;
         }
 
         return facilities;
@@ -70,10 +56,11 @@ internal static class TrainingModuleSessionWriter
             && block.CustomLocation.Trim().Length > 200
         )
             throw new RequestValidationException(
-                "La ubicación o enlace no puede superar los 200 caracteres."
+                "Los detalles del lugar o el enlace no pueden superar los 200 caracteres."
             );
 
-        _ = ParseModality(block.Modality);
+        if (ParseModality(block.Modality) == SessionModality.Virtual && block.FacilityId.HasValue)
+            throw new RequestValidationException("Una sesión virtual no lleva lugar.");
     }
 
     public static SessionModality ParseModality(string? code) =>

@@ -1,25 +1,48 @@
+using System.Globalization;
+using System.Text;
+
 namespace DSC.Domain.Entities;
 
-/// <summary>
-/// Representa una instalación física, sede o ambiente del distrito scout o de un grupo scout.
-/// Soporta jerarquías físicas (ej. Salón Principal dentro de la Casa Distrital).
-/// </summary>
+/// <summary>Lugar: espacio físico registrado donde se realizan sesiones presenciales.</summary>
 public class Facility
 {
+    public const int MaxNameLength = 150;
+
+    private string name = string.Empty;
+
     public long Id { get; set; }
-    public short FacilityTypeId { get; set; }
-    public long? ParentFacilityId { get; set; }
-    public string? Code { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string? Description { get; set; }
-    public string? PhysicalAddress { get; set; }
+
+    public string Name
+    {
+        get => name;
+        set
+        {
+            name = value;
+            NormalizedName = NormalizeName(value);
+        }
+    }
+
+    /// <summary>Nombre sin mayúsculas ni tildes; impide registrar dos veces el mismo lugar.</summary>
+    public string NormalizedName { get; private set; } = string.Empty;
+
+    /// <summary>Personas que caben; limita el cupo de las programaciones. Null si no hay tope.</summary>
     public short? Capacity { get; set; }
+
+    /// <summary>Un lugar desactivado no se ofrece al programar, pero conserva su historial.</summary>
     public bool IsActive { get; set; } = true;
 
     // Navegación
-    public FacilityType FacilityType { get; set; } = null!;
-    public Facility? ParentFacility { get; set; }
-    public ICollection<Facility> ChildFacilities { get; set; } = [];
     public ICollection<ScoutGroup> ScoutGroups { get; set; } = [];
     public ICollection<TrainingModuleSchedule> Schedules { get; set; } = [];
+
+    public static string NormalizeName(string value)
+    {
+        var words = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var letters = string.Join(' ', words)
+            .Normalize(NormalizationForm.FormD)
+            .Where(letter =>
+                CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark
+            );
+        return string.Concat(letters).Normalize(NormalizationForm.FormC).ToLowerInvariant();
+    }
 }
