@@ -120,10 +120,10 @@ public sealed class AccountInvitationDelivery(
     public Task<List<PendingInvitationDto>> ListPendingAsync(CancellationToken cancellationToken) =>
         db
             .AccountInvitations.AsNoTracking()
-            .Where(i => i.Status == AccountInvitation.Pending)
+            .Where(i => i.Status == AccountInvitation.Pending && i.EnrollmentId != null)
             .OrderBy(i => i.Id)
             .Select(i => new PendingInvitationDto(
-                i.EnrollmentId,
+                i.EnrollmentId!.Value,
                 i.Attempts,
                 i.LastFailureCode,
                 i.CreatedAt

@@ -87,4 +87,83 @@ public class EnrollmentAvailabilityTests
         Assert.Throws<AlreadyEnrolledException>(() => full.EnsureCanEnroll(5, now));
         Assert.Throws<SessionFullException>(() => full.EnsureCanEnroll(6, now));
     }
+
+    /// <summary>08:30 en Bolivia de la primera sesión.</summary>
+    private static readonly DateTimeOffset FirstStart = End.AddDays(-7).AddHours(-4);
+
+    private static TrainingModuleSession ProgrammingWithEnrolled(string status = "OPEN")
+    {
+        var programming = Programming(status);
+        programming.Enrollments.Add(new TrainingModuleEnrollment { Id = 50, PersonId = 5 });
+        programming.Enrollments.Add(new TrainingModuleEnrollment { Id = 60, PersonId = 6 });
+        return programming;
+    }
+
+    [Fact]
+    public void AnEnrollmentCanBeCancelledUntilTheFirstSessionStarts()
+    {
+        var programming = ProgrammingWithEnrolled();
+
+        Assert.Equal(50, programming.EnsureCanCancelEnrollment(5, FirstStart.AddSeconds(-1)).Id);
+        Assert.Throws<EnrollmentCancellationAfterStartException>(() =>
+            programming.EnsureCanCancelEnrollment(5, FirstStart)
+        );
+    }
+
+    [Fact]
+    public void ACancelledFirstSessionMovesTheLimitToTheNextOne()
+    {
+        var programming = ProgrammingWithEnrolled();
+        programming.CancelSchedule(10, FirstStart.AddDays(-1), 3, null);
+        var nextStart = FirstStart.AddDays(7);
+
+        Assert.Null(programming.GetEnrollmentCancellationBlock(nextStart.AddSeconds(-1)));
+        Assert.Equal(
+            EnrollmentBlock.Started,
+            programming.GetEnrollmentCancellationBlock(nextStart)
+        );
+    }
+
+    [Fact]
+    public void ClosedRegistrationOrFullCapacityDoNotPreventCancelling()
+    {
+        var programming = ProgrammingWithEnrolled();
+        programming.IsRegistrationOpen = false;
+        programming.Capacity = 2;
+
+        Assert.Null(programming.GetEnrollmentCancellationBlock(FirstStart.AddDays(-1)));
+    }
+
+    [Fact]
+    public void RecordedAttendancePreventsCancellingEvenBeforeTheStart()
+    {
+        var programming = ProgrammingWithEnrolled();
+        programming.Schedules.First().AttendanceList = new AttendanceList();
+
+        Assert.Throws<EnrollmentCancellationAttendanceRecordedException>(() =>
+            programming.EnsureCanCancelEnrollment(5, FirstStart.AddHours(-1))
+        );
+    }
+
+    [Theory]
+    [InlineData("CANCELLED", typeof(SessionCancelledException))]
+    [InlineData("CLOSED", typeof(SessionFinishedException))]
+    public void TheAdministrativeStatusPreventsCancelling(string status, Type expected) =>
+        Assert.Throws(
+            expected,
+            () =>
+                ProgrammingWithEnrolled(status).EnsureCanCancelEnrollment(5, FirstStart.AddDays(-1))
+        );
+
+    [Fact]
+    public void AFinishedProgrammingPreventsCancelling() =>
+        Assert.Throws<SessionFinishedException>(() =>
+            ProgrammingWithEnrolled().EnsureCanCancelEnrollment(5, End)
+        );
+
+    [Fact]
+    public void SomeoneNotEnrolledHasNothingToCancel() =>
+        Assert.Throws<KeyNotFoundException>(() =>
+            ProgrammingWithEnrolled().EnsureCanCancelEnrollment(7, FirstStart.AddDays(-1))
+        );
 }

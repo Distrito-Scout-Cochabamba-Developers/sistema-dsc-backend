@@ -11,7 +11,8 @@ namespace DSC.Api.Controllers;
 [Route("v1/calendar")]
 public class CalendarController(
     ListCalendarSessionsQueryHandler listHandler,
-    EnrollInCalendarSessionCommandHandler enrollHandler
+    EnrollInCalendarSessionCommandHandler enrollHandler,
+    CancelCalendarEnrollmentCommandHandler cancelEnrollmentHandler
 ) : ControllerBase
 {
     /// <summary>
@@ -21,7 +22,7 @@ public class CalendarController(
     [AllowAnonymous]
     [EndpointSummary("Lista programaciones del calendario")]
     [EndpointDescription(
-        "Público. from/to opcionales (YYYY-MM-DD) filtran por session_date. Con Bearer, isEnrolled refleja a la persona del JWT."
+        "Público. from/to opcionales (YYYY-MM-DD) filtran por session_date. Con Bearer, isEnrolled y canCancelEnrollment reflejan a la persona del JWT."
     )]
     [ProducesResponseType(typeof(IReadOnlyList<CalendarSessionDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CalendarSessionDto>>> ListSessions(
@@ -73,4 +74,29 @@ public class CalendarController(
         );
         return Created($"/api/v1/calendar/sessions/{id}/enrollments/{result.EnrollmentId}", result);
     }
+
+    /// <summary>
+    /// Cancela la inscripción de la persona del JWT en una programación.
+    /// </summary>
+    [HttpDelete("sessions/{id:long}/enrollments/me")]
+    [Authorize]
+    [EndpointSummary("Cancela la inscripción propia en una programación")]
+    [EndpointDescription(
+        "Requiere JWT. Sin cuerpo. 200 con la programación actualizada y el cupo liberado; permite volver a inscribirse. 404 si no existe o la persona no está inscrita. 409 si ya comenzó su primera sesión no cancelada, tiene asistencia anotada, o está cancelada, cerrada o finalizada. El cierre de inscripciones no impide cancelar."
+    )]
+    [ProducesResponseType(typeof(CalendarSessionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CalendarSessionDto>> CancelEnrollment(
+        [FromRoute] long id,
+        CancellationToken cancellationToken
+    ) =>
+        Ok(
+            await cancelEnrollmentHandler.HandleAsync(
+                new CancelCalendarEnrollmentCommand(id),
+                cancellationToken
+            )
+        );
 }

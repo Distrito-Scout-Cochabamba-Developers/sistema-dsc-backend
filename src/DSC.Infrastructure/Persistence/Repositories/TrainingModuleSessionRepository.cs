@@ -282,34 +282,7 @@ public class TrainingModuleSessionRepository(
         CancellationToken cancellationToken = default
     )
     {
-        if (dbContext.Database.IsRelational())
-        {
-            if (dbContext.Database.CurrentTransaction is null)
-                throw new InvalidOperationException(
-                    "La inscripción atómica requiere una transacción ambiente."
-                );
-
-            if (
-                dbContext.Database.CurrentTransaction.GetDbTransaction().IsolationLevel
-                != IsolationLevel.ReadCommitted
-            )
-                throw new InvalidOperationException(
-                    "La inscripción atómica requiere una transacción READ COMMITTED."
-                );
-
-            // Serializa a los competidores por el último cupo antes de leer el
-            // conteo. La fila de la programación es también la fuente del cupo.
-            await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM training_module_session WHERE id = {request.SessionId} FOR UPDATE",
-                cancellationToken
-            );
-        }
-
-        if (dbContext.Database.IsRelational())
-            await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM person WHERE id = {request.PersonId} FOR UPDATE",
-                cancellationToken
-            );
+        await LockForEnrollmentAsync(request.SessionId, request.PersonId, cancellationToken);
         var person =
             await dbContext
                 .Persons.AsNoTracking()
@@ -367,6 +340,73 @@ public class TrainingModuleSessionRepository(
         return enrollment;
     }
 
+    public async Task CancelEnrollmentAsync(
+        long sessionId,
+        long personId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await LockForEnrollmentAsync(sessionId, personId, cancellationToken);
+        var session =
+            await GetByIdForCalendarAsync(sessionId, cancellationToken)
+            ?? throw new KeyNotFoundException(
+                $"No se encontró ninguna programación con el id '{sessionId}'."
+            );
+
+        var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var enrollment = session.EnsureCanCancelEnrollment(personId, utcNow);
+
+        // Quien cancela ya tiene cuenta activa: una invitación sin entregar deja de tener sentido.
+        await dbContext
+            .AccountInvitations.Where(invitation =>
+                invitation.EnrollmentId == enrollment.Id
+                && invitation.Status == AccountInvitation.Pending
+            )
+            .ExecuteUpdateAsync(
+                update =>
+                    update
+                        .SetProperty(invitation => invitation.Status, AccountInvitation.Closed)
+                        .SetProperty(invitation => invitation.UpdatedAt, utcNow.UtcDateTime),
+                cancellationToken
+            );
+        await dbContext
+            .TrainingModuleEnrollments.Where(item => item.Id == enrollment.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Bloquea la programación y luego a la persona. La fila de la programación es también la fuente del
+    /// cupo: serializa a los competidores antes de leer el conteo.
+    /// </summary>
+    private async Task LockForEnrollmentAsync(
+        long sessionId,
+        long personId,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!dbContext.Database.IsRelational())
+            return;
+
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException(
+                "La inscripción atómica requiere una transacción ambiente."
+            );
+
+        if (
+            dbContext.Database.CurrentTransaction.GetDbTransaction().IsolationLevel
+            != IsolationLevel.ReadCommitted
+        )
+            throw new InvalidOperationException(
+                "La inscripción atómica requiere una transacción READ COMMITTED."
+            );
+
+        await LockProgrammingAsync(sessionId, cancellationToken);
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM person WHERE id = {personId} FOR UPDATE",
+            cancellationToken
+        );
+    }
+
     private static bool IsDuplicateEnrollment(DbUpdateException exception) =>
         exception.InnerException
             is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres
@@ -380,6 +420,9 @@ public class TrainingModuleSessionRepository(
             .Include(session => session.TrainingModule)
                 .ThenInclude(module => module.ModuleLines)
                     .ThenInclude(link => link.TrainingLine)
+            .Include(session => session.TrainingModule)
+                .ThenInclude(module => module.MandatoryForLevelRequirements)
+                    .ThenInclude(link => link.TrainingLevelRequirement.TrainingLevel)
             .Include(session => session.Schedules)
                 .ThenInclude(block => block.Facility)
             .Include(session => session.Schedules)
@@ -389,5 +432,6 @@ public class TrainingModuleSessionRepository(
             .Include(session => session.Schedules)
                 .ThenInclude(block => block.CancelledByUser!.Person)
             .Include(session => session.Enrollments)
-            .Where(session => session.Schedules.Any());
+            .Where(session => session.Schedules.Any())
+            .AsSplitQuery();
 }

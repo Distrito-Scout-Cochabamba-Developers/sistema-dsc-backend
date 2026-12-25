@@ -23,4 +23,17 @@ public class TrainingModule
 
     public bool BelongsTo(TrainingLineId lineId) =>
         ModuleLines.Any(link => link.TrainingLineId == lineId);
+
+    /// <summary>Niveles activos que lo exigen como obligatorio; fuera de la línea del nivel no se puede presentar.</summary>
+    public IReadOnlyList<TrainingLevel> MandatoryLevels() =>
+        MandatoryForLevelRequirements
+            .Select(link => link.TrainingLevelRequirement)
+            .Where(requirement =>
+                requirement.RequirementType == TrainingLevelRequirement.ModulesType
+            )
+            .Select(requirement => requirement.TrainingLevel)
+            .Where(level => level.IsActive && BelongsTo(level.TrainingLineId))
+            .OrderBy(level => level.TrainingLineId)
+            .ThenBy(level => level.Id)
+            .ToArray();
 }

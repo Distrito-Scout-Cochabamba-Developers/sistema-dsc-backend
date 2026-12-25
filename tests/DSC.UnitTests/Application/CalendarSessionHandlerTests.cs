@@ -738,6 +738,138 @@ public class CalendarSessionHandlerTests
         );
     }
 
+    [Fact]
+    public async Task ModuleInTwoLines_ExposesBothOrderedByCode()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        db.TrainingLines.Add(new TrainingLine(2, "GI", "Gestión Institucional"));
+        module.ModuleLines.Add(new TrainingModuleLine { TrainingLineId = 2 });
+        await db.SaveChangesAsync();
+
+        var created = await CreateProgrammingAsync(db, module, new DateOnly(2026, 11, 28));
+
+        Assert.Equal(["GI", "PJ"], created.Lines.Select(line => line.Code));
+        Assert.Equal("GI", created.ModuleTypeCode);
+    }
+
+    [Fact]
+    public async Task MandatoryLevels_OnlyIncludeActiveLevelsOfTheModuleLines()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        db.TrainingLines.Add(new TrainingLine(2, "GI", "Gestión Institucional"));
+        db.TrainingLevels.AddRange(
+            new TrainingLevel(1, "IM-III", "Insignia de Madera III", 1),
+            new TrainingLevel(2, "IM-I-II", "Insignia de Madera I-II", 1),
+            new TrainingLevel(3, "GI-I", "Gestión I", 2),
+            new TrainingLevel(4, "OLD", "Nivel retirado", 1, isActive: false),
+            new TrainingLevel(5, "FREE", "Nivel que no lo exige", 1)
+        );
+        db.TrainingLevelRequirements.AddRange(
+            new short[] { 2, 1, 3, 4 }.Select(level =>
+                TrainingLevelRequirement.Create(level, 1, 1, [module])
+            )
+        );
+        db.TrainingLevelRequirements.Add(TrainingLevelRequirement.Create(5, 1, 0, []));
+        await db.SaveChangesAsync();
+        var created = await CreateProgrammingAsync(db, module, new DateOnly(2026, 11, 28));
+
+        var listed = Assert.Single(await ListAsync(db));
+        var enrolled = await CreateEnrollHandler(db, new FakeCurrentUser { Id = 9, PersonId = 4 })
+            .HandleAsync(new EnrollInCalendarSessionCommand(created.Id));
+
+        Assert.All(
+            new[] { created, listed, enrolled.Session },
+            session =>
+                Assert.Equal(
+                    ["IM-III", "IM-I-II"],
+                    session.MandatoryLevels.Select(level => level.Code)
+                )
+        );
+    }
+
+    [Fact]
+    public async Task Schedules_ExposeNonCancelledSessionsInChronologicalOrder()
+    {
+        using var db = CreateDb();
+        var module = await SeedModuleAsync(db);
+        var created = await CreateProgrammingAsync(
+            db,
+            module,
+            new DateOnly(2026, 12, 12),
+            new DateOnly(2026, 11, 28),
+            new DateOnly(2026, 12, 5)
+        );
+        var programming = await db
+            .TrainingModuleSessions.Include(session => session.Schedules)
+            .SingleAsync(session => session.Id == created.Id);
+        programming.CancelSchedule(
+            programming
+                .Schedules.Single(block => block.SessionDate == new DateOnly(2026, 12, 5))
+                .Id,
+            new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero),
+            cancelledByUserId: 1,
+            reason: null
+        );
+        await db.SaveChangesAsync();
+
+        var listed = Assert.Single(await ListAsync(db));
+
+        Assert.Equal(3, created.Schedules.Count);
+        Assert.Equal(
+            [
+                new CalendarScheduleDto(BoliviaTime(11, 28, 9), BoliviaTime(11, 28, 11)),
+                new CalendarScheduleDto(BoliviaTime(12, 12, 9), BoliviaTime(12, 12, 11)),
+            ],
+            listed.Schedules
+        );
+        Assert.All(
+            listed.Schedules,
+            schedule => Assert.Equal(TimeSpan.FromHours(-4), schedule.StartsAt.Offset)
+        );
+    }
+
+    private static DateTimeOffset BoliviaTime(int month, int day, int hour) =>
+        new(2026, month, day, hour, 0, 0, TimeSpan.FromHours(-4));
+
+    private static Task<CalendarSessionDto> CreateProgrammingAsync(
+        ScoutDbContext db,
+        TrainingModule module,
+        params DateOnly[] dates
+    ) =>
+        new CreateTrainingModuleSessionCommandHandler(
+            new TrainingModuleRepository(db),
+            new TrainingModuleSessionRepository(db),
+            new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero))
+        ).HandleAsync(
+            new CreateTrainingModuleSessionCommand(
+                module.Id,
+                new WriteTrainingModuleSessionDto(
+                    dates
+                        .Select(
+                            (date, index) =>
+                                new WriteTrainingModuleScheduleDto(
+                                    date,
+                                    new TimeOnly(9, 0),
+                                    new TimeOnly(11, 0),
+                                    PartNumber: (short)(index + 1),
+                                    Modality: "IN_PERSON"
+                                )
+                        )
+                        .ToArray(),
+                    Instructor: TestInstructor.Common
+                )
+            )
+        );
+
+    private static Task<IReadOnlyList<CalendarSessionDto>> ListAsync(ScoutDbContext db) =>
+        new ListCalendarSessionsQueryHandler(
+            new TrainingModuleSessionRepository(db),
+            new FakeCurrentUser(),
+            new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero))
+        ).HandleAsync(new ListCalendarSessionsQuery(null, null));
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;

@@ -19,7 +19,7 @@ public class AccountInvitationConfiguration : IEntityTypeConfiguration<AccountIn
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
         builder.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
-        builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
+        builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id");
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
         builder.Property(x => x.Attempts).HasColumnName("attempts").HasDefaultValue(0).IsRequired();
         builder
@@ -49,6 +49,6 @@ public class AccountInvitationConfiguration : IEntityTypeConfiguration<AccountIn
             .HasOne(x => x.Enrollment)
             .WithMany()
             .HasForeignKey(x => x.EnrollmentId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

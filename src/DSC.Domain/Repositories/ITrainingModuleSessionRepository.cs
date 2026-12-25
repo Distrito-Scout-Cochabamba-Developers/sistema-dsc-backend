@@ -105,4 +105,15 @@ public interface ITrainingModuleSessionRepository
         SessionEnrollmentRequest request,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Elimina la inscripción de la persona si aún puede cancelarse. Exige la misma transacción que
+    /// <see cref="EnrollAsync"/> y toma los mismos bloqueos. La invitación de cuenta que nació con la
+    /// inscripción se conserva sin ella.
+    /// </summary>
+    Task CancelEnrollmentAsync(
+        long sessionId,
+        long personId,
+        CancellationToken cancellationToken = default
+    );
 }

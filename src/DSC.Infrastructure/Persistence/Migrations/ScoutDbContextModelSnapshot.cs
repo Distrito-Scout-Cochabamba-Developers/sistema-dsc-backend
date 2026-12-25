@@ -46,7 +46,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long>("EnrollmentId")
+                    b.Property<long?>("EnrollmentId")
                         .HasColumnType("bigint")
                         .HasColumnName("enrollment_id");
 
@@ -2787,8 +2787,7 @@ namespace DSC.Infrastructure.Persistence.Migrations
                     b.HasOne("DSC.Domain.Entities.TrainingModuleEnrollment", "Enrollment")
                         .WithMany()
                         .HasForeignKey("EnrollmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("DSC.Domain.Entities.User", "User")
                         .WithMany()

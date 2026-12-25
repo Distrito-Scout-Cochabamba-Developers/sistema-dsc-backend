@@ -770,6 +770,262 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
         );
     }
 
+    [Fact]
+    public async Task CancellingFreesTheSeatRemovesOnlyTheCallerAndAllowsReenrolling()
+    {
+        var session = await CreateSessionAsync(capacity: 2);
+        var caller = await CreatePersonAsync("9600001", "Inés");
+        var other = await CreatePersonAsync("9600002", "Julio");
+        foreach (var person in new[] { caller, other })
+        {
+            using var enrolled = await client.SendAsync(EnrollRequest(session.Id, person));
+            Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        }
+        await db
+            .TrainingModuleSessions.Where(item => item.Id == session.Id)
+            .ExecuteUpdateAsync(update =>
+                update.SetProperty(item => item.IsRegistrationOpen, false)
+            );
+
+        using var response = await client.SendAsync(CancelRequest(session.Id, caller));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<CalendarSessionDto>())!;
+        Assert.False(updated.IsEnrolled);
+        Assert.False(updated.CanCancelEnrollment);
+        Assert.Equal(1, updated.EnrolledCount);
+        Assert.Equal(1, updated.RemainingSeats);
+        Assert.Equal([other.Id], await EnrolledPersonsAsync(session.Id));
+
+        await db
+            .TrainingModuleSessions.Where(item => item.Id == session.Id)
+            .ExecuteUpdateAsync(update =>
+                update.SetProperty(item => item.IsRegistrationOpen, true)
+            );
+        using var again = await client.SendAsync(EnrollRequest(session.Id, caller));
+        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancellingRequiresASessionAPersonAndAnExistingEnrollment()
+    {
+        var session = await CreateSessionAsync(capacity: 2);
+        var enrolled = await CreatePersonAsync("9610001", "Karen");
+        var stranger = await CreatePersonAsync("9610002", "Luis");
+        using var enrollment = await client.SendAsync(EnrollRequest(session.Id, enrolled));
+
+        using var anonymous = await client.DeleteAsync($"{Calendar}/{session.Id}/enrollments/me");
+        using var withoutPersonRequest = CancelRequest(session.Id, enrolled);
+        withoutPersonRequest.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(enrolled, includePerson: false)
+        );
+        using var withoutPerson = await client.SendAsync(withoutPersonRequest);
+        using var notEnrolled = await client.SendAsync(CancelRequest(session.Id, stranger));
+        using var unknown = await client.SendAsync(CancelRequest(987654, enrolled));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutPerson.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, notEnrolled.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal([enrolled.Id], await EnrolledPersonsAsync(session.Id));
+    }
+
+    [Theory]
+    [InlineData("started")]
+    [InlineData("cancelled")]
+    [InlineData("attendance")]
+    public async Task AnEnrollmentThatCanNoLongerBeCancelledIsKept(string reason)
+    {
+        var session = await CreateSessionAsync(capacity: 1);
+        var person = await CreatePersonAsync("9620001", "Marta");
+        using var enrolled = await client.SendAsync(EnrollRequest(session.Id, person));
+        switch (reason)
+        {
+            case "started":
+                db.TrainingModuleSchedules.Add(
+                    new TrainingModuleSchedule
+                    {
+                        TrainingModuleSessionId = session.Id,
+                        PartNumber = 2,
+                        SessionDate = new DateOnly(2020, 1, 1),
+                        StartTime = new TimeOnly(8, 30),
+                        EndTime = new TimeOnly(12, 30),
+                    }
+                );
+                break;
+            case "cancelled":
+                session.TrainingModuleSessionStatusId = cancelled.Id;
+                break;
+            default:
+                AddAttendance(db, session, person);
+                break;
+        }
+        db.TrainingModuleSessions.Update(session);
+        await db.SaveChangesAsync();
+
+        using var response = await client.SendAsync(CancelRequest(session.Id, person));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual("", problem.GetProperty("detail").GetString());
+        Assert.Equal([person.Id], await EnrolledPersonsAsync(session.Id));
+        Assert.False((await CalendarEntryAsync(session.Id, person)).CanCancelEnrollment);
+    }
+
+    [Fact]
+    public async Task CalendarOffersCancellingOnlyToTheEnrolledPerson()
+    {
+        var session = await CreateSessionAsync(capacity: 1);
+        var enrolled = await CreatePersonAsync("9630001", "Nora");
+        var other = await CreatePersonAsync("9630002", "Óscar");
+        using var response = await client.SendAsync(EnrollRequest(session.Id, enrolled));
+
+        Assert.True((await CalendarEntryAsync(session.Id, enrolled)).CanCancelEnrollment);
+        Assert.False((await CalendarEntryAsync(session.Id, other)).CanCancelEnrollment);
+        Assert.False((await CalendarEntryAsync(session.Id, null)).CanCancelEnrollment);
+    }
+
+    [Fact]
+    public async Task CancellingWaitsForAttendanceBeingRecordedAndThenIsRejected()
+    {
+        var session = await CreateSessionAsync(capacity: 1);
+        var person = await CreatePersonAsync("9640001", "Pablo");
+        using var enrolled = await client.SendAsync(EnrollRequest(session.Id, person));
+        await using var recording = postgres.Open(db.Database.GetConnectionString()!);
+        await using var transaction = await recording.Database.BeginTransactionAsync();
+        await new TrainingModuleSessionRepository(recording).LockProgrammingAsync(session.Id);
+
+        var pending = client.SendAsync(CancelRequest(session.Id, person));
+        await db.AssertBlockedByAsync(recording);
+        AddAttendance(recording, session, person);
+        await recording.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        using var response = await pending;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal([person.Id], await EnrolledPersonsAsync(session.Id));
+    }
+
+    [Fact]
+    public async Task SimultaneousCancellationsRemoveTheEnrollmentOnce()
+    {
+        var session = await CreateSessionAsync(capacity: 1);
+        var person = await CreatePersonAsync("9650001", "Raúl");
+        using var enrolled = await client.SendAsync(EnrollRequest(session.Id, person));
+
+        var responses = await Task.WhenAll(
+            client.SendAsync(CancelRequest(session.Id, person)),
+            client.SendAsync(CancelRequest(session.Id, person))
+        );
+
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.NotFound],
+            responses.Select(response => response.StatusCode).Order()
+        );
+        foreach (var response in responses)
+            response.Dispose();
+    }
+
+    [Theory]
+    [InlineData(AccountInvitation.Sent, AccountInvitation.Sent)]
+    [InlineData(AccountInvitation.Pending, AccountInvitation.Closed)]
+    public async Task SomeoneEnrolledBySecretariatCanCancelAndTheInvitationSurvives(
+        string status,
+        string expected
+    )
+    {
+        var session = await CreateSessionAsync(capacity: 2);
+        var secretary = await CreatePersonAsync("9660001", "Secretaria");
+        using var created = await client.SendAsync(
+            NewLeaderRequest(session.Id, secretary, "9660002")
+        );
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var user = await db
+            .Users.Include(u => u.Person)
+            .SingleAsync(u => u.Email == "ana@example.test");
+        user.UserStatusId = userStatus.Id;
+        userIds[user.PersonId] = user.Id;
+        var invitation = await db.AccountInvitations.SingleAsync();
+        var enrollmentId = invitation.EnrollmentId;
+        invitation.Status = status;
+        await db.SaveChangesAsync();
+
+        using var response = await client.SendAsync(CancelRequest(session.Id, user.Person));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await EnrolledPersonsAsync(session.Id));
+        var kept = await db.AccountInvitations.AsNoTracking().SingleAsync();
+        Assert.Equal(invitation.Id, kept.Id);
+        Assert.Null(kept.EnrollmentId);
+        Assert.Equal(expected, kept.Status);
+
+        using var list = await client.SendAsync(
+            SecretaryRequest(HttpMethod.Get, "pending", secretary)
+        );
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(0, (await list.Content.ReadFromJsonAsync<JsonElement>()).GetArrayLength());
+        using var retry = await client.SendAsync(
+            SecretaryRequest(HttpMethod.Post, $"{enrollmentId}/retry", secretary)
+        );
+        Assert.Equal(HttpStatusCode.NotFound, retry.StatusCode);
+
+        using var again = await client.SendAsync(EnrollRequest(session.Id, user.Person));
+        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+    }
+
+    private void AddAttendance(
+        ScoutDbContext context,
+        TrainingModuleSession session,
+        Person person
+    ) =>
+        context.AttendanceLists.Add(
+            new AttendanceList
+            {
+                TrainingModuleScheduleId = session.Schedules.First().Id,
+                TrainingModuleSessionId = session.Id,
+                RecordedByUserId = userIds[person.Id],
+                RecordedAt = DateTime.UtcNow,
+            }
+        );
+
+    private async Task<CalendarSessionDto> CalendarEntryAsync(long sessionId, Person? person)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Calendar);
+        if (person is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(person));
+        using var response = await client.SendAsync(request);
+        return (await response.Content.ReadFromJsonAsync<CalendarSessionDto[]>())!.Single(item =>
+            item.Id == sessionId
+        );
+    }
+
+    private Task<long[]> EnrolledPersonsAsync(long sessionId) =>
+        db
+            .TrainingModuleEnrollments.Where(item => item.TrainingModuleSessionId == sessionId)
+            .Select(item => item.PersonId)
+            .ToArrayAsync();
+
+    private HttpRequestMessage SecretaryRequest(HttpMethod method, string path, Person secretary)
+    {
+        var request = new HttpRequestMessage(method, $"/api/v1/secretariat/invitations/{path}");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(secretary, "DISTRICT_SECRETARY")
+        );
+        return request;
+    }
+
+    private HttpRequestMessage CancelRequest(long sessionId, Person person)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"{Calendar}/{sessionId}/enrollments/me"
+        );
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(person));
+        return request;
+    }
+
     private async Task<TrainingModuleSession> CreateSessionAsync(
         int capacity,
         bool isRegistrationOpen = true,
@@ -835,13 +1091,15 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
         return request;
     }
 
-    private string Token(Person person, string role = "SCOUT_LEADER")
+    private string Token(Person person, string role = "SCOUT_LEADER", bool includePerson = true)
     {
         var token = new JwtSecurityToken(
             claims:
             [
                 new Claim("sub", userIds[person.Id].ToString()),
-                new Claim("personId", person.Id.ToString()),
+                .. includePerson
+                    ? [new Claim("personId", person.Id.ToString())]
+                    : Array.Empty<Claim>(),
                 new Claim("roles", role),
             ],
             expires: DateTime.UtcNow.AddMinutes(5),

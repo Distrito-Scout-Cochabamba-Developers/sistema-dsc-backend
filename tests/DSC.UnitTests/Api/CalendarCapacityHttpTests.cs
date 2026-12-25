@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using DSC.Api;
 using DSC.Api.Controllers;
 using DSC.Api.Conventions;
@@ -13,6 +14,7 @@ using DSC.Domain.Entities;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
 using DSC.UnitTests.Application;
+using DSC.UnitTests.Domain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -110,6 +112,31 @@ public class CalendarCapacityHttpTests(RequirementsPostgres postgres) : IAsyncLi
         Assert.Equal(new int?[] { 3, 8 }, sessions.Select(session => session.Capacity));
         Assert.Equal(new int?[] { 3, 8 }, sessions.Select(session => session.RemainingSeats));
         Assert.All(sessions, session => Assert.Equal("Lugar ficticio", session.Location));
+    }
+
+    [Fact]
+    public async Task Calendar_PublishesLinesMandatoryLevelsAndSchedules()
+    {
+        var module = await db
+            .TrainingModules.Include(item => item.ModuleLines)
+            .SingleAsync(item => item.Id == 1);
+        db.TrainingLevelRequirements.Add(TrainingLevelRequirement.Create(1, 1, 1, [module]));
+        await db.SaveChangesAsync();
+        Authenticate("ADMIN");
+        await CreateSession(3);
+
+        var session = (await client.GetFromJsonAsync<JsonElement>(Calendar))
+            .EnumerateArray()
+            .Single();
+
+        Assert.Equal("PJ", session.GetProperty("lines")[0].GetProperty("code").GetString());
+        Assert.Equal(
+            ScoutTrainingCatalog.LevelCode,
+            session.GetProperty("mandatoryLevels")[0].GetProperty("code").GetString()
+        );
+        var schedule = session.GetProperty("schedules")[0];
+        Assert.Equal("2026-11-28T08:30:00-04:00", schedule.GetProperty("startsAt").GetString());
+        Assert.Equal("2026-11-28T12:30:00-04:00", schedule.GetProperty("endsAt").GetString());
     }
 
     private object Schedule() =>

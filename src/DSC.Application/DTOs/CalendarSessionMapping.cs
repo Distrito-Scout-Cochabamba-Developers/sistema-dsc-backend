@@ -35,15 +35,32 @@ internal static class CalendarSessionMapping
             }
         }
         var location = locationParts.Count > 0 ? string.Join(" · ", locationParts) : null;
-        var line = session
+        var lines = session
             .TrainingModule.ModuleLines.Select(link => link.TrainingLine)
             .OrderBy(item => item.Code)
-            .FirstOrDefault();
+            .Select(item => new CalendarTrainingLineDto(item.Code, item.Name))
+            .ToArray();
+        var line = lines.FirstOrDefault();
+        var mandatoryLevels = session
+            .TrainingModule.MandatoryLevels()
+            .Select(level => new CalendarTrainingLevelDto(level.Code, level.Name))
+            .ToArray();
+        var schedules = blocks
+            .Select(block => new CalendarScheduleDto(
+                At(block.SessionDate, block.StartTime),
+                At(block.SessionDate, block.EndTime)
+            ))
+            .OrderBy(schedule => schedule.StartsAt)
+            .ThenBy(schedule => schedule.EndsAt)
+            .ToArray();
 
         var enrolledCount = session.Enrollments.Count;
         var capacity = session.Capacity;
         int? remaining = capacity is null ? null : Math.Max(0, capacity.Value - enrolledCount);
         var enrollmentBlock = session.GetEnrollmentBlock(utcNow);
+        var isEnrolled =
+            currentPersonId is long personId
+            && session.Enrollments.Any(enrollment => enrollment.PersonId == personId);
         var statusCode = MapStatus(session, enrollmentBlock);
         var instructors = blocks
             .Select(block => block.Instructor)
@@ -64,9 +81,12 @@ internal static class CalendarSessionMapping
             capacity,
             enrolledCount,
             remaining,
-            currentPersonId is long personId
-                && session.Enrollments.Any(enrollment => enrollment.PersonId == personId),
+            isEnrolled,
             enrollmentBlock is null,
+            isEnrolled && session.GetEnrollmentCancellationBlock(utcNow) is null,
+            lines,
+            mandatoryLevels,
+            schedules,
             instructors.FirstOrDefault(),
             instructors
         );

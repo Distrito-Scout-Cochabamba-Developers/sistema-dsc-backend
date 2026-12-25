@@ -51,3 +51,19 @@ public sealed class EnrollmentAttendanceRecordedException : EnrollmentConflictEx
     public EnrollmentAttendanceRecordedException()
         : base("No se permiten inscripciones cuando ya se anotó asistencia en la programación.") { }
 }
+
+/// <summary>La primera sesión no cancelada ya comenzó: la inscripción no puede cancelarse.</summary>
+public sealed class EnrollmentCancellationAfterStartException : EnrollmentConflictException
+{
+    public EnrollmentCancellationAfterStartException()
+        : base("No puedes cancelar tu inscripción porque la programación ya comenzó.") { }
+}
+
+/// <summary>Ya se anotó asistencia: la inscripción no puede cancelarse.</summary>
+public sealed class EnrollmentCancellationAttendanceRecordedException : EnrollmentConflictException
+{
+    public EnrollmentCancellationAttendanceRecordedException()
+        : base(
+            "No puedes cancelar tu inscripción porque ya se anotó asistencia en la programación."
+        ) { }
+}

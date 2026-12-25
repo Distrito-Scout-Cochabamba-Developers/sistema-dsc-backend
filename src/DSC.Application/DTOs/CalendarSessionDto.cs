@@ -13,9 +13,16 @@ public record class CalendarSessionInstructorDto(
     short? PartNumber = null
 );
 
+public record class CalendarTrainingLineDto(string Code, string Name);
+
+public record class CalendarTrainingLevelDto(string Code, string Name);
+
+public record class CalendarScheduleDto(DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+
 /// <summary>
 /// Programación para el calendario. Fecha/hora salen de <c>training_module_schedule</c>
-/// (sesiones no canceladas). <c>isEnrollmentOpen</c> aplica el mismo criterio que la inscripción. <c>moduleCode</c> es el id del módulo en texto
+/// (sesiones no canceladas). <c>isEnrollmentOpen</c> aplica el mismo criterio que la inscripción y
+/// <c>canCancelEnrollment</c> el de cancelar la propia. <c>moduleCode</c> es el id del módulo en texto
 /// (el catálogo de módulos ya no tiene código).
 /// </summary>
 public record class CalendarSessionDto(
@@ -33,6 +40,10 @@ public record class CalendarSessionDto(
     int? RemainingSeats,
     bool IsEnrolled,
     bool IsEnrollmentOpen,
+    bool CanCancelEnrollment,
+    IReadOnlyList<CalendarTrainingLineDto> Lines,
+    IReadOnlyList<CalendarTrainingLevelDto> MandatoryLevels,
+    IReadOnlyList<CalendarScheduleDto> Schedules,
     CalendarSessionInstructorDto? Instructor = null,
     IReadOnlyList<CalendarSessionInstructorDto>? Instructors = null
 );

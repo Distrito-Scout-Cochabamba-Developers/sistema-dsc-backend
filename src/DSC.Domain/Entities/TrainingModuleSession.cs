@@ -43,20 +43,26 @@ public class TrainingModuleSession
             .Max();
 
     /// <summary>
+    /// Instante de inicio de la primera sesión no cancelada en <c>-04:00</c>; null si no queda ninguna.
+    /// </summary>
+    public DateTimeOffset? GetFirstScheduleStartsAt() =>
+        Schedules
+            .Where(block => !block.IsCancelled)
+            .Select(block =>
+                (DateTimeOffset?)
+                    new DateTimeOffset(block.SessionDate.ToDateTime(block.StartTime), BoliviaOffset)
+            )
+            .Min();
+
+    /// <summary>
     /// Por qué la programación no admite inscripciones en <paramref name="utcNow"/>, o null si las admite.
     /// Criterio único del calendario y de la inscripción; exige <see cref="Schedules"/> con su lista de
     /// asistencia y <see cref="Enrollments"/> cargados.
     /// </summary>
     public EnrollmentBlock? GetEnrollmentBlock(DateTimeOffset utcNow)
     {
-        if (IsCancelled)
-            return EnrollmentBlock.Cancelled;
-        if (string.Equals(Status?.Code, "CLOSED", StringComparison.OrdinalIgnoreCase))
-            return EnrollmentBlock.Finished;
-        if (GetLastScheduleEndsAt() is not { } endsAt)
-            return EnrollmentBlock.Cancelled;
-        if (utcNow >= endsAt)
-            return EnrollmentBlock.Finished;
+        if (GetEndBlock(utcNow) is { } ended)
+            return ended;
         if (!IsRegistrationOpen)
             return EnrollmentBlock.RegistrationClosed;
         if (Schedules.Any(block => block.AttendanceList is not null))
@@ -64,6 +70,33 @@ public class TrainingModuleSession
         if (Capacity is int capacity && Enrollments.Count >= capacity)
             return EnrollmentBlock.Full;
         return null;
+    }
+
+    /// <summary>
+    /// Por qué ya no se puede cancelar una inscripción en <paramref name="utcNow"/>, o null si se puede.
+    /// Criterio único del calendario y de la cancelación; exige <see cref="Schedules"/> con su lista de
+    /// asistencia cargada.
+    /// </summary>
+    public EnrollmentBlock? GetEnrollmentCancellationBlock(DateTimeOffset utcNow)
+    {
+        if (GetEndBlock(utcNow) is { } ended)
+            return ended;
+        if (Schedules.Any(block => block.AttendanceList is not null))
+            return EnrollmentBlock.AttendanceRecorded;
+        if (utcNow >= GetFirstScheduleStartsAt())
+            return EnrollmentBlock.Started;
+        return null;
+    }
+
+    private EnrollmentBlock? GetEndBlock(DateTimeOffset utcNow)
+    {
+        if (IsCancelled)
+            return EnrollmentBlock.Cancelled;
+        if (string.Equals(Status?.Code, "CLOSED", StringComparison.OrdinalIgnoreCase))
+            return EnrollmentBlock.Finished;
+        if (GetLastScheduleEndsAt() is not { } endsAt)
+            return EnrollmentBlock.Cancelled;
+        return utcNow >= endsAt ? EnrollmentBlock.Finished : null;
     }
 
     /// <summary>
@@ -325,6 +358,28 @@ public class TrainingModuleSession
             EnrollmentBlock.AttendanceRecorded => new EnrollmentAttendanceRecordedException(),
             EnrollmentBlock.Full => new SessionFullException(),
             _ => new ArgumentOutOfRangeException(nameof(block), block, null),
+        };
+    }
+
+    /// <summary>
+    /// Valida que la persona pueda cancelar su inscripción y la devuelve. Debe invocarse sobre una lectura bloqueada.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">La persona no está inscrita.</exception>
+    public TrainingModuleEnrollment EnsureCanCancelEnrollment(long personId, DateTimeOffset utcNow)
+    {
+        var enrollment =
+            Enrollments.FirstOrDefault(item => item.PersonId == personId)
+            ?? throw new KeyNotFoundException("No estás inscrito en esta programación.");
+
+        return GetEnrollmentCancellationBlock(utcNow) switch
+        {
+            null => enrollment,
+            EnrollmentBlock.Cancelled => throw new SessionCancelledException(),
+            EnrollmentBlock.Finished => throw new SessionFinishedException(),
+            EnrollmentBlock.AttendanceRecorded =>
+                throw new EnrollmentCancellationAttendanceRecordedException(),
+            EnrollmentBlock.Started => throw new EnrollmentCancellationAfterStartException(),
+            var block => throw new ArgumentOutOfRangeException(nameof(utcNow), block, null),
         };
     }
 }
