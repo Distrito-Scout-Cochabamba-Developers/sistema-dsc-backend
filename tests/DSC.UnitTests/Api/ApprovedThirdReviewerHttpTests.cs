@@ -56,44 +56,57 @@ public class ApprovedThirdReviewerHttpTests(RequirementsPostgres postgres)
         await AssertReviewerKeptAsync(booklet.Id);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ApprovingTheThirdSubmissionRacesTheRemovalOfItsReviewer(bool approvalFirst)
+    [Fact]
+    public async Task ApprovingTheThirdSubmissionBeforeTheRemovalOfItsReviewerKeepsTheReviewer()
+    {
+        var (bookletId, approve, remove) = await ApprovalAndRemovalAsync();
+
+        var responses = await CompeteForBookletAsync(bookletId, approve, remove);
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        await AssertReviewerKeptAsync(bookletId);
+    }
+
+    [Fact]
+    public async Task RemovingTheReviewerBeforeTheThirdSubmissionIsApprovedReplacesTheReviewer()
+    {
+        var (bookletId, approve, remove) = await ApprovalAndRemovalAsync();
+        await MemberAsync(Iris);
+
+        var responses = await CompeteForBookletAsync(bookletId, remove, approve);
+
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.Forbidden],
+            responses.Select(r => r.StatusCode)
+        );
+        Assert.Equal(Iris, await ReviewerOfAsync(bookletId));
+        Assert.Equal("IN_PROGRESS", (await BookletAsync(bookletId)).Status);
+        Assert.Equal("REPLACED", Assert.Single(await AssignmentsAsync(Hugo)).Status);
+        using var lost = await client.GetAsync($"{Booklets}/{bookletId}/submissions");
+        Assert.Equal(HttpStatusCode.Forbidden, lost.StatusCode);
+    }
+
+    private async Task<(
+        long BookletId,
+        Func<Task<HttpResponseMessage>> Approve,
+        Func<Task<HttpResponseMessage>> Remove
+    )> ApprovalAndRemovalAsync()
     {
         var booklet = await ReadyForThirdAsync();
         var third = await ThirdAsync(booklet.Id, 1);
-        if (!approvalFirst)
-            await MemberAsync(Iris);
         Authenticate(Eva, TrainingManager);
         var member = (await GetAsync<MembershipItem[]>(Members)).Single(m =>
             m.Person.PersonId == Hugo
         );
-        Func<Task<HttpResponseMessage>> approve = () =>
-        {
-            Authenticate(Hugo);
-            return ReviewAsync(third.Id, "APPROVED");
-        };
-        Func<Task<HttpResponseMessage>> remove = () => RemoveAsync(member.Id);
-
-        var responses = await CompeteForBookletAsync(
+        return (
             booklet.Id,
-            approvalFirst ? [approve, remove] : [remove, approve]
+            () =>
+            {
+                Authenticate(Hugo);
+                return ReviewAsync(third.Id, "APPROVED");
+            },
+            () => RemoveAsync(member.Id)
         );
-
-        Assert.Equal(HttpStatusCode.OK, responses[0].StatusCode);
-        if (approvalFirst)
-        {
-            Assert.Equal(HttpStatusCode.OK, responses[1].StatusCode);
-            await AssertReviewerKeptAsync(booklet.Id);
-            return;
-        }
-        Assert.Equal(HttpStatusCode.Forbidden, responses[1].StatusCode);
-        Assert.Equal(Iris, await ReviewerOfAsync(booklet.Id));
-        Assert.Equal("IN_PROGRESS", (await BookletAsync(booklet.Id)).Status);
-        Assert.Equal("REPLACED", Assert.Single(await AssignmentsAsync(Hugo)).Status);
-        using var lost = await client.GetAsync($"{Booklets}/{booklet.Id}/submissions");
-        Assert.Equal(HttpStatusCode.Forbidden, lost.StatusCode);
     }
 
     private async Task AssertReviewerKeptAsync(long bookletId)

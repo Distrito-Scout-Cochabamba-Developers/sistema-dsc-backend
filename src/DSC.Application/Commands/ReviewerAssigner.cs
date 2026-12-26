@@ -42,7 +42,7 @@ public class ReviewerAssigner(
 
     private async Task HandOverAsync(Booklet booklet, CancellationToken cancellationToken)
     {
-        var assignment = await booklets.SaveHandoverAsync(
+        var assignment = await booklets.SaveReleaseThenAssignAsync(
             async ct =>
                 await SelectAsync(booklet.Id, ct) is { } selected
                     ? booklet.AssignReviewer(selected.PersonId, clock.GetUtcNow().UtcDateTime)

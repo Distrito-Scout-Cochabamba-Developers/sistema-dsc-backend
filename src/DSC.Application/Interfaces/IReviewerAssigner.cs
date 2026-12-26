@@ -19,8 +19,6 @@ public interface IReviewerAssigner
     /// Bloquea y relee el cuadernillo, y sustituye a quien ya no puede revisarlo. No hace nada si dejó de ser su
     /// revisor o si ya no quedan envíos por revisar. La relectura descarta los cambios sin guardar del cuadernillo.
     /// </summary>
-    /// <param name="reviewerPersonId">Quien deja de revisar.</param>
-    /// <param name="actorPersonId">Quien causó el cambio, que puede ser otra persona.</param>
     Task ReplaceUnavailableAsync(
         long bookletId,
         long reviewerPersonId,

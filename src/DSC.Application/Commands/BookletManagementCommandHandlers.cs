@@ -45,15 +45,12 @@ public class AssignReviewerCommandHandler(
                     throw new ReviewerNotEligibleException();
                 var now = clock.GetUtcNow().UtcDateTime;
                 booklet.ReleaseReviewer(actor, now);
-                var assignment = await booklets.SaveHandoverAsync(
-                    _ =>
-                        Task.FromResult<ReviewAssignment?>(
-                            booklet.AssignManually(reviewer, actor, now, request.Reason)
-                        ),
+                var assignment = await booklets.SaveReleaseThenAssignAsync(
+                    () => booklet.AssignManually(reviewer, actor, now, request.Reason),
                     ct
                 );
                 await notifications.PublishAsync(
-                    ReviewAssignmentNotifications.Assigned(booklet, assignment!.Id),
+                    ReviewAssignmentNotifications.Assigned(booklet, assignment.Id),
                     [reviewer],
                     ct
                 );

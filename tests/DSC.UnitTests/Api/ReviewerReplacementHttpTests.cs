@@ -101,7 +101,7 @@ public class ReviewerReplacementHttpTests(RequirementsPostgres postgres)
                     return PostAsync(advisoryId, "accept");
                 case "remove":
                     return RemoveAsync(membershipId, "Cambio de distrito");
-                default:
+                case "choose":
                     Authenticate(Eva, TrainingManager);
                     return client.PostAsJsonAsync(
                         $"{Booklets}/{booklet.Id}/reviewer",
@@ -112,6 +112,8 @@ public class ReviewerReplacementHttpTests(RequirementsPostgres postgres)
                             reason = "Cambio de disponibilidad",
                         }
                     );
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(cause), cause, null);
             }
         }
     }
@@ -221,22 +223,25 @@ public class ReviewerReplacementHttpTests(RequirementsPostgres postgres)
     }
 
     [Fact]
-    public async Task EachExtraBookletOfARemovalCostsABoundedNumberOfCommands()
+    public async Task TheCommandsOfARemovalGrowLinearlyWithItsBooklets()
     {
-        const int commandsPerBooklet = 15;
-        var hugo = await MemberAsync(Hugo);
-        var iris = await MemberAsync(Iris);
         await MemberAsync(Juan);
-        await LoadAsync(Hugo, 1);
-        await LoadAsync(Iris, 4);
-        await LoadAsync(Juan, 10);
+        var membershipId = await MemberAsync(Hugo);
+        var two = await CommandsOfRemovingWithAsync(2);
+        var three = await CommandsOfRemovingWithAsync(3);
+        var four = await CommandsOfRemovingWithAsync(4);
+        var five = await CommandsOfRemovingWithAsync(5);
 
-        var one = await CommandsOfRemovingAsync(hugo);
-        // Iris revisa ya cinco: los suyos y el que dejó Hugo.
-        var five = await CommandsOfRemovingAsync(iris);
+        Assert.Equal(2 + 3 + 4 + 5, (await AssignmentsAsync(Juan)).Length);
+        Assert.Equal(three - two, five - four);
 
-        Assert.Equal(15, (await AssignmentsAsync(Juan)).Length);
-        Assert.InRange(five - one, 1, 4 * commandsPerBooklet);
+        async Task<int> CommandsOfRemovingWithAsync(int count)
+        {
+            await LoadAsync(Hugo, count);
+            var used = await CommandsOfRemovingAsync(membershipId);
+            membershipId = await JoinCommissionAsync(Hugo);
+            return used;
+        }
     }
 
     private async Task<int> CommandsOfRemovingAsync(long membershipId)
