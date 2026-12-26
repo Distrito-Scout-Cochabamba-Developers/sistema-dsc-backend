@@ -87,11 +87,7 @@ public interface ITrainingModuleSessionRepository
         CancellationToken cancellationToken = default
     );
 
-    void RemoveSchedule(TrainingModuleSchedule schedule);
-
     Task<bool> HasRecordedAttendanceAsync(long sessionId, CancellationToken cancellationToken);
-
-    void RemoveInstructor(TrainingModuleInstructor instructor);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
@@ -118,11 +114,11 @@ public interface ITrainingModuleSessionRepository
     );
 
     /// <summary>
-    /// Elimina inscripciones de una programación ya bloqueada. Conserva sus invitaciones de cuenta y cierra
-    /// las que seguían sin entregar.
+    /// Guarda una edición ya aplicada y elimina lo que retiró, en la transacción que bloqueó la programación.
+    /// Conserva las invitaciones de cuenta de las inscripciones retiradas y cierra las que seguían sin entregar.
     /// </summary>
-    Task RemoveEnrollmentsAsync(
-        IReadOnlyCollection<long> enrollmentIds,
+    Task SaveEditAsync(
+        ProgrammingEditEffects effects,
         CancellationToken cancellationToken = default
     );
 }

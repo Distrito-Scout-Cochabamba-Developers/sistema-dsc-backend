@@ -8,73 +8,64 @@ namespace DSC.Application.Commands;
 
 internal static class TrainingModuleSessionWriter
 {
-    /// <summary>Capacidad del lugar más pequeño; null si ninguno tiene tope.</summary>
-    public static int? GetCapacityLimit(IReadOnlyDictionary<long, Facility> facilities) =>
-        facilities.Values.Min(facility => (int?)facility.Capacity);
-
-    public static void EnsureCapacityFits(int? capacityLimit, int? capacity)
-    {
-        if (capacityLimit is int limit && (capacity is null || capacity > limit))
-            throw new RequestValidationException(
-                $"El cupo no puede superar la capacidad del lugar ({limit} personas)."
-            );
-    }
-
-    /// <param name="currentFacilityIds">Lugares que la programación ya tenía: se conservan aunque estén desactivados.</param>
+    /// <summary>Los lugares solicitados que existen; el dominio decide si pueden usarse.</summary>
     public static async Task<Dictionary<long, Facility>> LoadFacilitiesAsync(
         ITrainingModuleSessionRepository sessionRepository,
-        IEnumerable<WriteTrainingModuleScheduleDto> schedules,
-        IReadOnlySet<long> currentFacilityIds,
+        IEnumerable<ScheduleDetails> schedules,
         CancellationToken cancellationToken
     )
     {
         var facilities = new Dictionary<long, Facility>();
-        foreach (var id in schedules.Select(block => block.FacilityId).OfType<long>().Distinct())
-        {
-            var facility =
-                await sessionRepository.GetFacilityByIdAsync(id, cancellationToken)
-                ?? throw new KeyNotFoundException($"No se encontró el lugar con el id '{id}'.");
-            if (!facility.IsActive && !currentFacilityIds.Contains(id))
-                throw new RequestValidationException(
-                    $"El lugar '{facility.Name}' está desactivado. Elige otro."
-                );
-            facilities[id] = facility;
-        }
-
+        foreach (
+            var id in schedules.Select(details => details.FacilityId).OfType<long>().Distinct()
+        )
+            if (await sessionRepository.GetFacilityByIdAsync(id, cancellationToken) is { } facility)
+                facilities[id] = facility;
         return facilities;
     }
 
-    public static void ValidateBlockBasics(WriteTrainingModuleScheduleDto block)
+    public static ScheduleDetails ToDetails(WriteTrainingModuleScheduleDto block) =>
+        new(
+            block.Id,
+            block.SessionDate,
+            block.StartTime,
+            block.EndTime,
+            block.FacilityId,
+            NormalizeOptionalText(block.CustomLocation),
+            block.PartNumber,
+            NormalizeOptionalText(block.PartTitle),
+            block.Modality is SessionModalityCodes.InPerson or SessionModalityCodes.Virtual
+                ? SessionModalityCodes.ToSessionModality(block.Modality)
+                : null
+        );
+
+    /// <summary>Disertante de cada sesión, en el mismo orden.</summary>
+    public static async Task<
+        List<TrainingModuleSession.InstructorAssignmentSpec>
+    > ResolveInstructorsAsync(
+        ITrainingModuleSessionRepository sessionRepository,
+        IReadOnlyList<WriteTrainingModuleScheduleDto> schedules,
+        WriteTrainingModuleInstructorDto? common,
+        CancellationToken cancellationToken
+    )
     {
-        if (block.EndTime <= block.StartTime)
-            throw new RequestValidationException(
-                "La hora de fin debe ser posterior a la hora de inicio."
+        var cache = new Dictionary<(long? UserId, long? PersonId), User>();
+        var instructors = new List<TrainingModuleSession.InstructorAssignmentSpec>(schedules.Count);
+        foreach (var block in schedules)
+            instructors.Add(
+                await ResolveScheduleInstructorAsync(
+                    sessionRepository,
+                    block,
+                    common,
+                    cache,
+                    cancellationToken
+                )
             );
-
-        if (
-            !string.IsNullOrWhiteSpace(block.CustomLocation)
-            && block.CustomLocation.Trim().Length > 200
-        )
-            throw new RequestValidationException(
-                "Los detalles del lugar o el enlace no pueden superar los 200 caracteres."
-            );
-
-        if (ParseModality(block.Modality) == SessionModality.Virtual && block.FacilityId.HasValue)
-            throw new RequestValidationException("Una sesión virtual no lleva lugar.");
+        return instructors;
     }
 
-    public static SessionModality ParseModality(string? code) =>
-        code switch
-        {
-            SessionModalityCodes.InPerson or SessionModalityCodes.Virtual =>
-                SessionModalityCodes.ToSessionModality(code),
-            _ => throw new RequestValidationException(
-                "Indica la modalidad de cada sesión: IN_PERSON o VIRTUAL."
-            ),
-        };
-
     /// <summary>Disertante de la sesión o, si no lo indica, el común de la programación.</summary>
-    public static Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveScheduleInstructorAsync(
+    private static Task<TrainingModuleSession.InstructorAssignmentSpec> ResolveScheduleInstructorAsync(
         ITrainingModuleSessionRepository sessionRepository,
         WriteTrainingModuleScheduleDto block,
         WriteTrainingModuleInstructorDto? common,
@@ -206,24 +197,6 @@ internal static class TrainingModuleSessionWriter
             externalInstitution
         );
     }
-
-    public static TrainingModuleSession.ScheduleSyncSpec ToSpec(
-        WriteTrainingModuleScheduleDto block,
-        TrainingModuleSchedule? existing,
-        TrainingModuleSession.InstructorAssignmentSpec instructor
-    ) =>
-        new(
-            existing,
-            block.SessionDate,
-            block.StartTime,
-            block.EndTime,
-            block.FacilityId,
-            NormalizeOptionalText(block.CustomLocation),
-            block.PartNumber,
-            NormalizeOptionalText(block.PartTitle),
-            ParseModality(block.Modality),
-            instructor
-        );
 
     private static string? NormalizeOptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

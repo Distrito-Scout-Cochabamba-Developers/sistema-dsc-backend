@@ -26,7 +26,6 @@ public class CreateTrainingModuleSessionCommandHandler(
     {
         var clock = timeProvider ?? TimeProvider.System;
         var nowUtc = clock.GetUtcNow();
-        var nowBolivia = nowUtc.ToOffset(CalendarSessionMapping.BoliviaOffset);
 
         var module =
             await moduleRepository.GetByIdAsync(command.TrainingModuleId, cancellationToken)
@@ -34,19 +33,23 @@ public class CreateTrainingModuleSessionCommandHandler(
                 $"No se encontró ningún módulo de capacitación con el id '{command.TrainingModuleId}'."
             );
 
-        var schedules = NormalizeSchedules(command.Body.Schedules, nowBolivia);
+        var blocks = command.Body.Schedules;
+        var schedules = ValidateSchedules(blocks, nowUtc);
         var facilities = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
             sessionRepository,
             schedules,
-            currentFacilityIds: new HashSet<long>(),
             cancellationToken
         );
+        var places = ProgrammingPlaces.Resolve(
+            schedules,
+            facilities,
+            currentIds: new HashSet<long>()
+        );
 
-        var capacityLimit = TrainingModuleSessionWriter.GetCapacityLimit(facilities);
-        var capacity = command.Body.HasCapacity ? command.Body.Capacity : capacityLimit;
+        var capacity = command.Body.HasCapacity ? command.Body.Capacity : places.CapacityLimit;
         if (capacity is < 0)
             throw new RequestValidationException("El cupo no puede ser negativo.");
-        TrainingModuleSessionWriter.EnsureCapacityFits(capacityLimit, capacity);
+        places.EnsureFits(capacity);
 
         var statusCode = string.IsNullOrWhiteSpace(command.Body.StatusCode)
             ? CalendarSessionMapping.DefaultSessionStatusCode
@@ -76,21 +79,14 @@ public class CreateTrainingModuleSessionCommandHandler(
             }
         );
 
-        var validatedUsersByKey = new Dictionary<(long? UserId, long? PersonId), User>();
-
-        var specs = new List<TrainingModuleSession.ScheduleSyncSpec>(schedules.Count);
-        foreach (var block in schedules)
-        {
-            var instructor = await TrainingModuleSessionWriter.ResolveScheduleInstructorAsync(
-                sessionRepository,
-                block,
-                command.Body.Instructor,
-                validatedUsersByKey,
-                cancellationToken
-            );
-            specs.Add(TrainingModuleSessionWriter.ToSpec(block, existing: null, instructor));
-        }
-        session.SyncSchedules(specs, nowUtc);
+        var instructors = await TrainingModuleSessionWriter.ResolveInstructorsAsync(
+            sessionRepository,
+            blocks,
+            command.Body.Instructor,
+            cancellationToken
+        );
+        foreach (var (details, instructor) in schedules.Zip(instructors))
+            session.AddSchedule(details, instructor, nowUtc);
 
         await sessionRepository.AddSessionAsync(session, cancellationToken);
 
@@ -103,23 +99,19 @@ public class CreateTrainingModuleSessionCommandHandler(
         return CalendarSessionMapping.ToDto(created, currentPersonId: null, nowUtc);
     }
 
-    private static IReadOnlyList<WriteTrainingModuleScheduleDto> NormalizeSchedules(
-        IReadOnlyList<WriteTrainingModuleScheduleDto>? schedules,
-        DateTimeOffset nowBolivia
+    private static List<ScheduleDetails> ValidateSchedules(
+        IReadOnlyList<WriteTrainingModuleScheduleDto>? blocks,
+        DateTimeOffset utcNow
     )
     {
-        if (schedules is null || schedules.Count == 0)
+        if (blocks is null || blocks.Count == 0)
             throw new RequestValidationException("La programación debe tener al menos una sesión.");
 
-        foreach (var block in schedules)
+        var schedules = blocks.Select(TrainingModuleSessionWriter.ToDetails).ToList();
+        foreach (var details in schedules)
         {
-            TrainingModuleSessionWriter.ValidateBlockBasics(block);
-
-            var startsAt = CalendarSessionMapping.At(block.SessionDate, block.StartTime);
-            if (startsAt < nowBolivia)
-                throw new RequestValidationException(
-                    "No se puede programar una sesión en una fecha u hora pasada."
-                );
+            details.EnsureValid();
+            details.EnsureStartsFrom(utcNow);
         }
 
         return schedules;
