@@ -36,10 +36,7 @@ public class TrainingModuleSession
     public DateTimeOffset? GetLastScheduleEndsAt() =>
         Schedules
             .Where(block => !block.IsCancelled)
-            .Select(block =>
-                (DateTimeOffset?)
-                    new DateTimeOffset(block.SessionDate.ToDateTime(block.EndTime), BoliviaOffset)
-            )
+            .Select(block => (DateTimeOffset?)block.EndsAt)
             .Max();
 
     /// <summary>
@@ -48,10 +45,7 @@ public class TrainingModuleSession
     public DateTimeOffset? GetFirstScheduleStartsAt() =>
         Schedules
             .Where(block => !block.IsCancelled)
-            .Select(block =>
-                (DateTimeOffset?)
-                    new DateTimeOffset(block.SessionDate.ToDateTime(block.StartTime), BoliviaOffset)
-            )
+            .Select(block => (DateTimeOffset?)block.StartsAt)
             .Min();
 
     /// <summary>

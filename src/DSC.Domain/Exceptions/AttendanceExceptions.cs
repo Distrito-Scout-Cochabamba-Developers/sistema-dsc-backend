@@ -14,7 +14,13 @@ public sealed class AttendanceSessionCancelledException()
 /// <summary>409 <c>urn:dsc:attendance:session-not-started</c>.</summary>
 public sealed class AttendanceSessionNotStartedException()
     : InvalidOperationException(
-        "La lista de asistencia no se anota antes de la fecha de la sesión."
+        "La lista de asistencia no se anota antes de la hora de inicio de la sesión."
+    );
+
+/// <summary>409 <c>urn:dsc:attendance:recording-closed</c>.</summary>
+public sealed class AttendanceRecordingClosedException()
+    : InvalidOperationException(
+        "El plazo del Disertante terminó con la última sesión de la programación. La Secretaría Distrital o el Coordinador de Adultos en el Escultismo aún pueden anotar la lista."
     );
 
 /// <summary>409 <c>urn:dsc:attendance:already-recorded</c>.</summary>

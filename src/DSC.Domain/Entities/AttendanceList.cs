@@ -22,7 +22,10 @@ public class AttendanceList
     public ICollection<AttendanceListEntry> Entries { get; set; } = [];
 
     /// <param name="schedule">Sesión con su programación (estado e inscripciones) cargada.</param>
-    /// <param name="today">Fecha actual en Bolivia.</param>
+    /// <param name="today">
+    /// Fecha actual en Bolivia; la hora de inicio y el cierre los decide
+    /// <see cref="TrainingModuleSchedule.GetAttendanceRecordingBlock"/>.
+    /// </param>
     /// <param name="presence">Asistencia por inscripción; debe cubrir exactamente a los inscritos.</param>
     public static AttendanceList Record(
         TrainingModuleSchedule schedule,

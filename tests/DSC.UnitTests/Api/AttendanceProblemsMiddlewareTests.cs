@@ -32,6 +32,11 @@ public class AttendanceProblemsMiddlewareTests
                 "urn:dsc:attendance:session-not-started"
             },
             {
+                new AttendanceRecordingClosedException(),
+                StatusCodes.Status409Conflict,
+                "urn:dsc:attendance:recording-closed"
+            },
+            {
                 new AttendanceAlreadyRecordedException(),
                 StatusCodes.Status409Conflict,
                 "urn:dsc:attendance:already-recorded"

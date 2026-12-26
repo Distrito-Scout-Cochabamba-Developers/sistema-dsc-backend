@@ -61,6 +61,7 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
     private RequirementsPostgres.DatabaseLease dbLease = null!;
     protected WebApplication app = null!;
     protected HttpClient client = null!;
+    protected readonly FixedClock clock = new(Now);
 
     protected sealed record Actor(long UserId, long PersonId, string Role);
 
@@ -88,7 +89,8 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
         DateTimeOffset? RecordedAt,
         bool CanRecord,
         bool CanCorrect,
-        Attendee[] Attendees
+        Attendee[] Attendees,
+        string? RecordingBlock
     );
 
     protected sealed record SessionItem(
@@ -101,12 +103,15 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
         string EndTime,
         bool Cancelled,
         bool IsRecorded,
-        bool CanRecord
+        bool CanRecord,
+        string? RecordingBlock
     );
 
-    private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
+    protected sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => utcNow;
+        public DateTimeOffset UtcNow { get; set; } = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => UtcNow;
     }
 
     protected static string ListPath(long scheduleId) =>
@@ -129,7 +134,7 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
                 options.Conventions.Add(new GlobalRoutePrefixConvention(new RouteAttribute("api")))
             )
             .AddApplicationPart(typeof(AttendanceListsController).Assembly);
-        builder.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
+        builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(db.Database.GetConnectionString()!);
         builder.Services.AddApi();

@@ -31,12 +31,39 @@ public class TrainingModuleSchedule
     /// <summary>Cancelada por sí misma o con toda su programación.</summary>
     public bool IsEffectivelyCancelled => IsCancelled || Session.IsCancelled;
 
+    public DateTimeOffset StartsAt =>
+        new(SessionDate.ToDateTime(StartTime), TrainingModuleSession.BoliviaOffset);
+
+    public DateTimeOffset EndsAt =>
+        new(SessionDate.ToDateTime(EndTime), TrainingModuleSession.BoliviaOffset);
+
     // Navegación
     public TrainingModuleSession Session { get; set; } = null!;
     public Facility? Facility { get; set; }
     public TrainingModuleInstructor? Instructor { get; set; }
     public AttendanceList? AttendanceList { get; set; }
     public User? CancelledByUser { get; set; }
+
+    /// <summary>
+    /// Por qué no se anota su lista en <paramref name="utcNow"/>, o null si se puede. Exige la programación
+    /// con su estado y todas sus sesiones cargadas.
+    /// </summary>
+    /// <param name="closesWithProgramming">
+    /// Si el plazo termina con la última sesión no cancelada de la programación.
+    /// </param>
+    public AttendanceRecordingBlock? GetAttendanceRecordingBlock(
+        DateTimeOffset utcNow,
+        bool closesWithProgramming
+    )
+    {
+        if (IsEffectivelyCancelled)
+            return AttendanceRecordingBlock.Cancelled;
+        if (utcNow < StartsAt)
+            return AttendanceRecordingBlock.NotStarted;
+        if (closesWithProgramming && utcNow >= Session.GetLastScheduleEndsAt())
+            return AttendanceRecordingBlock.Closed;
+        return null;
+    }
 
     /// <exception cref="InvalidOperationException">Ya estaba cancelada o tiene asistencia anotada: 409.</exception>
     internal void Cancel(DateTimeOffset utcNow, long cancelledByUserId, string? reason)

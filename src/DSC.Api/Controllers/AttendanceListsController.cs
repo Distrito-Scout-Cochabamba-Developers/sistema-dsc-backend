@@ -74,7 +74,7 @@ public class AttendanceListsController(
     [HttpPost("sessions/{scheduleId:long}/attendance-list")]
     [EndpointSummary("Anota la lista de asistencia de una sesión")]
     [EndpointDescription(
-        "Una sola vez, con todas las inscripciones de la programación. No se anota una sesión cancelada ni antes de su fecha (Bolivia). Registra quién la anotó y cuándo."
+        "Una sola vez, con todas las inscripciones de la programación. No se anota una sesión cancelada ni antes de su hora de inicio (Bolivia). El Disertante puede hasta que termina la última sesión no cancelada de la programación; DISTRICT_SECRETARY y ADULT_RESOURCES_COORDINATOR, sin límite. Registra quién la anotó y cuándo."
     )]
     [ProducesResponseType(typeof(AttendanceListDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

@@ -187,6 +187,7 @@ public class GlobalExceptionHandlingMiddleware(
                 NoAttendanceChangesException => "urn:dsc:attendance:no-changes",
                 AttendanceSessionCancelledException => "urn:dsc:attendance:session-cancelled",
                 AttendanceSessionNotStartedException => "urn:dsc:attendance:session-not-started",
+                AttendanceRecordingClosedException => "urn:dsc:attendance:recording-closed",
                 AttendanceAlreadyRecordedException => "urn:dsc:attendance:already-recorded",
                 AttendanceNotRecordedException => "urn:dsc:attendance:not-recorded",
                 LeaderNotFoundException => "urn:dsc:training-history:leader-not-found",

@@ -4,7 +4,6 @@ using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
-using DSC.Domain.Services;
 
 namespace DSC.Application.Queries;
 
@@ -44,23 +43,31 @@ public class ListAttendanceSessionsQueryHandler(
             schedules.Select(schedule => schedule.Id).ToArray(),
             cancellationToken
         );
-        var today = clock.GetBoliviaToday();
+        var now = clock.GetUtcNow();
         return schedules
             .OrderBy(schedule => schedule.SessionDate)
             .ThenBy(schedule => schedule.StartTime)
             .ThenBy(schedule => schedule.Id)
-            .Select(schedule => new AttendanceSessionDto(
-                schedule.Id,
-                schedule.TrainingModuleSessionId,
-                schedule.Session.TrainingModule.Name,
-                schedule.PartNumber,
-                schedule.SessionDate,
-                schedule.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture),
-                schedule.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture),
-                schedule.IsEffectivelyCancelled,
-                recorded.Contains(schedule.Id),
-                !recorded.Contains(schedule.Id) && AttendanceSchedule.IsRecordable(schedule, today)
-            ))
+            .Select(schedule =>
+            {
+                var isRecorded = recorded.Contains(schedule.Id);
+                var block = isRecorded
+                    ? null
+                    : AttendanceSchedule.GetRecordingBlock(schedule, currentUser, now);
+                return new AttendanceSessionDto(
+                    schedule.Id,
+                    schedule.TrainingModuleSessionId,
+                    schedule.Session.TrainingModule.Name,
+                    schedule.PartNumber,
+                    schedule.SessionDate,
+                    schedule.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture),
+                    schedule.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture),
+                    schedule.IsEffectivelyCancelled,
+                    isRecorded,
+                    !isRecorded && block is null,
+                    AttendanceRecordingBlockCodes.Of(block)
+                );
+            })
             .ToArray();
     }
 }

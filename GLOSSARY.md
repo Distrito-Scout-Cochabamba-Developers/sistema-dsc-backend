@@ -164,7 +164,7 @@ Cierre de un cuadernillo que hace el Responsable de Formación Distrital, con mo
 _Avoid_: Abandonado, cancelado, vencido.
 
 **Lista de asistencia**:
-Registro, por sesión, de qué inscritos asistieron, con quién la anotó y cuándo. La anota el Disertante, la Secretaría Distrital o el Coordinador de Adultos en el Escultismo; solo la Secretaría Distrital la corrige.
+Registro, por sesión, de qué inscritos asistieron, con quién la anotó y cuándo. Nadie la anota antes de la hora de inicio de la sesión. El Disertante anota solo las sesiones que dicta y hasta que termina la última sesión no cancelada de la programación; la Secretaría Distrital y el Coordinador de Adultos en el Escultismo anotan cualquiera, sin fecha límite. Solo la Secretaría Distrital la corrige.
 _Avoid_: Autorregistro de asistencia, asistencia por módulo.
 
 **Módulo aprobado**:

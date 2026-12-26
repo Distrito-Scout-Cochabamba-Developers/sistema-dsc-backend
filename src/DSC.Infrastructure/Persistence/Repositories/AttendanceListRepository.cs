@@ -41,6 +41,7 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         CancellationToken cancellationToken
     ) =>
         WithProgramming()
+            .Include(x => x.Session.Schedules)
             .Include(x => x.Session.Enrollments)
                 .ThenInclude(x => x.Person)
             .AsSplitQuery()
@@ -73,7 +74,9 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         CancellationToken cancellationToken
     )
     {
-        var query = WithProgramming().AsNoTracking();
+        var query = WithProgramming()
+            .Include(x => x.Session.Schedules)
+            .AsNoTrackingWithIdentityResolution();
         if (from is { } start)
             query = query.Where(x => x.SessionDate >= start);
         if (to is { } end)

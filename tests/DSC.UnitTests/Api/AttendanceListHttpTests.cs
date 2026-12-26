@@ -277,7 +277,8 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
                     "12:00",
                     false,
                     true,
-                    false
+                    false,
+                    null
                 ),
                 new SessionItem(
                     CancelledSchedule,
@@ -289,7 +290,8 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
                     "17:00",
                     true,
                     false,
-                    false
+                    false,
+                    "CANCELLED"
                 ),
                 new SessionItem(
                     FutureSchedule,
@@ -301,7 +303,8 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
                     "12:00",
                     false,
                     false,
-                    false
+                    false,
+                    "NOT_STARTED"
                 ),
             ],
             sessions

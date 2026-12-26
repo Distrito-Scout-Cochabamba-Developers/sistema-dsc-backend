@@ -2,9 +2,9 @@ using DSC.Application.Authorization;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
-using DSC.Domain.Services;
 using DSC.Domain.ValueObjects;
 
 namespace DSC.Application.Queries;
@@ -29,8 +29,33 @@ internal static class AttendanceSchedule
         return schedule;
     }
 
-    public static bool IsRecordable(TrainingModuleSchedule schedule, DateOnly today) =>
-        !schedule.IsEffectivelyCancelled && schedule.SessionDate <= today;
+    public static AttendanceRecordingBlock? GetRecordingBlock(
+        TrainingModuleSchedule schedule,
+        ICurrentUser currentUser,
+        DateTimeOffset utcNow
+    ) =>
+        schedule.GetAttendanceRecordingBlock(
+            utcNow,
+            closesWithProgramming: !AttendanceListAccess.HasRegistrationRole(currentUser)
+        );
+
+    /// <exception cref="InvalidOperationException">No se puede anotar en este momento: 409.</exception>
+    public static void EnsureRecordable(
+        TrainingModuleSchedule schedule,
+        ICurrentUser currentUser,
+        DateTimeOffset utcNow
+    )
+    {
+        switch (GetRecordingBlock(schedule, currentUser, utcNow))
+        {
+            case AttendanceRecordingBlock.Cancelled:
+                throw new AttendanceSessionCancelledException();
+            case AttendanceRecordingBlock.NotStarted:
+                throw new AttendanceSessionNotStartedException();
+            case AttendanceRecordingBlock.Closed:
+                throw new AttendanceRecordingClosedException();
+        }
+    }
 
     /// <exception cref="InvalidAttendanceEntriesException">Falta la lista o algún dato de una entrada: 400.</exception>
     public static IReadOnlyList<EnrollmentPresence> ReadPresence(
@@ -58,7 +83,7 @@ internal static class AttendanceSchedule
         AttendanceListDto.From(
             schedule,
             list,
-            canRecord: list is null && IsRecordable(schedule, clock.GetBoliviaToday()),
+            list is null ? GetRecordingBlock(schedule, currentUser, clock.GetUtcNow()) : null,
             canCorrect: list is not null && AttendanceListAccess.CanCorrect(currentUser)
         );
 }

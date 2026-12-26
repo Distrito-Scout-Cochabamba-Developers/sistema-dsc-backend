@@ -63,14 +63,15 @@ public record class AttendanceListDto(
     DateTime? RecordedAt,
     bool CanRecord,
     bool CanCorrect,
-    IReadOnlyList<AttendeeDto> Attendees
+    IReadOnlyList<AttendeeDto> Attendees,
+    string? RecordingBlock
 )
 {
     /// <param name="schedule">Sesión con módulo, estado e inscritos cargados.</param>
     public static AttendanceListDto From(
         TrainingModuleSchedule schedule,
         AttendanceList? list,
-        bool canRecord,
+        AttendanceRecordingBlock? recordingBlock,
         bool canCorrect
     )
     {
@@ -87,7 +88,7 @@ public record class AttendanceListDto(
             list is not null,
             list is null ? null : UserRefDto.From(list.RecordedByUser),
             list?.RecordedAt,
-            canRecord,
+            list is null && recordingBlock is null,
             canCorrect,
             schedule
                 .Session.Enrollments.Select(enrollment =>
@@ -101,7 +102,8 @@ public record class AttendanceListDto(
                 .OrderBy(attendee => attendee.LastName, StringComparer.CurrentCulture)
                 .ThenBy(attendee => attendee.FirstName, StringComparer.CurrentCulture)
                 .ThenBy(attendee => attendee.EnrollmentId)
-                .ToArray()
+                .ToArray(),
+            AttendanceRecordingBlockCodes.Of(recordingBlock)
         );
     }
 }
@@ -116,8 +118,27 @@ public record class AttendanceSessionDto(
     string EndTime,
     bool Cancelled,
     bool IsRecorded,
-    bool CanRecord
+    bool CanRecord,
+    string? RecordingBlock
 );
+
+/// <summary>Por qué no se puede anotar una lista pendiente; null si se puede o ya está anotada.</summary>
+public static class AttendanceRecordingBlockCodes
+{
+    public const string Cancelled = "CANCELLED";
+    public const string NotStarted = "NOT_STARTED";
+    public const string Closed = "CLOSED";
+
+    public static string? Of(AttendanceRecordingBlock? block) =>
+        block switch
+        {
+            null => null,
+            AttendanceRecordingBlock.Cancelled => Cancelled,
+            AttendanceRecordingBlock.NotStarted => NotStarted,
+            AttendanceRecordingBlock.Closed => Closed,
+            _ => throw new ArgumentOutOfRangeException(nameof(block), block, null),
+        };
+}
 
 public record class RecordAttendanceListDto(IReadOnlyList<AttendanceEntryDto?>? Entries);
 

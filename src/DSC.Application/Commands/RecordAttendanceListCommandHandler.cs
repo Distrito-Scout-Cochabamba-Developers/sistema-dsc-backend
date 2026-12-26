@@ -43,13 +43,15 @@ public class RecordAttendanceListCommandHandler(
                 if (await repository.FindByScheduleAsync(scheduleId, token) is not null)
                     throw new AttendanceAlreadyRecordedException();
 
-                var recordedAt = clock.GetUtcNow().UtcDateTime;
+                var now = clock.GetUtcNow();
+                AttendanceSchedule.EnsureRecordable(schedule, currentUser, now);
+                var recordedAt = now.UtcDateTime;
                 var list = AttendanceList.Record(
                     schedule,
                     AttendanceSchedule.ReadPresence(request?.Entries),
                     userId,
                     recordedAt,
-                    clock.GetBoliviaToday()
+                    recordedAt.ToBoliviaDate()
                 );
                 repository.Add(list);
                 await repository.SaveChangesAsync(token);

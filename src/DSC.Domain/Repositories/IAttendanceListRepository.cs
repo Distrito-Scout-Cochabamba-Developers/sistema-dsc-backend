@@ -15,7 +15,9 @@ public interface IAttendanceListRepository
         CancellationToken cancellationToken
     );
 
-    /// <summary>Sesión con módulo, estado, disertantes e inscritos (con su persona) de la programación.</summary>
+    /// <summary>
+    /// Sesión con módulo, estado, disertante e inscritos (con su persona) y las demás sesiones de la programación.
+    /// </summary>
     Task<TrainingModuleSchedule?> FindScheduleAsync(
         long scheduleId,
         CancellationToken cancellationToken
@@ -30,7 +32,8 @@ public interface IAttendanceListRepository
     );
 
     /// <summary>
-    /// Sesiones con módulo, estado y disertantes; si <paramref name="instructorPersonId"/> tiene valor,
+    /// Sesiones con módulo, estado, disertante y las demás sesiones de su programación;
+    /// si <paramref name="instructorPersonId"/> tiene valor,
     /// solo las que imparte esa persona (incluye disertantes asignados a toda la programación).
     /// </summary>
     Task<IReadOnlyList<TrainingModuleSchedule>> ListSchedulesAsync(

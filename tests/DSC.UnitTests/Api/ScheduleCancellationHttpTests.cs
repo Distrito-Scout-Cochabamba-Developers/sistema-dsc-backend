@@ -32,7 +32,7 @@ public class ScheduleCancellationHttpTests(RequirementsPostgres postgres)
 
     private Task MoveAsync(long scheduleId, string date) =>
         db.Database.ExecuteSqlAsync(
-            $"UPDATE training_module_schedule SET session_date = {DateOnly.Parse(date)}, start_time = '18:00', end_time = '21:00' WHERE id = {scheduleId}"
+            $"UPDATE training_module_schedule SET session_date = {DateOnly.Parse(date)}, start_time = '12:00', end_time = '21:00' WHERE id = {scheduleId}"
         );
 
     [Fact]
@@ -291,8 +291,8 @@ public class ScheduleCancellationHttpTests(RequirementsPostgres postgres)
             INSERT INTO training_module_session (id, training_module_id, training_module_session_status_id)
                 VALUES (920, 900, 91), (930, 900, 91);
             INSERT INTO training_module_schedule (id, training_module_session_id, session_date, start_time, end_time, modality, status)
-                VALUES (921, 920, '2026-12-03', '18:00', '21:00', 'IN_PERSON', 'SCHEDULED'),
-                       (931, 930, '2026-12-03', '18:00', '21:00', 'VIRTUAL', 'SCHEDULED');
+                VALUES (921, 920, '2026-12-03', '12:00', '21:00', 'IN_PERSON', 'SCHEDULED'),
+                       (931, 930, '2026-12-03', '12:00', '21:00', 'VIRTUAL', 'SCHEDULED');
             UPDATE person SET formation_condition = 'ROVER' WHERE id = 707;
             """
         );
