@@ -31,11 +31,9 @@ public class TrainingModuleSchedule
     /// <summary>Cancelada por sí misma o con toda su programación.</summary>
     public bool IsEffectivelyCancelled => IsCancelled || Session.IsCancelled;
 
-    public DateTimeOffset StartsAt =>
-        new(SessionDate.ToDateTime(StartTime), TrainingModuleSession.BoliviaOffset);
+    public DateTimeOffset StartsAt => TrainingModuleSession.InBolivia(SessionDate, StartTime);
 
-    public DateTimeOffset EndsAt =>
-        new(SessionDate.ToDateTime(EndTime), TrainingModuleSession.BoliviaOffset);
+    public DateTimeOffset EndsAt => TrainingModuleSession.InBolivia(SessionDate, EndTime);
 
     // Navegación
     public TrainingModuleSession Session { get; set; } = null!;

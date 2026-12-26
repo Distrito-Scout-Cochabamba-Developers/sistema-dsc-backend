@@ -3,8 +3,6 @@ using DSC.Domain.Exceptions;
 
 namespace DSC.Domain.Entities;
 
-/// <summary>Valores solicitados para una sesión.</summary>
-/// <param name="Id">Sesión existente a la que se refieren; null para una nueva o por su mismo horario.</param>
 /// <param name="Modality">null si la solicitud no indicó una conocida.</param>
 public sealed record ScheduleDetails(
     long? Id,
@@ -18,11 +16,28 @@ public sealed record ScheduleDetails(
     SessionModality? Modality
 )
 {
-    public DateTimeOffset StartsAt =>
-        new(SessionDate.ToDateTime(StartTime), TrainingModuleSession.BoliviaOffset);
+    public DateTimeOffset StartsAt => TrainingModuleSession.InBolivia(SessionDate, StartTime);
 
-    public DateTimeOffset EndsAt =>
-        new(SessionDate.ToDateTime(EndTime), TrainingModuleSession.BoliviaOffset);
+    public DateTimeOffset EndsAt => TrainingModuleSession.InBolivia(SessionDate, EndTime);
+
+    /// <summary>
+    /// Entrega cada sesión válida antes de mirar la siguiente: decide la respuesta el primer bloque con
+    /// problemas, también frente a las comprobaciones que añada quien recorre.
+    /// </summary>
+    public static IEnumerable<ScheduleDetails> EnumerateValid(
+        IReadOnlyCollection<ScheduleDetails?> schedules
+    )
+    {
+        if (schedules.Count == 0)
+            throw new RequestValidationException("La programación debe tener al menos una sesión.");
+        foreach (var details in schedules)
+        {
+            if (details is null)
+                throw new RequestValidationException("Cada sesión debe incluir sus datos.");
+            details.EnsureValid();
+            yield return details;
+        }
+    }
 
     public void EnsureValid()
     {
@@ -59,7 +74,7 @@ public sealed record ScheduleDetails(
 /// <param name="HasCapacity">Si se pidió cambiar el cupo; con <paramref name="Capacity"/> null queda sin límite.</param>
 /// <param name="IsRegistrationOpen">null conserva el valor actual.</param>
 public sealed record ProgrammingEditRequest(
-    IReadOnlyList<ScheduleDetails> Schedules,
+    IReadOnlyList<ScheduleDetails?> Schedules,
     bool HasCapacity,
     int? Capacity,
     bool? IsRegistrationOpen
@@ -71,10 +86,6 @@ public sealed record ProgrammingEditEffects(
     IReadOnlyList<TrainingModuleEnrollment> ReleasedEnrollments
 );
 
-/// <summary>
-/// Edición cuyas sesiones, lugares y cupo máximo ya se admitieron; la crea
-/// <see cref="TrainingModuleSession.PlanEdit"/>. No cambia nada hasta <see cref="Apply"/>.
-/// </summary>
 public sealed class ProgrammingEdit
 {
     private readonly TrainingModuleSession session;
@@ -94,10 +105,8 @@ public sealed class ProgrammingEdit
         this.utcNow = utcNow;
 
         session.EnsureCanEdit(utcNow);
-        if (request.Schedules.Count == 0)
-            throw new RequestValidationException("La programación debe tener al menos una sesión.");
         MatchSchedules();
-        if (request.Schedules.Max(details => details.EndsAt) <= utcNow)
+        if (blocks.Max(block => block.Details.EndsAt) <= utcNow)
             throw new RequestValidationException(
                 "La última sesión debe finalizar en una fecha y hora posterior a la actual."
             );
@@ -130,18 +139,12 @@ public sealed class ProgrammingEdit
             GetReleasedEnrollments(instructors, attendance)
         );
 
-        if (request.HasCapacity)
-            session.Capacity = request.Capacity;
-        session.IsRegistrationOpen = request.IsRegistrationOpen ?? session.IsRegistrationOpen;
-        foreach (var schedule in effects.RemovedSchedules)
-            session.Schedules.Remove(schedule);
-        foreach (var ((details, existing), instructor) in blocks.Zip(instructors))
-        {
-            if (existing is null)
-                session.AddSchedule(details, instructor, utcNow);
-            else
-                existing.Apply(details, instructor, utcNow);
-        }
+        session.ApplyEdit(
+            request,
+            effects.RemovedSchedules,
+            blocks.Zip(instructors, (block, speaker) => (block.Details, block.Existing, speaker)),
+            utcNow
+        );
         return effects;
     }
 
@@ -151,9 +154,8 @@ public sealed class ProgrammingEdit
     private void MatchSchedules()
     {
         var claimed = new HashSet<TrainingModuleSchedule>();
-        foreach (var details in request.Schedules)
+        foreach (var details in ScheduleDetails.EnumerateValid(request.Schedules))
         {
-            details.EnsureValid();
             var existing = details.Id is long id
                 ? session.Schedules.FirstOrDefault(schedule => schedule.Id == id)
                     ?? throw new RequestValidationException(
@@ -182,7 +184,11 @@ public sealed class ProgrammingEdit
             .Select(schedule => schedule.FacilityId)
             .OfType<long>()
             .ToHashSet();
-        var places = ProgrammingPlaces.Resolve(request.Schedules, facilities, current);
+        var places = ProgrammingPlaces.Resolve(
+            blocks.Select(block => block.Details),
+            facilities,
+            current
+        );
 
         // Reducir la capacidad de un lugar no invalida lo ya programado: solo se exige al cambiar cupo o lugar.
         var capacity = request.HasCapacity ? request.Capacity : session.Capacity;
@@ -203,8 +209,7 @@ public sealed class ProgrammingEdit
     {
         if (!request.HasCapacity || request.Capacity is not int capacity)
             return;
-        if (capacity < 0)
-            throw new RequestValidationException("El cupo no puede ser negativo.");
+        TrainingModuleSession.EnsureCapacityNotNegative(capacity);
         if (capacity < session.Enrollments.Count)
             throw new InvalidOperationException(
                 $"El cupo ({capacity}) no puede ser menor a la cantidad actual de inscritos ({session.Enrollments.Count})."

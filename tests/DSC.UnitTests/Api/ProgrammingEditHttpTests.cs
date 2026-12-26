@@ -4,6 +4,7 @@ using System.Text.Json;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Domain.Entities;
+using DSC.Domain.Exceptions;
 using DSC.Infrastructure.Persistence;
 using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
@@ -198,8 +199,8 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
 
     /// <summary>Con dos problemas a la vez, la respuesta es la del que se evalúa primero.</summary>
     [Theory]
-    [InlineData("cancelledId", "laterHours", HttpStatusCode.Conflict)]
-    [InlineData("earlierHours", "cancelledId", HttpStatusCode.BadRequest)]
+    [InlineData("cancelledId", "invalidHours", HttpStatusCode.Conflict)]
+    [InlineData("invalidHours", "cancelledId", HttpStatusCode.BadRequest)]
     [InlineData("unknownPlace", "capacityBelowEnrolled", HttpStatusCode.NotFound)]
     [InlineData("inactivePlace", "unknownSpeaker", HttpStatusCode.BadRequest)]
     [InlineData("capacityAbovePlace", "unknownSpeaker", HttpStatusCode.BadRequest)]
@@ -217,7 +218,7 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
         await SeedPlacesAsync();
         Authenticate(Sara);
         foreach (var problem in new[] { first, second })
-            await PrepareAsync(problem);
+            await Problems[problem].Prepare(this);
         var before = await SnapshotAsync();
 
         using var alone = await EditWithAsync(first);
@@ -228,6 +229,58 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
         Assert.Equal(await DetailAsync(alone), await DetailAsync(both));
         using var other = await EditWithAsync(second);
         Assert.NotEqual(await DetailAsync(other), await DetailAsync(both));
+        Assert.Equal(before, await SnapshotAsync());
+    }
+
+    [Theory]
+    [InlineData("CLOSED")]
+    [InlineData("CANCELLED")]
+    [InlineData("FINISHED")]
+    public async Task NullSessionDoesNotHideThatTheProgrammingIsImmutable(string state)
+    {
+        if (state == "FINISHED")
+            clock.UtcNow = Now.AddDays(30);
+        else
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO training_module_session_status (id, code, name) VALUES (93, 'CLOSED', 'Cerrada');
+                UPDATE training_module_session SET training_module_session_status_id =
+                    (SELECT id FROM training_module_session_status WHERE code = {state}) WHERE id = 900;
+                """
+            );
+        Authenticate(Sara);
+
+        using var valid = await EditAsync(Blocks());
+        using var withNull = await EditAsync([null]);
+
+        Assert.Equal(HttpStatusCode.Conflict, valid.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, withNull.StatusCode);
+        Assert.Equal(await DetailAsync(valid), await DetailAsync(withNull));
+    }
+
+    [Theory]
+    [InlineData("cancelledId", HttpStatusCode.Conflict)]
+    [InlineData("invalidHours", HttpStatusCode.BadRequest)]
+    public async Task NullSessionIsRejectedOnlyAfterTheProblemsThatPrecedeIt(
+        string problem,
+        HttpStatusCode expected
+    )
+    {
+        await Problems[problem].Prepare(this);
+        Authenticate(Sara);
+        var before = await SnapshotAsync();
+        var edit = new EditBody();
+        Problems[problem].Modify(edit);
+        var invalid = edit.Blocks[0];
+
+        using var alone = await EditAsync([invalid]);
+        using var nullLast = await EditAsync([invalid, null]);
+        using var nullFirst = await EditAsync([null, invalid]);
+
+        Assert.Equal(expected, nullLast.StatusCode);
+        Assert.Equal(await DetailAsync(alone), await DetailAsync(nullLast));
+        Assert.Equal(HttpStatusCode.BadRequest, nullFirst.StatusCode);
+        Assert.NotEqual(await DetailAsync(alone), await DetailAsync(nullFirst));
         Assert.Equal(before, await SnapshotAsync());
     }
 
@@ -341,6 +394,7 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
 
         using var response = await pending;
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(new InstructorCannotEnrollException().Message, await DetailAsync(response));
         Assert.True(await TeachesAsync(Carla));
         Assert.False(await IsEnrolledAsync(Carla));
     }
@@ -379,7 +433,7 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
     }
 
     private Task<HttpResponseMessage> EditAsync(
-        Dictionary<string, object?>[] schedules,
+        Dictionary<string, object?>?[] schedules,
         int? capacity = null,
         bool sendCapacity = false
     )
@@ -390,89 +444,102 @@ public class ProgrammingEditHttpTests(RequirementsPostgres postgres)
         return client.PutAsJsonAsync(EditUrl, body);
     }
 
-    private async Task PrepareAsync(string problem)
+    /// <summary>Se aplica al revés: el primer problema es el último en poner su bloque al frente.</summary>
+    private Task<HttpResponseMessage> EditWithAsync(params string[] problems)
     {
-        switch (problem)
+        var edit = new EditBody();
+        foreach (var problem in problems.Reverse())
+            Problems[problem].Modify(edit);
+        return EditAsync([.. edit.Blocks], edit.Capacity);
+    }
+
+    private sealed class EditBody
+    {
+        public EditBody()
         {
-            case "cancelledId":
-                await CancelScheduleAsync(TodaySchedule);
-                break;
-            case "structureWithAttendance" or "enrolledSpeakerWithAttendance":
-                await InsertAttendanceAsync();
-                break;
-            case "removeEvaluated":
-                db.TrainingModuleEvaluations.Add(
-                    new TrainingModuleEvaluation
-                    {
-                        TrainingModuleInstructorId = await db
-                            .TrainingModuleInstructors.Where(x =>
-                                x.TrainingModuleScheduleId == PastSchedule
-                            )
-                            .Select(x => x.Id)
-                            .SingleAsync(),
-                        EvaluatorType = new EvaluatorType { Code = "PRUEBA", Name = "Prueba" },
-                        TrainingModuleEnrollmentId = AnaEnrollment,
-                        EvaluatorPersonId = Ana.PersonId,
-                    }
-                );
-                await db.SaveChangesAsync();
-                break;
+            Blocks = [.. ProgrammingEditHttpTests.Blocks()];
+            (Past, Today, Future) = (Blocks[0], Blocks[1], Blocks[2]);
+        }
+
+        public List<Dictionary<string, object?>> Blocks { get; }
+        public Dictionary<string, object?> Past { get; }
+        public Dictionary<string, object?> Today { get; }
+        public Dictionary<string, object?> Future { get; }
+        public int? Capacity { get; set; }
+
+        public void MoveToFront(Dictionary<string, object?> block)
+        {
+            Blocks.Remove(block);
+            Blocks.Insert(0, block);
         }
     }
 
-    private Task<HttpResponseMessage> EditWithAsync(params string[] problems)
+    private static readonly Dictionary<
+        string,
+        (Func<ProgrammingEditHttpTests, Task> Prepare, Action<EditBody> Modify)
+    > Problems = new()
     {
-        var blocks = Blocks().ToList();
-        var past = blocks[0];
-        var today = blocks[1];
-        var future = blocks[2];
-        if (problems.Contains("earlierHours"))
-            blocks = [future];
-        if (problems.Contains("laterHours"))
-            blocks = [past, future];
-        int? capacity = null;
-        foreach (var problem in problems)
-            switch (problem)
+        ["cancelledId"] = (
+            test => test.CancelScheduleAsync(TodaySchedule),
+            edit => edit.MoveToFront(edit.Today)
+        ),
+        ["invalidHours"] = (
+            Nothing,
+            edit =>
             {
-                case "cancelledId" when problems.Contains("earlierHours"):
-                    blocks = [future, today];
-                    break;
-                case "cancelledId":
-                    blocks = [today, future];
-                    break;
-                case "earlierHours" or "laterHours":
-                    future["endTime"] = "08:00";
-                    break;
-                case "unknownPlace":
-                    today["facilityId"] = 999999;
-                    break;
-                case "inactivePlace":
-                    today["facilityId"] = InactivePlace;
-                    break;
-                case "capacityAbovePlace":
-                    today["facilityId"] = SmallPlace;
-                    capacity = 11;
-                    break;
-                case "capacityBelowEnrolled":
-                    capacity = 2;
-                    break;
-                case "negativeCapacity":
-                    capacity = -1;
-                    break;
-                case "unknownSpeaker":
-                    today["instructor"] = new { type = "INTERNAL", userId = 999999 };
-                    break;
-                case "enrolledSpeakerWithAttendance":
-                    future["instructor"] = Internal(Ana);
-                    break;
-                case "structureWithAttendance":
-                    future["sessionDate"] = "2026-12-11";
-                    break;
-                case "removeEvaluated":
-                    blocks.Remove(past);
-                    break;
+                edit.MoveToFront(edit.Future);
+                edit.Future["endTime"] = "08:00";
             }
-        return EditAsync([.. blocks], capacity);
+        ),
+        ["unknownPlace"] = (Nothing, edit => edit.Today["facilityId"] = 999999),
+        ["inactivePlace"] = (Nothing, edit => edit.Today["facilityId"] = InactivePlace),
+        ["capacityAbovePlace"] = (
+            Nothing,
+            edit =>
+            {
+                edit.Today["facilityId"] = SmallPlace;
+                edit.Capacity = 11;
+            }
+        ),
+        ["capacityBelowEnrolled"] = (Nothing, edit => edit.Capacity = 2),
+        ["negativeCapacity"] = (Nothing, edit => edit.Capacity = -1),
+        ["unknownSpeaker"] = (
+            Nothing,
+            edit => edit.Today["instructor"] = new { type = "INTERNAL", userId = 999999 }
+        ),
+        ["enrolledSpeakerWithAttendance"] = (
+            test => test.InsertAttendanceAsync(),
+            edit => edit.Future["instructor"] = Internal(Ana)
+        ),
+        ["structureWithAttendance"] = (
+            test => test.InsertAttendanceAsync(),
+            edit => edit.Future["sessionDate"] = "2026-12-11"
+        ),
+        ["removeEvaluated"] = (
+            test => test.EvaluatePastSpeakerAsync(),
+            edit => edit.Blocks.Remove(edit.Past)
+        ),
+    };
+
+    private static Task Nothing(ProgrammingEditHttpTests test) => Task.CompletedTask;
+
+    private async Task EvaluatePastSpeakerAsync()
+    {
+        db.TrainingModuleEvaluations.Add(
+            new TrainingModuleEvaluation
+            {
+                TrainingModuleInstructorId = await db
+                    .TrainingModuleInstructors.Where(x =>
+                        x.TrainingModuleScheduleId == PastSchedule
+                    )
+                    .Select(x => x.Id)
+                    .SingleAsync(),
+                EvaluatorType = new EvaluatorType { Code = "PRUEBA", Name = "Prueba" },
+                TrainingModuleEnrollmentId = AnaEnrollment,
+                EvaluatorPersonId = Ana.PersonId,
+            }
+        );
+        await db.SaveChangesAsync();
     }
 
     private static async Task<string?> DetailAsync(HttpResponseMessage response)

@@ -138,6 +138,34 @@ public class ProgrammingEditTests
         Assert.Equal([11, 12], session.Schedules.Select(x => x.Id));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExternalSpeakerReleasesNobody(bool attendance)
+    {
+        var session = Programming(attendance);
+        // Con la persona de un inscrito, solo el tipo evita la baja.
+        var external = new Instructor(
+            InstructorType.External,
+            1,
+            null,
+            "Externa",
+            "70000000",
+            null
+        );
+
+        var effects = session
+            .PlanEdit(Request(session, capacity: null), NoFacilities, Now)
+            .Apply([Internal(90), external], attendance);
+
+        Assert.Empty(effects.ReleasedEnrollments);
+        Assert.Equal(3, session.Enrollments.Count);
+        Assert.Equal(
+            InstructorType.External,
+            session.Schedules.Single(x => x.Id == 12).Instructor!.InstructorType
+        );
+    }
+
     [Fact]
     public void EverySessionNeedsItsSpeaker()
     {
@@ -165,11 +193,11 @@ public class ProgrammingEditTests
         {
             Schedules =
             [
-                request.Schedules[0] with
+                request.Schedules[0]! with
                 {
                     FacilityId = 1,
                 },
-                request.Schedules[1] with
+                request.Schedules[1]! with
                 {
                     FacilityId = 2,
                 },
