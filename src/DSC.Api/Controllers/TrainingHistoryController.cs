@@ -14,7 +14,8 @@ public class TrainingHistoryController(GetTrainingHistoryQueryHandler handler) :
         "Niveles vigentes con fecha y origen (MANUAL_REGISTRATION o LEVEL_CONFIRMATION) y módulos: uno por evaluación del sistema (SYSTEM) "
         + "y uno por registro manual (MANUAL_REGISTRATION, con quién lo registró y certificado). Cada módulo indica líneas, MANDATORY si es "
         + "obligatorio en algún nivel de sus líneas (si no VOLUNTARY), fecha de aprobación, si hoy (Bolivia) es presentable y el nivel en que se usó. "
-        + "Por fecha de aprobación descendente, no aprobados al final.";
+        + "Por fecha de aprobación descendente, no aprobados al final. taughtModules: módulos en los que es disertante, "
+        + "con sesiones ya dictadas y por dictar (incluida hoy), sin las canceladas.";
 
     [HttpGet("v1/me/training-history")]
     [EndpointSummary("Obtiene mi historial formativo")]

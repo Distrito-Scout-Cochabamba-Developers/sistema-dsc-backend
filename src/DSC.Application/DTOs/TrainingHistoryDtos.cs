@@ -4,7 +4,18 @@ public record class TrainingHistoryDto(
     TrainingHistoryLeaderDto Leader,
     DateOnly AsOf,
     IReadOnlyList<TrainingHistoryLevelDto> Levels,
-    IReadOnlyList<TrainingHistoryModuleDto> Modules
+    IReadOnlyList<TrainingHistoryModuleDto> Modules,
+    IReadOnlyList<TrainingHistoryTaughtModuleDto> TaughtModules
+);
+
+/// <summary>Módulo en el que el dirigente es disertante; una sesión de hoy aún cuenta como pendiente.</summary>
+public record class TrainingHistoryTaughtModuleDto(
+    long ModuleId,
+    string ModuleName,
+    int DeliveredSessions,
+    DateOnly? LastDeliveredOn,
+    int PendingSessions,
+    DateOnly? NextSessionOn
 );
 
 public record class TrainingHistoryLeaderDto(long PersonId, string FullName, string Ci);

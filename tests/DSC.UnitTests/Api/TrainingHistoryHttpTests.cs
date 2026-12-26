@@ -105,11 +105,21 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         long? CertificateFileId
     );
 
+    private sealed record TaughtModule(
+        long ModuleId,
+        string ModuleName,
+        int DeliveredSessions,
+        string? LastDeliveredOn,
+        int PendingSessions,
+        string? NextSessionOn
+    );
+
     private sealed record History(
         Leader Leader,
         string AsOf,
         Level[] Levels,
-        ModuleEntry[] Modules
+        ModuleEntry[] Modules,
+        TaughtModule[] TaughtModules
     );
 
     private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
@@ -309,6 +319,35 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         );
         Assert.True(restored.Approved);
         Assert.Equal("2026-12-05", restored.ApprovalDate);
+    }
+
+    [Fact]
+    public async Task TaughtModulesSplitDeliveredAndPendingSessionsWithoutCancelledOnes()
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO training_module_instructor (training_module_schedule_id, instructor_type, person_id, invited_at, is_confirmed)
+                VALUES (932, 'INTERNAL', 705, now(), false), (936, 'INTERNAL', 705, now(), false),
+                       (937, 'INTERNAL', 705, now(), false), (938, 'INTERNAL', 705, now(), false);
+            UPDATE training_module_schedule SET status = 'CANCELLED', cancelled_at = now(), cancelled_by_user_id = 803 WHERE id = 932;
+            """
+        );
+        Authenticate(Ana);
+
+        var own = await GetAsync(MePath);
+
+        var expected = new TaughtModule(
+            GroupsModule,
+            "Gestión de grupos",
+            2,
+            "2026-11-28",
+            1,
+            "2026-12-05"
+        );
+        Assert.Equal(expected, Assert.Single(own.TaughtModules));
+        Authenticate(Rita);
+        Assert.Equal(expected, Assert.Single((await GetAsync(LeaderPath(AnaPerson))).TaughtModules));
+        Assert.Empty((await GetAsync(LeaderPath(DiegoPerson))).TaughtModules);
     }
 
     [Theory]

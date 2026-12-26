@@ -253,7 +253,8 @@ Cantidad de requisitos con **Marca personal** respecto del total vigente de una 
 
 **Historial formativo**:
 Niveles de formación vigentes y módulos de un dirigente, cada uno con su origen. Lo consulta el propio dirigente; de otros dirigentes, solo la Secretaría Distrital, el Responsable de Formación Distrital y el Coordinador de Adultos en el Escultismo. Muestra todas las apariciones de un módulo (es historial) y oculta los niveles retirados.
-_Avoid_: Kárdex, historial de rama.
+En la interfaz se llama «Mis módulos y niveles» (o «Módulos y niveles» al ver el de otro dirigente) e incluye los módulos como disertante.
+_Avoid_: Kárdex, historial de rama; «historial formativo» en textos de la interfaz.
 
 **Nivel otorgado**:
 Nivel de formación registrado en el historial de un dirigente, con fecha de obtención, origen, quién lo otorgó y certificado opcional. Solo puede haber uno vigente por persona y nivel; un nivel retirado conserva motivo, quién y cuándo, y deja de contar.

@@ -15,6 +15,12 @@ public interface ITrainingHistoryReadModel
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Sesiones no canceladas en las que la persona es disertante.</summary>
+    Task<IReadOnlyList<TaughtSession>> ListTaughtSessionsAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// Voluntarios usados en niveles vigentes o reservados por el último tercer envío de un cuadernillo activo.
     /// </summary>
@@ -23,6 +29,8 @@ public interface ITrainingHistoryReadModel
         CancellationToken cancellationToken = default
     );
 }
+
+public sealed record TaughtSession(long ModuleId, string ModuleName, DateOnly Date);
 
 /// <param name="ConfirmedOn">Fecha de la confirmación de nivel; null si el módulo solo está reservado.</param>
 public sealed record UsedOrReservedModule(

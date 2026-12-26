@@ -74,6 +74,25 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         ];
     }
 
+    public async Task<IReadOnlyList<TaughtSession>> ListTaughtSessionsAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db
+            .TrainingModuleSchedules.AsNoTracking()
+            .Where(schedule =>
+                schedule.Instructor != null
+                && schedule.Instructor.PersonId == personId
+                && schedule.Status != TrainingSessionStatus.Cancelled
+                && schedule.Session.Status.Code != "CANCELLED"
+            )
+            .Select(schedule => new TaughtSession(
+                schedule.Session.TrainingModuleId,
+                schedule.Session.TrainingModule.Name,
+                schedule.SessionDate
+            ))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<UsedOrReservedModule>> ListUsedOrReservedModulesAsync(
         long personId,
         CancellationToken cancellationToken = default

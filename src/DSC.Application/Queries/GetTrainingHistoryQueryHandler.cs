@@ -58,7 +58,33 @@ public class GetTrainingHistoryQueryHandler(
             .ThenBy(module => module.ModuleName, StringComparer.CurrentCulture)
             .ThenBy(module => module.ModuleId)
             .ToArray();
-        return new TrainingHistoryDto(leader, asOf, currentLevels, modules);
+        var taught = (await readModel.ListTaughtSessionsAsync(personId, cancellationToken))
+            .GroupBy(session => (session.ModuleId, session.ModuleName))
+            .Select(module => ToTaughtDto(module.Key.ModuleId, module.Key.ModuleName, module, asOf))
+            .OrderBy(module => module.ModuleName, StringComparer.CurrentCulture)
+            .ThenBy(module => module.ModuleId)
+            .ToArray();
+        return new TrainingHistoryDto(leader, asOf, currentLevels, modules, taught);
+    }
+
+    private static TrainingHistoryTaughtModuleDto ToTaughtDto(
+        long moduleId,
+        string moduleName,
+        IEnumerable<TaughtSession> sessions,
+        DateOnly asOf
+    )
+    {
+        var dates = sessions.Select(session => session.Date).ToArray();
+        var delivered = dates.Where(date => date < asOf).ToArray();
+        var pending = dates.Where(date => date >= asOf).ToArray();
+        return new TrainingHistoryTaughtModuleDto(
+            moduleId,
+            moduleName,
+            delivered.Length,
+            delivered.Length > 0 ? delivered.Max() : null,
+            pending.Length,
+            pending.Length > 0 ? pending.Min() : null
+        );
     }
 
     private static TrainingHistoryModuleDto ToDto(
