@@ -56,6 +56,46 @@ public class ApprovedThirdReviewerHttpTests(RequirementsPostgres postgres)
         await AssertReviewerKeptAsync(booklet.Id);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ApprovingTheThirdSubmissionRacesTheRemovalOfItsReviewer(bool approvalFirst)
+    {
+        var booklet = await ReadyForThirdAsync();
+        var third = await ThirdAsync(booklet.Id, 1);
+        if (!approvalFirst)
+            await MemberAsync(Iris);
+        Authenticate(Eva, TrainingManager);
+        var member = (await GetAsync<MembershipItem[]>(Members)).Single(m =>
+            m.Person.PersonId == Hugo
+        );
+        Func<Task<HttpResponseMessage>> approve = () =>
+        {
+            Authenticate(Hugo);
+            return ReviewAsync(third.Id, "APPROVED");
+        };
+        Func<Task<HttpResponseMessage>> remove = () => RemoveAsync(member.Id);
+
+        var responses = await CompeteForBookletAsync(
+            booklet.Id,
+            approvalFirst ? [approve, remove] : [remove, approve]
+        );
+
+        Assert.Equal(HttpStatusCode.OK, responses[0].StatusCode);
+        if (approvalFirst)
+        {
+            Assert.Equal(HttpStatusCode.OK, responses[1].StatusCode);
+            await AssertReviewerKeptAsync(booklet.Id);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, responses[1].StatusCode);
+        Assert.Equal(Iris, await ReviewerOfAsync(booklet.Id));
+        Assert.Equal("IN_PROGRESS", (await BookletAsync(booklet.Id)).Status);
+        Assert.Equal("REPLACED", Assert.Single(await AssignmentsAsync(Hugo)).Status);
+        using var lost = await client.GetAsync($"{Booklets}/{booklet.Id}/submissions");
+        Assert.Equal(HttpStatusCode.Forbidden, lost.StatusCode);
+    }
+
     private async Task AssertReviewerKeptAsync(long bookletId)
     {
         Assert.Equal(Hugo, await ReviewerOfAsync(bookletId));

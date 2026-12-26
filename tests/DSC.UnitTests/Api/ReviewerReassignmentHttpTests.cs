@@ -111,6 +111,9 @@ public class ReviewerReassignmentHttpTests(RequirementsPostgres postgres)
             }.Order()
         );
         Assert.Equal(Hugo, await ReviewerOfAsync(closed));
+        // La registra quien da la baja, no el miembro retirado.
+        var replaced = (await AssignmentsAsync(Hugo)).Single(x => x.Booklet.Id == accepted);
+        Assert.Equal($"REPLACED:{Eva}", (await HistoryAsync(replaced.Id)).Last());
         Assert.Single(await NotificationsAsync(Iris, "REVIEW_ASSIGNED"));
         Assert.Single(await NotificationsAsync(Juan, "REVIEW_ASSIGNED"));
         Authenticate(Hugo);
