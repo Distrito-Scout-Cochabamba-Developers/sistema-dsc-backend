@@ -13,6 +13,7 @@ using DSC.Application;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
@@ -768,6 +769,72 @@ public class CalendarEnrollmentConcurrencyHttpTests(RequirementsPostgres postgre
                 enrollment.TrainingModuleSessionId == session.Id
             )
         );
+    }
+
+    [Fact]
+    public async Task TheInternalSpeakerCannotEnrollInTheirOwnProgramming()
+    {
+        var session = await CreateSessionAsync(capacity: 5);
+        var speaker = await CreatePersonAsync("9100201", "Disertante");
+        await AssignSpeakerAsync(session.Id, speaker);
+        var other = await CreatePersonAsync("9100204", "Otra");
+        Assert.True((await CalendarEntryAsync(session.Id, speaker)).IsInstructor);
+        Assert.False((await CalendarEntryAsync(session.Id, other)).IsInstructor);
+        Assert.False((await CalendarEntryAsync(session.Id, null)).IsInstructor);
+
+        using var response = await client.SendAsync(EnrollRequest(session.Id, speaker));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Empty(await EnrolledPersonsAsync(session.Id));
+    }
+
+    [Fact]
+    public async Task SecretariatCannotEnrollTheInternalSpeakerEither()
+    {
+        var session = await CreateSessionAsync(capacity: 5);
+        var speaker = await CreatePersonAsync("9100202", "Disertante");
+        speaker.FormationCondition = "LEADER";
+        db.ScoutLeaders.Add(new ScoutLeader { PersonId = speaker.Id });
+        await AssignSpeakerAsync(session.Id, speaker);
+        var secretary = await CreatePersonAsync("9100203", "Secretaria");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/{speaker.Id}/sessions/{session.Id}/enrollments"
+        )
+        {
+            Content = JsonContent.Create(new { ci = speaker.IdCard }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(secretary, "DISTRICT_SECRETARY")
+        );
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+        Assert.Equal("urn:dsc:enrollment:instructor", problem.Type);
+        Assert.Empty(await EnrolledPersonsAsync(session.Id));
+    }
+
+    private async Task AssignSpeakerAsync(long sessionId, Person speaker)
+    {
+        var schedule = await db.TrainingModuleSchedules.FirstAsync(x =>
+            x.TrainingModuleSessionId == sessionId
+        );
+        await db
+            .TrainingModuleInstructors.Where(x => x.TrainingModuleScheduleId == schedule.Id)
+            .ExecuteDeleteAsync();
+        db.TrainingModuleInstructors.Add(
+            new TrainingModuleInstructor
+            {
+                TrainingModuleScheduleId = schedule.Id,
+                InstructorType = InstructorType.Internal,
+                PersonId = speaker.Id,
+                UserId = userIds[speaker.Id],
+            }
+        );
+        await db.SaveChangesAsync();
     }
 
     [Fact]

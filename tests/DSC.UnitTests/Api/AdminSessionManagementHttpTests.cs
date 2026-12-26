@@ -267,6 +267,114 @@ public class AdminSessionManagementHttpTests(RequirementsPostgres postgres) : IA
     }
 
     [Fact]
+    public async Task AssigningSomeoneEnrolledAsSpeakerCancelsOnlyTheirEnrollment()
+    {
+        var (sessionId, scheduleId) = await ProgramWithEnrolledAsync(
+            activeLeader.PersonId,
+            participant1.Id
+        );
+
+        using var response = await AssignLeaderAsync(sessionId, scheduleId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
+        Assert.Equal([activeLeader.Person.FullName], updated.CancelledEnrollments!);
+        Assert.Equal(1, updated.EnrolledCount);
+        Assert.Equal([participant1.Id], await EnrolledAsync(sessionId));
+
+        using var again = await AssignLeaderAsync(sessionId, scheduleId);
+        var unchanged = (await again.Content.ReadFromJsonAsync<AdminModuleSessionDto>())!;
+        Assert.Empty(unchanged.CancelledEnrollments ?? []);
+    }
+
+    [Fact]
+    public async Task SomeoneWithRecordedAttendanceCannotBecomeSpeaker()
+    {
+        var (sessionId, scheduleId) = await ProgramWithEnrolledAsync(activeLeader.PersonId);
+        db.AttendanceLists.Add(
+            new AttendanceList
+            {
+                TrainingModuleScheduleId = scheduleId,
+                TrainingModuleSessionId = sessionId,
+                RecordedByUserId = activeLeader.Id,
+                RecordedAt = clock.GetUtcNow().UtcDateTime,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        using var response = await AssignLeaderAsync(sessionId, scheduleId);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal([activeLeader.PersonId], await EnrolledAsync(sessionId));
+        Assert.False(
+            await db.TrainingModuleInstructors.AnyAsync(x =>
+                x.TrainingModuleScheduleId == scheduleId && x.PersonId == activeLeader.PersonId
+            )
+        );
+    }
+
+    private async Task<(long SessionId, long ScheduleId)> ProgramWithEnrolledAsync(
+        params long[] personIds
+    )
+    {
+        Authenticate("ADMIN", activeLeader.Id);
+        using var response = await client.PostAsJsonAsync(
+            CreateSessionUrl,
+            new { instructor = TestInstructor.Common, schedules = new[] { Block(null, null) } }
+        );
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var sessionId = (await response.Content.ReadFromJsonAsync<CalendarSessionDto>())!.Id;
+        var source = new EnrollmentSource { Code = "PRUEBA_DISERTANTE", Name = "Prueba" };
+        db.TrainingModuleEnrollments.AddRange(
+            personIds.Select(id => new TrainingModuleEnrollment
+            {
+                TrainingModuleSessionId = sessionId,
+                PersonId = id,
+                EnrollmentSource = source,
+            })
+        );
+        await db.SaveChangesAsync();
+        return (
+            sessionId,
+            await db
+                .TrainingModuleSchedules.Where(x => x.TrainingModuleSessionId == sessionId)
+                .Select(x => x.Id)
+                .SingleAsync()
+        );
+    }
+
+    private Task<HttpResponseMessage> AssignLeaderAsync(long sessionId, long scheduleId) =>
+        client.PutAsJsonAsync(
+            $"/api/v1/admin/sessions/{sessionId}",
+            new
+            {
+                schedules = new[]
+                {
+                    Block(scheduleId, new { type = "INTERNAL", userId = activeLeader.Id }),
+                },
+            }
+        );
+
+    private object Block(long? id, object? instructor) =>
+        new
+        {
+            id,
+            partNumber = 1,
+            sessionDate = "2026-12-05",
+            startTime = "08:30:00",
+            endTime = "12:30:00",
+            modality = "IN_PERSON",
+            facilityId = facilityA.Id,
+            instructor,
+        };
+
+    private Task<long[]> EnrolledAsync(long sessionId) =>
+        db
+            .TrainingModuleEnrollments.Where(x => x.TrainingModuleSessionId == sessionId)
+            .Select(x => x.PersonId)
+            .ToArrayAsync();
+
+    [Fact]
     public async Task AuthorizedRoles_CanListAndEditSessionPreservingEnrollmentsAndEvaluations()
     {
         Authenticate("SCOUT_LEADER");

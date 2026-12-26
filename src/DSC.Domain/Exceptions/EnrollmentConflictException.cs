@@ -17,6 +17,13 @@ public sealed class AlreadyEnrolledException : EnrollmentConflictException
         : base("Ya estás inscrito en esta sesión.") { }
 }
 
+/// <summary>La persona es disertante de la programación: no puede ser también inscrita.</summary>
+public sealed class InstructorCannotEnrollException : EnrollmentConflictException
+{
+    public InstructorCannotEnrollException()
+        : base("Eres disertante de este módulo programado, por lo que no puedes inscribirte.") { }
+}
+
 /// <summary>El cupo propio de la programación se agotó.</summary>
 public sealed class SessionFullException : EnrollmentConflictException
 {

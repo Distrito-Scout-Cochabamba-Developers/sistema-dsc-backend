@@ -335,7 +335,41 @@ public class TrainingModuleSession
     }
 
     /// <summary>
-    /// Valida la inscripción de una persona. Debe invocarse sobre una lectura bloqueada; un duplicado se evalúa
+    /// Indica si la persona es disertante interna de alguna sesión no cancelada. Exige
+    /// <see cref="Schedules"/> con su disertante cargado.
+    /// </summary>
+    public bool IsTaughtBy(long personId) =>
+        Schedules.Any(block =>
+            !block.IsCancelled
+            && block.Instructor is { InstructorType: InstructorType.Internal } instructor
+            && instructor.PersonId == personId
+        );
+
+    /// <summary>
+    /// Inscripciones que deben cancelarse porque su persona pasó a ser disertante. Exige la lista de
+    /// asistencia de las sesiones cargada.
+    /// </summary>
+    /// <param name="previousInstructorIds">Personas que ya eran disertantes antes del cambio.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Un disertante nuevo ya tiene asistencia anotada, que no puede descartarse: 409.
+    /// </exception>
+    public IReadOnlyList<TrainingModuleEnrollment> GetEnrollmentsOfInstructors(
+        IReadOnlySet<long> previousInstructorIds
+    )
+    {
+        var enrolled = Enrollments.Where(enrollment => IsTaughtBy(enrollment.PersonId)).ToArray();
+        if (Schedules.All(block => block.AttendanceList is null))
+            return enrolled;
+
+        if (enrolled.Any(enrollment => !previousInstructorIds.Contains(enrollment.PersonId)))
+            throw new InvalidOperationException(
+                "No se puede asignar como disertante a una persona inscrita en esta programación cuando ya se anotó asistencia."
+            );
+        return [];
+    }
+
+    /// <summary>
+    /// Valida la inscripción de una persona; quien dicta una sesión no participa como inscrito. Debe invocarse sobre una lectura bloqueada; un duplicado se evalúa
     /// antes que el cupo para que no consuma una plaza.
     /// </summary>
     public void EnsureCanEnroll(long personId, DateTimeOffset utcNow)
@@ -346,6 +380,9 @@ public class TrainingModuleSession
             && Enrollments.Any(enrollment => enrollment.PersonId == personId)
         )
             throw new AlreadyEnrolledException();
+
+        if (block is null or EnrollmentBlock.Full && IsTaughtBy(personId))
+            throw new InstructorCannotEnrollException();
 
         if (block is null)
             return;

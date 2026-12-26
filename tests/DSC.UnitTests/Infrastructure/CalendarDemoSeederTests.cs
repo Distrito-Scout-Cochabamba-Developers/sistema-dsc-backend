@@ -49,6 +49,11 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
                 s.Enrollments.Any(e => e.PersonId == account.PersonId)
                 && s.GetEnrollmentCancellationBlock(Afternoon) is null
         );
+        Assert.Contains(sessions, s => s.IsTaughtBy(account.PersonId));
+        Assert.All(
+            sessions,
+            s => Assert.DoesNotContain(s.Enrollments, e => s.IsTaughtBy(e.PersonId))
+        );
     }
 
     [Theory]
@@ -157,6 +162,8 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
             .Include(s => s.Enrollments)
             .Include(s => s.Schedules)
                 .ThenInclude(b => b.AttendanceList)
+            .Include(s => s.Schedules)
+                .ThenInclude(b => b.Instructor)
             .Where(s => s.StatusHistories.Any(h => h.Reason == CalendarDemoSeeder.Marker))
             .AsSplitQuery()
             .ToListAsync();

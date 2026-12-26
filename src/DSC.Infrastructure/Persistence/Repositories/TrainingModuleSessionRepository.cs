@@ -356,21 +356,32 @@ public class TrainingModuleSessionRepository(
         var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
         var enrollment = session.EnsureCanCancelEnrollment(personId, utcNow);
 
-        // Quien cancela ya tiene cuenta activa: una invitación sin entregar deja de tener sentido.
+        await RemoveEnrollmentsAsync([enrollment.Id], cancellationToken);
+    }
+
+    public async Task RemoveEnrollmentsAsync(
+        IReadOnlyCollection<long> enrollmentIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+
+        // Quien cancela o dicta ya tiene cuenta activa: una invitación sin entregar deja de tener sentido.
         await dbContext
             .AccountInvitations.Where(invitation =>
-                invitation.EnrollmentId == enrollment.Id
+                invitation.EnrollmentId != null
+                && enrollmentIds.Contains(invitation.EnrollmentId.Value)
                 && invitation.Status == AccountInvitation.Pending
             )
             .ExecuteUpdateAsync(
                 update =>
                     update
                         .SetProperty(invitation => invitation.Status, AccountInvitation.Closed)
-                        .SetProperty(invitation => invitation.UpdatedAt, utcNow.UtcDateTime),
+                        .SetProperty(invitation => invitation.UpdatedAt, now),
                 cancellationToken
             );
         await dbContext
-            .TrainingModuleEnrollments.Where(item => item.Id == enrollment.Id)
+            .TrainingModuleEnrollments.Where(item => enrollmentIds.Contains(item.Id))
             .ExecuteDeleteAsync(cancellationToken);
     }
 

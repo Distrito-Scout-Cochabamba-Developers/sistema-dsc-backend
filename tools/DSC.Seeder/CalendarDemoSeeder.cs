@@ -34,7 +34,8 @@ public static class CalendarDemoSeeder
         string? Details = null,
         bool Virtual = false,
         bool Cancelled = false,
-        string? Speaker = null
+        string Speaker = "Belén Cielo",
+        bool TaughtByAccount = false
     );
 
     private enum Enrolled
@@ -76,15 +77,15 @@ public static class CalendarDemoSeeder
             25,
             [
                 new(1),
-                new(2, Place: Hall, Speaker: "Belén Cielo"),
+                new(2, Place: Hall, Speaker: "Elena Morales"),
                 new(3, Details: "Patio central", Speaker: "Óscar Rivera"),
             ]
         ),
         new(
-            "Dos sesiones el mismo día y otra la semana siguiente",
+            "Dos sesiones el mismo día y otra la semana siguiente; la primera cuenta es su disertante",
             "Resolución de Conflictos",
             20,
-            [new(2, 0, 60), new(2, 2, 60), new(9)]
+            [new(2, 0, 60, TaughtByAccount: true), new(2, 2, 60), new(9)]
         ),
         new("Cupo lleno", "Trabajo en Equipo", 2, [new(3)], Enrolled.Participants),
         new(
@@ -237,7 +238,7 @@ public static class CalendarDemoSeeder
                     ? null
                     : facilities[Facility.NormalizeName(slot.Place)],
                 CustomLocation = slot.Details,
-                Instructor = slot.Speaker is null
+                Instructor = slot.TaughtByAccount
                     ? new TrainingModuleInstructor
                     {
                         InstructorType = InstructorType.Internal,

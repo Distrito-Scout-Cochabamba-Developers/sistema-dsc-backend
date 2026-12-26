@@ -84,6 +84,7 @@ internal static class CalendarSessionMapping
             isEnrolled,
             enrollmentBlock is null,
             isEnrolled && session.GetEnrollmentCancellationBlock(utcNow) is null,
+            currentPersonId is long speakerId && session.IsTaughtBy(speakerId),
             lines,
             mandatoryLevels,
             schedules,

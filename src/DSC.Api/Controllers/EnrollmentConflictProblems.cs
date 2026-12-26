@@ -16,6 +16,7 @@ public static class EnrollmentConflictProblems
         {
             AlreadyEnrolledException => "already-enrolled",
             SessionFullException => "session-full",
+            InstructorCannotEnrollException => "instructor",
             _ => "enrollment-closed",
         };
         return controller.Problem(

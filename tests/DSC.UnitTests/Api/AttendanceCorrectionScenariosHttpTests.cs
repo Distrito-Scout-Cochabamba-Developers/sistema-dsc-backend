@@ -234,7 +234,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
             new UnitOfWork(db)
         );
         await handler.HandleAsync(
-            new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null)
+            new(Programming, Carla.PersonId, "AUTHENTICATED_USER", "Usuario", null)
         );
         var record = RecordAsync(TodaySchedule, AllOf(true, true, true));
         await Task.Delay(300);
@@ -260,7 +260,7 @@ public class AttendanceCorrectionScenariosHttpTests(RequirementsPostgres postgre
                 scope.ServiceProvider.GetRequiredService<EnrollParticipantInSessionCommandHandler>();
             return await Record.ExceptionAsync(() =>
                 handler.HandleAsync(
-                    new(Programming, Diego.PersonId, "AUTHENTICATED_USER", "Usuario", null)
+                    new(Programming, Carla.PersonId, "AUTHENTICATED_USER", "Usuario", null)
                 )
             );
         });

@@ -88,6 +88,39 @@ public class EnrollmentAvailabilityTests
         Assert.Throws<SessionFullException>(() => full.EnsureCanEnroll(6, now));
     }
 
+    private static TrainingModuleSession ProgrammingTaughtBy(long personId)
+    {
+        var programming = Programming();
+        programming.Schedules.First().Instructor = new TrainingModuleInstructor
+        {
+            InstructorType = InstructorType.Internal,
+            PersonId = personId,
+        };
+        return programming;
+    }
+
+    [Fact]
+    public void AnInternalSpeakerCannotEnrollEvenIfTheyTeachOnlyOneSession()
+    {
+        var programming = ProgrammingTaughtBy(5);
+        var now = End.AddDays(-10);
+
+        Assert.Throws<InstructorCannotEnrollException>(() => programming.EnsureCanEnroll(5, now));
+        programming.EnsureCanEnroll(6, now);
+
+        programming.Capacity = 0;
+        Assert.Throws<InstructorCannotEnrollException>(() => programming.EnsureCanEnroll(5, now));
+    }
+
+    [Fact]
+    public void ASpeakerWhoseOnlySessionWasCancelledCanEnroll()
+    {
+        var programming = ProgrammingTaughtBy(5);
+        programming.CancelSchedule(10, End.AddDays(-10), 3, null);
+
+        programming.EnsureCanEnroll(5, End.AddDays(-10));
+    }
+
     /// <summary>08:30 en Bolivia de la primera sesión.</summary>
     private static readonly DateTimeOffset FirstStart = End.AddDays(-7).AddHours(-4);
 

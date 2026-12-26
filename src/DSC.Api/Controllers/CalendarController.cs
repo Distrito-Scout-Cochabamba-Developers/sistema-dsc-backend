@@ -56,7 +56,7 @@ public class CalendarController(
     [Authorize]
     [EndpointSummary("Inscribe al usuario autenticado en una programación")]
     [EndpointDescription(
-        "Requiere JWT. Cuerpo vacío. 201 con la sesión actualizada. 409 si ya está inscrito, el cupo se agotó o la inscripción está cerrada."
+        "Requiere JWT. Cuerpo vacío. 201 con la sesión actualizada. 409 si ya está inscrito, es disertante de la programación, el cupo se agotó o la inscripción está cerrada."
     )]
     [ProducesResponseType(typeof(CalendarEnrollmentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

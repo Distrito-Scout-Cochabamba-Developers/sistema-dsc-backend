@@ -116,4 +116,13 @@ public interface ITrainingModuleSessionRepository
         long personId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Elimina inscripciones de una programación ya bloqueada. Conserva sus invitaciones de cuenta y cierra
+    /// las que seguían sin entregar.
+    /// </summary>
+    Task RemoveEnrollmentsAsync(
+        IReadOnlyCollection<long> enrollmentIds,
+        CancellationToken cancellationToken = default
+    );
 }

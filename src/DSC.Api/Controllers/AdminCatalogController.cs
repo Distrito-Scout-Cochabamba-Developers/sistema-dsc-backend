@@ -265,7 +265,7 @@ public class AdminCatalogController(
     [HttpPut("sessions/{id:long}")]
     [EndpointSummary("Edita una programación existente (admin / secretaría / CAE)")]
     [EndpointDescription(
-        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Permite modificar fechas/horarios, lugar, disertantes y cupo (>= inscritos o null) hasta antes del fin de la última sesión en -04:00."
+        "Requiere JWT con rol ADMIN, DISTRICT_SECRETARY o ADULT_RESOURCES_COORDINATOR. Permite modificar fechas/horarios, lugar, disertantes y cupo (>= inscritos o null) hasta antes del fin de la última sesión en -04:00. Si un disertante estaba inscrito, su inscripción se cancela y figura en cancelledEnrollments; 409 si ya hay asistencia anotada."
     )]
     [ProducesResponseType(typeof(AdminModuleSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

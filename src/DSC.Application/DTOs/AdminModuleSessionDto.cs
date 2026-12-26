@@ -26,6 +26,7 @@ public record class AdminModuleScheduleDto(
 
 /// <summary>
 /// Programación detallada para administración de módulos (con bloques, cupo e inmutabilidad).
+/// <c>cancelledEnrollments</c> solo viene al editar: nombres de quienes dejaron de estar inscritos al pasar a ser disertantes.
 /// </summary>
 public record class AdminModuleSessionDto(
     long Id,
@@ -38,7 +39,8 @@ public record class AdminModuleSessionDto(
     bool IsRegistrationOpen,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
-    bool IsEditable
+    bool IsEditable,
+    IReadOnlyList<string>? CancelledEnrollments = null
 );
 
 /// <summary>

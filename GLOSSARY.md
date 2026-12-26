@@ -43,7 +43,7 @@ Espacio físico registrado donde se realiza una sesión presencial. Puede tener 
 _Avoid_: Sede, ubicación; «cupo» para la capacidad del lugar.
 
 **Disertante**:
-Persona que imparte una sesión de formación. Cada sesión tiene un solo disertante; distintas sesiones de una programación pueden tener disertantes diferentes.
+Persona que imparte una sesión de formación. Cada sesión tiene un solo disertante; distintas sesiones de una programación pueden tener disertantes diferentes. Quien dicta alguna sesión no cancelada de una programación no puede inscribirse en ella, ni por su cuenta ni por la Secretaría; si ya estaba inscrito al asignarlo, su inscripción se cancela, salvo que haya asistencia anotada, que impide asignarlo.
 _Avoid_: Expositor.
 
 **MandatoryModule (módulo obligatorio)**:

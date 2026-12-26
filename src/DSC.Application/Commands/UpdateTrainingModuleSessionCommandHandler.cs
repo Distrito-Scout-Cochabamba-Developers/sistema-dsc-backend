@@ -172,6 +172,12 @@ public class UpdateTrainingModuleSessionCommandHandler(
                 "No se pueden agregar, quitar ni cambiar fechas u horarios de sesiones con asistencia anotada."
             );
 
+        var previousInstructorIds = session
+            .Schedules.Where(item => !item.IsCancelled)
+            .Select(item => item.Instructor?.PersonId)
+            .OfType<long>()
+            .ToHashSet();
+
         session.UpdateDetails(
             command.Body.HasCapacity,
             command.Body.Capacity,
@@ -183,7 +189,14 @@ public class UpdateTrainingModuleSessionCommandHandler(
         foreach (var schedule in removals.RemovedSchedules)
             sessionRepository.RemoveSchedule(schedule);
 
+        var released = session.GetEnrollmentsOfInstructors(previousInstructorIds);
+
         await sessionRepository.SaveChangesAsync(cancellationToken);
+        if (released.Count > 0)
+            await sessionRepository.RemoveEnrollmentsAsync(
+                [.. released.Select(item => item.Id)],
+                cancellationToken
+            );
 
         var reloaded =
             await sessionRepository.GetByIdForCalendarAsync(session.Id, cancellationToken)
@@ -191,6 +204,18 @@ public class UpdateTrainingModuleSessionCommandHandler(
                 "La programación se actualizó pero no se pudo recargar."
             );
 
-        return AdminSessionMapping.ToDto(reloaded, nowUtc);
+        var releasedPersonIds = released.Select(item => item.PersonId).ToHashSet();
+        return AdminSessionMapping.ToDto(reloaded, nowUtc) with
+        {
+            CancelledEnrollments =
+            [
+                .. reloaded
+                    .Schedules.Select(item => item.Instructor?.Person)
+                    .OfType<Person>()
+                    .Where(person => releasedPersonIds.Contains(person.Id))
+                    .Select(person => person.FullName)
+                    .Distinct(),
+            ],
+        };
     }
 }
