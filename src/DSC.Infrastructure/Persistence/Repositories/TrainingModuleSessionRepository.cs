@@ -259,9 +259,6 @@ public class TrainingModuleSessionRepository(
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public void RemoveSchedule(TrainingModuleSchedule schedule) =>
-        dbContext.TrainingModuleSchedules.Remove(schedule);
-
     public Task<bool> HasRecordedAttendanceAsync(
         long sessionId,
         CancellationToken cancellationToken
@@ -270,9 +267,6 @@ public class TrainingModuleSessionRepository(
             list => list.TrainingModuleSessionId == sessionId,
             cancellationToken
         );
-
-    public void RemoveInstructor(TrainingModuleInstructor instructor) =>
-        dbContext.TrainingModuleInstructors.Remove(instructor);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
         dbContext.SaveChangesAsync(cancellationToken);
@@ -359,9 +353,30 @@ public class TrainingModuleSessionRepository(
         await RemoveEnrollmentsAsync([enrollment.Id], cancellationToken);
     }
 
-    public async Task RemoveEnrollmentsAsync(
-        IReadOnlyCollection<long> enrollmentIds,
+    public async Task SaveEditAsync(
+        ProgrammingEditEffects effects,
         CancellationToken cancellationToken = default
+    )
+    {
+        dbContext.TrainingModuleInstructors.RemoveRange(
+            effects
+                .RemovedSchedules.Select(schedule => schedule.Instructor)
+                .OfType<TrainingModuleInstructor>()
+                .ToArray()
+        );
+        dbContext.TrainingModuleSchedules.RemoveRange(effects.RemovedSchedules);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (effects.ReleasedEnrollments.Count > 0)
+            await RemoveEnrollmentsAsync(
+                [.. effects.ReleasedEnrollments.Select(enrollment => enrollment.Id)],
+                cancellationToken
+            );
+    }
+
+    private async Task RemoveEnrollmentsAsync(
+        IReadOnlyCollection<long> enrollmentIds,
+        CancellationToken cancellationToken
     )
     {
         var now = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;

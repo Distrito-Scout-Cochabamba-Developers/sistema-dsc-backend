@@ -65,6 +65,37 @@ public class TrainingModuleSchedule
         return null;
     }
 
+    internal void Apply(
+        ScheduleDetails details,
+        TrainingModuleSession.InstructorAssignmentSpec instructor,
+        DateTimeOffset utcNow
+    )
+    {
+        details.EnsureValid();
+        SessionDate = details.SessionDate;
+        StartTime = details.StartTime;
+        EndTime = details.EndTime;
+        FacilityId = details.FacilityId;
+        CustomLocation = details.CustomLocation;
+        PartNumber = details.PartNumber;
+        PartTitle = details.PartTitle;
+        Modality = details.Modality!.Value;
+
+        Instructor ??= new TrainingModuleInstructor
+        {
+            Schedule = this,
+            InvitedAt = utcNow.UtcDateTime,
+        };
+        Instructor.ApplyAssignment(
+            instructor.Type,
+            instructor.PersonId,
+            instructor.UserId,
+            instructor.ExternalName,
+            instructor.ExternalPhone,
+            instructor.ExternalInstitution
+        );
+    }
+
     /// <exception cref="InvalidOperationException">Ya estaba cancelada o tiene asistencia anotada: 409.</exception>
     internal void Cancel(DateTimeOffset utcNow, long cancelledByUserId, string? reason)
     {

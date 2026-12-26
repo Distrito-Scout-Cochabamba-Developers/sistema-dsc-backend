@@ -121,24 +121,6 @@ public class TrainingModuleSession
         string? ExternalInstitution
     );
 
-    public sealed record ScheduleSyncSpec(
-        TrainingModuleSchedule? ExistingSchedule,
-        DateOnly SessionDate,
-        TimeOnly StartTime,
-        TimeOnly EndTime,
-        long? FacilityId,
-        string? CustomLocation,
-        short PartNumber,
-        string? PartTitle,
-        SessionModality Modality,
-        InstructorAssignmentSpec Instructor
-    );
-
-    public sealed record ScheduleSyncRemovals(
-        IReadOnlyList<TrainingModuleSchedule> RemovedSchedules,
-        IReadOnlyList<TrainingModuleInstructor> RemovedInstructors
-    );
-
     private void EnsureMutableAt(DateTimeOffset utcNow, string action, string cancelledMessage)
     {
         var status = Status?.Code?.ToUpperInvariant();
@@ -178,99 +160,25 @@ public class TrainingModuleSession
     }
 
     /// <summary>
-    /// Actualiza cupo y apertura de inscripciones validando que el nuevo cupo no sea negativo ni
-    /// menor al número actual de inscritos.
+    /// Admite las sesiones, los lugares y el cupo máximo de una edición, sin cambiar la programación. Exige
+    /// las sesiones con su disertante, evaluaciones y lista de asistencia, y las inscripciones cargadas.
     /// </summary>
-    public void UpdateDetails(bool hasCapacity, int? capacity, bool? isRegistrationOpen)
-    {
-        if (hasCapacity)
-        {
-            if (capacity is < 0)
-                throw new RequestValidationException("El cupo no puede ser negativo.");
+    /// <param name="facilities">Lugares registrados entre los solicitados, por id.</param>
+    public ProgrammingEdit PlanEdit(
+        ProgrammingEditRequest request,
+        IReadOnlyDictionary<long, Facility> facilities,
+        DateTimeOffset utcNow
+    ) => new(this, request, facilities, utcNow);
 
-            if (capacity is int cap && cap < Enrollments.Count)
-                throw new InvalidOperationException(
-                    $"El cupo ({cap}) no puede ser menor a la cantidad actual de inscritos ({Enrollments.Count})."
-                );
-
-            Capacity = capacity;
-        }
-
-        if (isRegistrationOpen.HasValue)
-            IsRegistrationOpen = isRegistrationOpen.Value;
-    }
-
-    /// <summary>
-    /// Sincroniza las sesiones y sus disertantes; devuelve las desvinculadas, que deben eliminarse del
-    /// repositorio. Las sesiones canceladas se conservan aunque no vengan en <paramref name="specs"/>.
-    /// </summary>
-    public ScheduleSyncRemovals SyncSchedules(
-        IReadOnlyList<ScheduleSyncSpec> specs,
+    public void AddSchedule(
+        ScheduleDetails details,
+        InstructorAssignmentSpec instructor,
         DateTimeOffset utcNow
     )
     {
-        var removedSchedules = new List<TrainingModuleSchedule>();
-        var removedInstructors = new List<TrainingModuleInstructor>();
-        var surviving = specs
-            .Select(item => item.ExistingSchedule)
-            .OfType<TrainingModuleSchedule>();
-        if (surviving.Any(schedule => schedule.IsCancelled))
-            throw new InvalidOperationException("No se puede modificar una sesión cancelada.");
-
-        foreach (
-            var oldSchedule in Schedules
-                .Where(schedule => !schedule.IsCancelled)
-                .Except(surviving)
-                .ToArray()
-        )
-        {
-            if (oldSchedule.Instructor is { } instructor)
-            {
-                if (instructor.Evaluations.Count > 0)
-                    throw new InvalidOperationException(
-                        "No se puede quitar una sesión cuyo disertante ya tiene evaluaciones registradas."
-                    );
-                removedInstructors.Add(instructor);
-            }
-
-            Schedules.Remove(oldSchedule);
-            removedSchedules.Add(oldSchedule);
-        }
-
-        foreach (var spec in specs)
-        {
-            var schedule = spec.ExistingSchedule;
-            if (schedule is null)
-            {
-                schedule = new TrainingModuleSchedule { TrainingModuleSessionId = Id };
-                Schedules.Add(schedule);
-            }
-
-            schedule.SessionDate = spec.SessionDate;
-            schedule.StartTime = spec.StartTime;
-            schedule.EndTime = spec.EndTime;
-            schedule.FacilityId = spec.FacilityId;
-            schedule.CustomLocation = spec.CustomLocation;
-            schedule.PartNumber = spec.PartNumber;
-            schedule.PartTitle = spec.PartTitle;
-            schedule.Modality = spec.Modality;
-
-            schedule.Instructor ??= new TrainingModuleInstructor
-            {
-                Schedule = schedule,
-                InvitedAt = utcNow.UtcDateTime,
-            };
-            schedule.Instructor.ApplyAssignment(
-                spec.Instructor.Type,
-                spec.Instructor.PersonId,
-                spec.Instructor.UserId,
-                spec.Instructor.ExternalName,
-                spec.Instructor.ExternalPhone,
-                spec.Instructor.ExternalInstitution
-            );
-        }
-
-        return new ScheduleSyncRemovals(removedSchedules, removedInstructors);
+        var schedule = new TrainingModuleSchedule { TrainingModuleSessionId = Id };
+        schedule.Apply(details, instructor, utcNow);
+        Schedules.Add(schedule);
     }
 
     /// <summary>
@@ -338,29 +246,6 @@ public class TrainingModuleSession
             && block.Instructor is { InstructorType: InstructorType.Internal } instructor
             && instructor.PersonId == personId
         );
-
-    /// <summary>
-    /// Inscripciones que deben cancelarse porque su persona pasó a ser disertante. Exige la lista de
-    /// asistencia de las sesiones cargada.
-    /// </summary>
-    /// <param name="previousInstructorIds">Personas que ya eran disertantes antes del cambio.</param>
-    /// <exception cref="InvalidOperationException">
-    /// Un disertante nuevo ya tiene asistencia anotada, que no puede descartarse: 409.
-    /// </exception>
-    public IReadOnlyList<TrainingModuleEnrollment> GetEnrollmentsOfInstructors(
-        IReadOnlySet<long> previousInstructorIds
-    )
-    {
-        var enrolled = Enrollments.Where(enrollment => IsTaughtBy(enrollment.PersonId)).ToArray();
-        if (Schedules.All(block => block.AttendanceList is null))
-            return enrolled;
-
-        if (enrolled.Any(enrollment => !previousInstructorIds.Contains(enrollment.PersonId)))
-            throw new InvalidOperationException(
-                "No se puede asignar como disertante a una persona inscrita en esta programación cuando ya se anotó asistencia."
-            );
-        return [];
-    }
 
     /// <summary>
     /// Valida la inscripción de una persona; quien dicta una sesión no participa como inscrito. Debe invocarse sobre una lectura bloqueada; un duplicado se evalúa
