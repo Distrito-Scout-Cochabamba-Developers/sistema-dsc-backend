@@ -40,6 +40,11 @@ public interface IAttendanceListRepository
         CancellationToken cancellationToken
     );
 
+    Task<bool> HasInstructedSchedulesAsync(
+        long instructorPersonId,
+        CancellationToken cancellationToken
+    );
+
     Task<IReadOnlySet<long>> ListRecordedScheduleIdsAsync(
         IReadOnlyCollection<long> scheduleIds,
         CancellationToken cancellationToken

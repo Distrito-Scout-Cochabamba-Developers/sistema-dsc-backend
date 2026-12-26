@@ -73,6 +73,12 @@ public class AdvisoryRepository(ScoutDbContext dbContext) : IAdvisoryRepository
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
 
+    public Task<bool> ExistsForAdvisorAsync(
+        long advisorPersonId,
+        CancellationToken cancellationToken = default
+    ) =>
+        dbContext.Advisories.AnyAsync(x => x.AdvisorPersonId == advisorPersonId, cancellationToken);
+
     public void Add(Advisory advisory) => dbContext.Advisories.Add(advisory);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)

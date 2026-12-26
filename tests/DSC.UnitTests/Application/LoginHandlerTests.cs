@@ -178,6 +178,7 @@ public class LoginHandlerTests
         Assert.Equal("badenpowell", result.User.Username);
         Assert.Equal(1, result.User.Id);
         Assert.Equal(1, result.User.PersonId);
+        Assert.Equal("Baden Powell", result.User.FullName);
     }
 
     [Fact]

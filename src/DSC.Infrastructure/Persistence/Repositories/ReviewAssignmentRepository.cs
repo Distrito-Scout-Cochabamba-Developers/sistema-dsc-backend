@@ -47,4 +47,13 @@ public class ReviewAssignmentRepository(ScoutDbContext dbContext) : IReviewAssig
             .ThenByDescending(x => x.Id)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
+
+    public Task<bool> ExistsForReviewerAsync(
+        long reviewerPersonId,
+        CancellationToken cancellationToken = default
+    ) =>
+        dbContext.ReviewAssignments.AnyAsync(
+            x => x.ReviewerPersonId == reviewerPersonId,
+            cancellationToken
+        );
 }

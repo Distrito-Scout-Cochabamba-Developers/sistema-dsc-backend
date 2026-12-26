@@ -1,6 +1,7 @@
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
+using DSC.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,8 +9,10 @@ namespace DSC.Api.Controllers;
 
 [ApiController]
 [Route("v1/auth")]
-public class AuthController(LoginCommandHandler loginHandler, ICurrentUser currentUser)
-    : ControllerBase
+public class AuthController(
+    LoginCommandHandler loginHandler,
+    GetMyProfileQueryHandler profileHandler
+) : ControllerBase
 {
     /// <summary>Canjea una invitación y habilita el login normal; no emite sesión.</summary>
     [HttpPost("activate")]
@@ -61,25 +64,15 @@ public class AuthController(LoginCommandHandler loginHandler, ICurrentUser curre
     /// </summary>
     [HttpGet("me")]
     [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EndpointSummary("Obtiene el perfil y roles del usuario autenticado")]
     [EndpointDescription(
-        "Requiere cabecera 'Authorization: Bearer <token>'. Extrae los claims del JWT validado y devuelve la información del usuario actual junto a sus roles asignados."
+        "Requiere cabecera 'Authorization: Bearer <token>'. Usuario y roles salen del JWT validado; el nombre completo, de su persona."
     )]
     [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public ActionResult<UserProfileDto> Me()
-    {
-        if (currentUser.Id is null || currentUser.PersonId is null)
-            return Unauthorized();
-
-        return Ok(
-            new UserProfileDto(
-                currentUser.Id.Value,
-                currentUser.PersonId.Value,
-                currentUser.Username ?? string.Empty,
-                currentUser.Email ?? string.Empty,
-                currentUser.Roles.ToArray()
-            )
-        );
-    }
+    public async Task<ActionResult<UserProfileDto>> Me(CancellationToken cancellationToken) =>
+        await profileHandler.HandleAsync(cancellationToken) is { } profile
+            ? Ok(profile)
+            : Unauthorized();
 }

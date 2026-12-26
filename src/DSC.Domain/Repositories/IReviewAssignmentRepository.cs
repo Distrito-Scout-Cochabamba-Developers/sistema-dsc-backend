@@ -22,4 +22,9 @@ public interface IReviewAssignmentRepository
         long reviewerPersonId,
         CancellationToken cancellationToken = default
     );
+
+    Task<bool> ExistsForReviewerAsync(
+        long reviewerPersonId,
+        CancellationToken cancellationToken = default
+    );
 }

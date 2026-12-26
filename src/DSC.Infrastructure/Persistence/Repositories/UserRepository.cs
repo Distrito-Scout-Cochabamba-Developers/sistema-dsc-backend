@@ -18,6 +18,7 @@ public class UserRepository(ScoutDbContext dbContext) : IUserRepository
 
         return await dbContext
             .Users.AsNoTracking()
+            .Include(user => user.Person)
             .Include(user => user.UserStatus)
             .Include(user => user.UserRoles)
                 .ThenInclude(userRole => userRole.Role)

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
@@ -78,9 +79,18 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
         if (to is { } end)
             query = query.Where(x => x.SessionDate <= end);
         if (instructorPersonId is { } personId)
-            query = query.Where(x => x.Instructor != null && x.Instructor.PersonId == personId);
+            query = query.Where(InstructedBy(personId));
         return await query.AsSplitQuery().ToListAsync(cancellationToken);
     }
+
+    public Task<bool> HasInstructedSchedulesAsync(
+        long instructorPersonId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.TrainingModuleSchedules.AnyAsync(
+            InstructedBy(instructorPersonId),
+            cancellationToken
+        );
 
     public async Task<IReadOnlySet<long>> ListRecordedScheduleIdsAsync(
         IReadOnlyCollection<long> scheduleIds,
@@ -148,6 +158,9 @@ public class AttendanceListRepository(ScoutDbContext dbContext) : IAttendanceLis
             throw new AttendanceAlreadyRecordedException();
         }
     }
+
+    private static Expression<Func<TrainingModuleSchedule, bool>> InstructedBy(long personId) =>
+        x => x.Instructor != null && x.Instructor.PersonId == personId;
 
     private IQueryable<TrainingModuleSchedule> WithProgramming() =>
         dbContext

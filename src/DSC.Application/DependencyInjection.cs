@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<CancelScheduleCommandHandler>();
         services.AddScoped<ModuleApprovalRecalculator>();
         services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<GetMyProfileQueryHandler>();
         services.AddScoped<IFileStorage, FileIntake>();
         services.AddScoped<IFileReceiver, FileIntake>();
         services.AddScoped<UploadFileCommandHandler>();
@@ -50,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<ListScoutGroupsQueryHandler>();
         services.AddScoped<ListBranchesQueryHandler>();
         services.AddScoped<ListScoutPositionsQueryHandler>();
+        services.AddScoped<GetMyCapabilitiesQueryHandler>();
         services.AddScoped<GetMyBranchHistoryQueryHandler>();
         services.AddScoped<CreateBranchRecordCommandHandler>();
         services.AddScoped<UpdateBranchRecordCommandHandler>();

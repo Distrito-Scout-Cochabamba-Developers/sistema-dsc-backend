@@ -50,4 +50,6 @@ public interface IReviewCommissionRepository
 
     /// <summary>Personas que pueden recibir asignaciones.</summary>
     Task<IReadOnlyList<long>> ListMemberPersonIdsAsync(CancellationToken cancellationToken);
+
+    Task<bool> IsMemberAsync(long personId, CancellationToken cancellationToken);
 }

@@ -5,6 +5,7 @@ using DSC.Api.Controllers;
 using DSC.Api.Conventions;
 using DSC.Api.Middlewares;
 using DSC.Application;
+using DSC.Application.DTOs;
 using DSC.Domain.Entities;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
@@ -286,6 +287,20 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
             .ServiceProvider.GetRequiredService<AccountActivation>()
             .IssueAsync(userId);
         Assert.Null(reissued);
+    }
+
+    [Fact]
+    public async Task Login_ReturnsThePersonsFullName()
+    {
+        using var redeemed = await RedeemAsync(await IssueAsync(), Password);
+        Assert.Equal(HttpStatusCode.NoContent, redeemed.StatusCode);
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { identifier = Username, password = Password }
+        );
+        var login = (await response.Content.ReadFromJsonAsync<LoginResponseDto>())!;
+        var person = await db.Users.Where(x => x.Id == userId).Select(x => x.Person).SingleAsync();
+        Assert.Equal(person.FullName, login.User.FullName);
     }
 
     private async Task<string> IssueAsync()

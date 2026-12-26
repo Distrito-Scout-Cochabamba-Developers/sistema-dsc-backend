@@ -33,7 +33,14 @@ public class LoginCommandHandler(
         user.EnsureCanAuthenticate();
 
         var roles = user.GetActiveRoleCodes(DateOnly.FromDateTime(DateTime.UtcNow));
-        var profile = new UserProfileDto(user.Id, user.PersonId, user.Username, user.Email, roles);
+        var profile = new UserProfileDto(
+            user.Id,
+            user.PersonId,
+            user.Username,
+            user.Email,
+            user.Person.FullName,
+            roles
+        );
         var token = _jwtTokenGenerator.GenerateToken(user);
 
         return new AuthResultDto(token.Token, token.ExpiresAt, profile);

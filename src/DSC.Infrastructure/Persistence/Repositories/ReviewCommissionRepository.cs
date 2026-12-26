@@ -103,14 +103,15 @@ public class ReviewCommissionRepository(ScoutDbContext dbContext) : IReviewCommi
 
     public async Task<IReadOnlyList<long>> ListMemberPersonIdsAsync(
         CancellationToken cancellationToken
-    ) =>
-        await dbContext
-            .ReviewCommissionMemberships.Where(x =>
-                x.Status == ReviewCommissionMembershipStatus.Accepted
-            )
-            .Select(x => x.PersonId)
-            .Order()
-            .ToListAsync(cancellationToken);
+    ) => await Members().Select(x => x.PersonId).Order().ToListAsync(cancellationToken);
+
+    public Task<bool> IsMemberAsync(long personId, CancellationToken cancellationToken) =>
+        Members().AnyAsync(x => x.PersonId == personId, cancellationToken);
+
+    private IQueryable<ReviewCommissionMembership> Members() =>
+        dbContext.ReviewCommissionMemberships.Where(x =>
+            x.Status == ReviewCommissionMembershipStatus.Accepted
+        );
 
     private IQueryable<ReviewCommissionMembership> WithPeople() =>
         dbContext

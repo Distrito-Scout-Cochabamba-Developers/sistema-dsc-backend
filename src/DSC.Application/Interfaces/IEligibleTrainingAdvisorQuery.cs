@@ -9,4 +9,6 @@ public interface IEligibleTrainingAdvisorQuery
         string? search,
         CancellationToken cancellationToken = default
     );
+
+    Task<bool> IsEligibleAsync(long personId, CancellationToken cancellationToken = default);
 }

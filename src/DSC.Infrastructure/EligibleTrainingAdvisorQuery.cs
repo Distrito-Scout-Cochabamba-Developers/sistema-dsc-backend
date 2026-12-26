@@ -52,4 +52,12 @@ public sealed class EligibleTrainingAdvisorQuery(ScoutDbContext db) : IEligibleT
             ))
             .ToArray();
     }
+
+    public Task<bool> IsEligibleAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db
+            .Persons.WhereTrainingAdvisorEligible()
+            .AnyAsync(person => person.Id == personId, cancellationToken);
 }

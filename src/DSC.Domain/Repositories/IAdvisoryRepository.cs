@@ -31,6 +31,11 @@ public interface IAdvisoryRepository
         CancellationToken cancellationToken = default
     );
 
+    Task<bool> ExistsForAdvisorAsync(
+        long advisorPersonId,
+        CancellationToken cancellationToken = default
+    );
+
     void Add(Advisory advisory);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);

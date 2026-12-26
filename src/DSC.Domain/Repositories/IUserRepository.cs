@@ -8,7 +8,7 @@ namespace DSC.Domain.Repositories;
 public interface IUserRepository
 {
     /// <summary>
-    /// Busca un usuario por email o nombre de usuario, incluyendo estado y roles.
+    /// Busca un usuario por email o nombre de usuario, incluyendo persona, estado y roles.
     /// </summary>
     Task<User?> GetByIdentifierWithRolesAsync(
         string identifier,
