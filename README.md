@@ -6,18 +6,18 @@ API en .NET 10 con PostgreSQL. Las capas se explican en [ARCHITECTURE.md](./ARCH
 
 1. Copia `.env.example` a `.env` y completa la conexión.
 2. Restaura las herramientas con `dotnet tool restore`.
-3. Crea la base con sus catálogos y usuarios de desarrollo: `npm run db:reset`.
+3. Crea la base con todos los datos de prueba: `npm run db:demo`.
 4. Arranca la API: `dotnet run --project src/DSC.Api`.
 
 La API escucha en http://localhost:5090. En desarrollo, el contrato HTTP está en http://localhost:5090/scalar/v1.
 
 ## Base de datos
 
-`npm run db:reset` **borra todos los datos** y solo acepta bases locales. Detén la API antes de ejecutarlo.
+`npm run db:demo` **borra todos los datos** y vuelve a crear la base con las migraciones, los catálogos, los usuarios de desarrollo y la demo completa. Solo acepta bases locales. Detén la API antes de ejecutarlo. Pide la contraseña de las cuentas o la lee de `DSC_SEED_PASSWORD`.
 
-`dotnet run --project tools/DSC.Seeder` carga lo que falte sin borrar nada. Pide la contraseña de los usuarios o la lee de `DSC_SEED_PASSWORD`. Los usuarios están en [dev-users.json](./tools/DSC.Seeder/dev-users.json). Con `-- --reset-all-passwords` reemplaza la contraseña de **todas** las cuentas.
+La demo programa módulos a partir de la hora en que se ejecuta. Para probar la asistencia hay dos en curso durante tres horas (uno de `demo.disertante` y otro de `demo.dirigente`) y uno terminado sin lista. Pasado ese tiempo, vuelve a ejecutarla. `maricel.rocha` es la Secretaría Distrital.
 
-`npm run db:demo:modulos` programa 13 módulos para revisar la interfaz: hoy, con varias sesiones, cupo lleno, inscrito, cancelado, etc. El primero empieza una hora después de ejecutarlo. Se puede repetir: reemplaza los suyos y no toca los demás. Solo acepta bases locales y no pide contraseña.
+`dotnet run --project tools/DSC.Seeder` carga los catálogos y usuarios que falten sin borrar nada; no incluye la demo. También necesita la contraseña. Los usuarios están en [dev-users.json](./tools/DSC.Seeder/dev-users.json). Con `-- --reset-all-passwords` reemplaza la contraseña de **todas** las cuentas.
 
 En desarrollo la API aplica las migraciones al arrancar. En producción se ejecuta a mano el script revisado, con un respaldo previo:
 

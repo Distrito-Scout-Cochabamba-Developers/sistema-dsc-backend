@@ -14,23 +14,39 @@ namespace DSC.UnitTests.Infrastructure;
 public class DemoSeederTests(RequirementsPostgres postgres)
 {
     [Fact]
-    public async Task Demo_CommitsPlayableScenariosAndPreservesProgressOnRerun()
+    public async Task Demo_ReplacesExistingDataWithPlayableScenarios()
     {
         await using var lease = await postgres.CreateDatabase(seed: false);
-        var db = lease.Context;
         var root = Directory.CreateTempSubdirectory("dsc-demo-");
         try
         {
             var password = Guid.NewGuid().ToString();
-            await TrainingCatalogSeeder.SeedAsync(db);
-            var originalVersion = await db
-                .TrainingLevelRequirements.Where(r => r.TrainingLevel.Code == "IM I-II")
-                .Select(r => r.Version)
-                .SingleAsync();
-            db.ChangeTracker.Clear();
-            await RunSeeder(db, root.FullName, "--demo", password);
+            await AddPreviousGroupAsync(lease.Context);
+            await RunSeeder(lease.Context, root.FullName, password, "--demo");
+            await RunSeeder(lease.Context, root.FullName, password, "--demo");
+            // Conexión nueva: los tipos enum cambian de OID al recrear la base.
+            await using var db = postgres.Open(lease.Context.Database.GetConnectionString()!);
+            Assert.False(await db.ScoutGroups.AnyAsync(g => g.Name == PreviousGroup));
+            var withoutLeader = await db
+                .Users.Where(u =>
+                    u.Person.ScoutLeader == null
+                    || u.Person.FormationCondition != FormationConditionCodes.Leader
+                )
+                .Select(u => u.Username)
+                .ToListAsync();
+            Assert.Equal(["demo.rover"], withoutLeader);
+            Assert.False(
+                await db.ScoutLeaders.AnyAsync(l => l.Person.User!.Username == "demo.rover")
+            );
+            var now = DateTimeOffset.UtcNow.ToOffset(TrainingModuleSession.BoliviaOffset);
             Assert.True(
-                await db.TrainingLevelRequirements.AnyAsync(r => r.Version == originalVersion)
+                await db.TrainingModuleSchedules.AnyAsync(s =>
+                    s.AttendanceList == null
+                    && s.Session.Enrollments.Any()
+                    && s.Instructor!.User!.Username == "demo.disertante"
+                    && s.SessionDate == DateOnly.FromDateTime(now.DateTime)
+                    && s.StartTime <= TimeOnly.FromDateTime(now.DateTime)
+                )
             );
             var today = DateOnly.FromDateTime(
                 DateTimeOffset.UtcNow.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
@@ -116,22 +132,6 @@ public class DemoSeederTests(RequirementsPostgres postgres)
                     file.FileSizeBytes,
                     new FileInfo(Path.Combine(root.FullName, file.StoragePath)).Length
                 );
-
-            open.IsRegistrationOpen = false;
-            await db.SaveChangesAsync();
-            db.ChangeTracker.Clear();
-            await RunSeeder(db, root.FullName, "--demo", Guid.NewGuid().ToString());
-            Assert.False(
-                (
-                    await db.TrainingModuleSessions.SingleAsync(s => s.Id == open.Id)
-                ).IsRegistrationOpen
-            );
-            Assert.Equal(
-                admin.Password,
-                (await db.Users.SingleAsync(u => u.Id == admin.Id)).Password
-            );
-            Assert.Equal(11, await db.Booklets.CountAsync());
-            Assert.Equal(2, await db.TrainingModuleSessions.CountAsync(s => s.Capacity == 2));
         }
         finally
         {
@@ -139,11 +139,89 @@ public class DemoSeederTests(RequirementsPostgres postgres)
         }
     }
 
-    internal static async Task RunSeeder(
+    [Fact]
+    public async Task WithoutFlags_CompletesMissingLeadersAndKeepsData()
+    {
+        await using var lease = await postgres.CreateDatabase(seed: false);
+        var db = lease.Context;
+        await AddPreviousGroupAsync(db);
+        var active = await db.PersonStatuses.FirstOrDefaultAsync(s => s.Code == "ACTIVE");
+        active ??= new PersonStatus { Code = "ACTIVE", Name = "Activo" };
+        db.Persons.AddRange(
+            new Person
+            {
+                IdCard = "9000001",
+                FirstName = "Sin",
+                FirstLastName = "Ficha",
+                PersonStatus = active,
+            },
+            new Person
+            {
+                IdCard = "9000002",
+                FirstName = "Es",
+                FirstLastName = "Rover",
+                PersonStatus = active,
+                FormationCondition = FormationConditionCodes.Rover,
+            }
+        );
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await RunSeeder(db, AppContext.BaseDirectory, Guid.NewGuid().ToString());
+        await RunSeeder(db, AppContext.BaseDirectory, Guid.NewGuid().ToString());
+
+        var people = await db
+            .Persons.Include(p => p.ScoutLeader)
+            .Where(p => p.User != null)
+            .ToListAsync();
+        var rover = Assert.Single(people, p => p.ScoutLeader is null);
+        Assert.Equal("9000002", rover.IdCard);
+        Assert.Equal(FormationConditionCodes.Rover, rover.FormationCondition);
+        Assert.All(
+            people.Where(p => p != rover),
+            p => Assert.Equal(FormationConditionCodes.Leader, p.FormationCondition)
+        );
+        Assert.True(await db.ScoutGroups.AnyAsync(g => g.Name == PreviousGroup));
+        Assert.False(await db.Users.AnyAsync(u => u.Username.StartsWith("demo.")));
+    }
+
+    [Fact]
+    public async Task Demo_WithoutPassword_KeepsTheDatabase()
+    {
+        await using var lease = await postgres.CreateDatabase(seed: false);
+        var db = lease.Context;
+        await AddPreviousGroupAsync(db);
+
+        var (exitCode, _) = await ExecuteAsync(db, AppContext.BaseDirectory, null, "--demo");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.True(await db.ScoutGroups.AnyAsync(g => g.Name == PreviousGroup));
+    }
+
+    private const string PreviousGroup = "Grupo previo";
+
+    private static async Task AddPreviousGroupAsync(ScoutDbContext db)
+    {
+        db.ScoutGroups.Add(new ScoutGroup { Name = PreviousGroup, IsActive = true });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task RunSeeder(
         ScoutDbContext db,
         string root,
-        string option,
-        string? password = null
+        string password,
+        params string[] options
+    )
+    {
+        var (exitCode, output) = await ExecuteAsync(db, root, password, options);
+        Assert.True(exitCode == 0, output);
+    }
+
+    private static async Task<(int ExitCode, string Output)> ExecuteAsync(
+        ScoutDbContext db,
+        string root,
+        string? password,
+        params string[] options
     )
     {
         var info = new ProcessStartInfo("dotnet")
@@ -160,10 +238,10 @@ public class DemoSeederTests(RequirementsPostgres postgres)
                 "--depsfile",
                 Path.ChangeExtension(typeof(DemoSeederTests).Assembly.Location, "deps.json"),
                 typeof(RoleSeeder).Assembly.Location,
-                option,
             },
             WorkingDirectory = root,
             UseShellExecute = false,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             Environment =
@@ -173,10 +251,13 @@ public class DemoSeederTests(RequirementsPostgres postgres)
                 ["FileStorage__RootPath"] = root,
             },
         };
+        foreach (var option in options)
+            info.ArgumentList.Add(option);
         using var process = Process.Start(info)!;
+        process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
-        Assert.True(process.ExitCode == 0, await stdout + await stderr);
+        return (process.ExitCode, await stdout + await stderr);
     }
 }
