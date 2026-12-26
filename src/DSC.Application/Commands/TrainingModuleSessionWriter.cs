@@ -11,35 +11,37 @@ internal static class TrainingModuleSessionWriter
     /// <summary>Los lugares solicitados que existen; el dominio decide si pueden usarse.</summary>
     public static async Task<Dictionary<long, Facility>> LoadFacilitiesAsync(
         ITrainingModuleSessionRepository sessionRepository,
-        IEnumerable<ScheduleDetails> schedules,
+        IEnumerable<ScheduleDetails?> schedules,
         CancellationToken cancellationToken
     )
     {
         var facilities = new Dictionary<long, Facility>();
         foreach (
-            var id in schedules.Select(details => details.FacilityId).OfType<long>().Distinct()
+            var id in schedules.Select(details => details?.FacilityId).OfType<long>().Distinct()
         )
             if (await sessionRepository.GetFacilityByIdAsync(id, cancellationToken) is { } facility)
                 facilities[id] = facility;
         return facilities;
     }
 
-    public static ScheduleDetails ToDetails(WriteTrainingModuleScheduleDto block) =>
-        new(
-            block.Id,
-            block.SessionDate,
-            block.StartTime,
-            block.EndTime,
-            block.FacilityId,
-            NormalizeOptionalText(block.CustomLocation),
-            block.PartNumber,
-            NormalizeOptionalText(block.PartTitle),
-            block.Modality is SessionModalityCodes.InPerson or SessionModalityCodes.Virtual
-                ? SessionModalityCodes.ToSessionModality(block.Modality)
-                : null
-        );
+    /// <summary>Un bloque null se conserva: el dominio lo rechaza en su turno.</summary>
+    public static ScheduleDetails? ToDetails(WriteTrainingModuleScheduleDto? block) =>
+        block is null
+            ? null
+            : new(
+                block.Id,
+                block.SessionDate,
+                block.StartTime,
+                block.EndTime,
+                block.FacilityId,
+                NormalizeOptionalText(block.CustomLocation),
+                block.PartNumber,
+                NormalizeOptionalText(block.PartTitle),
+                block.Modality is SessionModalityCodes.InPerson or SessionModalityCodes.Virtual
+                    ? SessionModalityCodes.ToSessionModality(block.Modality)
+                    : null
+            );
 
-    /// <summary>Disertante de cada sesión, en el mismo orden.</summary>
     public static async Task<
         List<TrainingModuleSession.InstructorAssignmentSpec>
     > ResolveInstructorsAsync(

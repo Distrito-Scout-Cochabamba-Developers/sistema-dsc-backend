@@ -450,6 +450,36 @@ public class TrainingSessionCreationHttpTests(RequirementsPostgres postgres) : I
     }
 
     [Fact]
+    public async Task NullSession_IsRejectedOnlyAfterTheProblemsThatPrecedeIt()
+    {
+        Authenticate("ADMIN", userId: operatorUserId);
+        var past = new
+        {
+            sessionDate = "2026-11-30",
+            startTime = "09:00",
+            endTime = "10:00",
+            modality = "IN_PERSON",
+        };
+
+        async Task<string?> RejectedDetailAsync(params object?[] schedules)
+        {
+            using var response = await client.PostAsJsonAsync(
+                CreateSessionUrl,
+                new { instructor = TestInstructor.Common, schedules }
+            );
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail;
+        }
+
+        var pastDetail = await RejectedDetailAsync(past);
+        var nullDetail = await RejectedDetailAsync([null]);
+
+        Assert.NotEqual(pastDetail, nullDetail);
+        Assert.Equal(pastDetail, await RejectedDetailAsync(past, null));
+        Assert.Equal(nullDetail, await RejectedDetailAsync(null, past));
+    }
+
+    [Fact]
     public async Task CustomLocationExceeding200Chars_Returns400ProblemDetails()
     {
         Authenticate("ADMIN", userId: operatorUserId);

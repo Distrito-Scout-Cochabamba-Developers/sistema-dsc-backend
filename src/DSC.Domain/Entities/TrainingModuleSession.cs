@@ -29,6 +29,15 @@ public class TrainingModuleSession
     /// <summary>Desfase horario fijo de Cochabamba (<c>America/La_Paz</c>, UTC-04:00).</summary>
     public static readonly TimeSpan BoliviaOffset = TimeSpan.FromHours(-4);
 
+    internal static DateTimeOffset InBolivia(DateOnly date, TimeOnly time) =>
+        new(date.ToDateTime(time), BoliviaOffset);
+
+    public static void EnsureCapacityNotNegative(int? capacity)
+    {
+        if (capacity < 0)
+            throw new RequestValidationException("El cupo no puede ser negativo.");
+    }
+
     /// <summary>
     /// Instante de finalización de la última sesión no cancelada según los horarios registrados en
     /// <c>-04:00</c>; null si no queda ninguna.
@@ -160,8 +169,9 @@ public class TrainingModuleSession
     }
 
     /// <summary>
-    /// Admite las sesiones, los lugares y el cupo máximo de una edición, sin cambiar la programación. Exige
-    /// las sesiones con su disertante, evaluaciones y lista de asistencia, y las inscripciones cargadas.
+    /// Admite las sesiones, los lugares y el cupo máximo de una edición; no cambia nada hasta
+    /// <see cref="ProgrammingEdit.Apply"/>. Exige las sesiones con su disertante, evaluaciones y lista de
+    /// asistencia, y las inscripciones cargadas.
     /// </summary>
     /// <param name="facilities">Lugares registrados entre los solicitados, por id.</param>
     public ProgrammingEdit PlanEdit(
@@ -169,6 +179,32 @@ public class TrainingModuleSession
         IReadOnlyDictionary<long, Facility> facilities,
         DateTimeOffset utcNow
     ) => new(this, request, facilities, utcNow);
+
+    /// <summary>Solo para <see cref="ProgrammingEdit.Apply"/>, que antes admite la edición completa.</summary>
+    internal void ApplyEdit(
+        ProgrammingEditRequest request,
+        IEnumerable<TrainingModuleSchedule> removed,
+        IEnumerable<(
+            ScheduleDetails Details,
+            TrainingModuleSchedule? Existing,
+            InstructorAssignmentSpec Instructor
+        )> blocks,
+        DateTimeOffset utcNow
+    )
+    {
+        if (request.HasCapacity)
+            Capacity = request.Capacity;
+        IsRegistrationOpen = request.IsRegistrationOpen ?? IsRegistrationOpen;
+        foreach (var schedule in removed)
+            Schedules.Remove(schedule);
+        foreach (var (details, existing, instructor) in blocks)
+        {
+            if (existing is null)
+                AddSchedule(details, instructor, utcNow);
+            else
+                existing.Apply(details, instructor, utcNow);
+        }
+    }
 
     public void AddSchedule(
         ScheduleDetails details,

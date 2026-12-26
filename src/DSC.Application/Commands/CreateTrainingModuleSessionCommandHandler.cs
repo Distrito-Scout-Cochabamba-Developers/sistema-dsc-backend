@@ -2,7 +2,6 @@ using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
-using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 
 namespace DSC.Application.Commands;
@@ -33,8 +32,18 @@ public class CreateTrainingModuleSessionCommandHandler(
                 $"No se encontró ningún módulo de capacitación con el id '{command.TrainingModuleId}'."
             );
 
-        var blocks = command.Body.Schedules;
-        var schedules = ValidateSchedules(blocks, nowUtc);
+        var blocks = command.Body.Schedules ?? [];
+        var schedules = new List<ScheduleDetails>(blocks.Count);
+        foreach (
+            var details in ScheduleDetails.EnumerateValid([
+                .. blocks.Select(TrainingModuleSessionWriter.ToDetails),
+            ])
+        )
+        {
+            details.EnsureStartsFrom(nowUtc);
+            schedules.Add(details);
+        }
+
         var facilities = await TrainingModuleSessionWriter.LoadFacilitiesAsync(
             sessionRepository,
             schedules,
@@ -47,8 +56,7 @@ public class CreateTrainingModuleSessionCommandHandler(
         );
 
         var capacity = command.Body.HasCapacity ? command.Body.Capacity : places.CapacityLimit;
-        if (capacity is < 0)
-            throw new RequestValidationException("El cupo no puede ser negativo.");
+        TrainingModuleSession.EnsureCapacityNotNegative(capacity);
         places.EnsureFits(capacity);
 
         var statusCode = string.IsNullOrWhiteSpace(command.Body.StatusCode)
@@ -97,24 +105,6 @@ public class CreateTrainingModuleSessionCommandHandler(
             );
 
         return CalendarSessionMapping.ToDto(created, currentPersonId: null, nowUtc);
-    }
-
-    private static List<ScheduleDetails> ValidateSchedules(
-        IReadOnlyList<WriteTrainingModuleScheduleDto>? blocks,
-        DateTimeOffset utcNow
-    )
-    {
-        if (blocks is null || blocks.Count == 0)
-            throw new RequestValidationException("La programación debe tener al menos una sesión.");
-
-        var schedules = blocks.Select(TrainingModuleSessionWriter.ToDetails).ToList();
-        foreach (var details in schedules)
-        {
-            details.EnsureValid();
-            details.EnsureStartsFrom(utcNow);
-        }
-
-        return schedules;
     }
 
     private static string StatusDisplayName(string code) =>
