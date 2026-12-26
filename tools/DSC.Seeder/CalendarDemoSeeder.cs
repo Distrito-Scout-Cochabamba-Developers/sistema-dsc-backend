@@ -6,14 +6,11 @@ using Microsoft.EntityFrameworkCore;
 namespace DSC.Seeder;
 
 /// <summary>
-/// Programaciones para revisar la interfaz (<c>--demo-modulos</c>), una por cada estado visible. Empiezan
-/// una hora después de ejecutarse; cada ejecución reemplaza las de la anterior.
+/// Programaciones para revisar la interfaz, una por cada estado visible: empiezan una hora después de
+/// ejecutarse, salvo las de asistencia, que están en curso o acaban de terminar.
 /// </summary>
 public static class CalendarDemoSeeder
 {
-    /// <summary>Identifica en el historial las programaciones propias; la interfaz no lo muestra.</summary>
-    public const string Marker = "seed:demo-modulos";
-
     private const string House = "Casa Distrital Cochabamba";
     private const string Hall = "Salón Principal Casa Distrital";
     private static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(15);
@@ -125,75 +122,99 @@ public static class CalendarDemoSeeder
         new("Tres líneas, el próximo mes", "Respeto y comprensión intercultural", 40, [new(35)]),
     ];
 
-    /// <returns>Cantidad de programaciones creadas.</returns>
-    public static async Task<int> SeedAsync(ScoutDbContext db, DateTimeOffset now)
+    private sealed record AttendanceScenario(
+        string Shows,
+        string Module,
+        string Speaker,
+        bool Finished = false
+    );
+
+    private static readonly AttendanceScenario[] AttendanceScenarios =
+    [
+        new(
+            "En curso, la dicta demo.disertante",
+            "Planificación de actividades",
+            "demo.disertante"
+        ),
+        new("En curso, la dicta demo.dirigente", "Escultismo para todos", "demo.dirigente"),
+        new(
+            "Terminada y sin asistencia, la dictó demo.disertante",
+            "Los derechos del niño",
+            "demo.disertante",
+            Finished: true
+        ),
+    ];
+
+    private static readonly string[] AttendanceParticipants = ["demo.nuevo", "demo.rover"];
+
+    /// <summary>Requiere los catálogos y las cuentas de <see cref="DemoSeeder"/>.</summary>
+    public static async Task SeedAsync(ScoutDbContext db, DateTimeOffset now)
     {
-        await CalendarCatalogSeeder.SeedAsync(db, includeExamples: false);
         var accounts = await db
             .Users.Include(u => u.Person)
             .Where(u => u.UserStatus.Code == "ACTIVE")
             .OrderBy(u => u.Id)
             .ToListAsync();
-        var names = Scenarios.Select(s => s.Module).ToArray();
+        var names = Scenarios
+            .Select(s => s.Module)
+            .Concat(AttendanceScenarios.Select(s => s.Module))
+            .ToArray();
         var modules = await db
             .TrainingModules.Where(m => names.Contains(m.Name))
             .ToDictionaryAsync(m => m.Name);
-        var missing = names.Except(modules.Keys).ToArray();
-        if (accounts.Count == 0 || missing.Length > 0)
-            throw new InvalidOperationException(
-                "Faltan las cuentas o los módulos iniciales"
-                    + (missing.Length > 0 ? $" ({string.Join(", ", missing)})" : string.Empty)
-                    + ". Ejecuta primero: dotnet run --project tools/DSC.Seeder"
-            );
-
-        await RemovePreviousAsync(db);
 
         var statuses = await db.TrainingModuleSessionStatuses.ToDictionaryAsync(s => s.Code);
         var sources = await db.EnrollmentSources.ToDictionaryAsync(s => s.Code);
         var facilities = await db.Facilities.ToDictionaryAsync(f => f.NormalizedName);
-        var participants = await EnsureParticipantsAsync(db);
+        var participants = await CreateParticipantsAsync(db);
         var speaker = accounts[0];
-        var first = now.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime.AddHours(1);
-        first = first.AddTicks(-(first.Ticks % TimeSpan.TicksPerMinute));
+        var current = now.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime;
+        current = current.AddTicks(-(current.Ticks % TimeSpan.TicksPerMinute));
+        var first = current.AddHours(1);
+
+        foreach (var scenario in AttendanceScenarios)
+        {
+            var (start, end) = scenario.Finished ? JustFinished(current) : InProgress(current);
+            var session = CreateSession(
+                scenario.Module,
+                null,
+                now.AddDays(-7),
+                [
+                    .. participants,
+                    .. accounts
+                        .Where(u => AttendanceParticipants.Contains(u.Username))
+                        .Select(u => u.Person),
+                ]
+            );
+            session.Schedules.Add(
+                new TrainingModuleSchedule
+                {
+                    SessionDate = DateOnly.FromDateTime(start),
+                    StartTime = TimeOnly.FromDateTime(start),
+                    EndTime = TimeOnly.FromDateTime(end),
+                    Facility = facilities[Facility.NormalizeName(House)],
+                    Instructor = TaughtBy(accounts.Single(u => u.Username == scenario.Speaker)),
+                }
+            );
+            await db.SaveChangesAsync();
+            Console.WriteLine(
+                $"  {start:dd/MM/yy HH:mm}-{end:HH:mm}  {scenario.Module}: {scenario.Shows}."
+            );
+        }
 
         foreach (var scenario in Scenarios)
         {
-            var session = new TrainingModuleSession
-            {
-                TrainingModule = modules[scenario.Module],
-                Status = statuses["OPEN"],
-                Capacity = scenario.Capacity,
-                IsRegistrationOpen = scenario.RegistrationOpen,
-                CreatedAt = now.UtcDateTime,
-            };
-            session.StatusHistories.Add(
-                new TrainingModuleSessionStatusHistory
-                {
-                    Status = statuses["OPEN"],
-                    Reason = Marker,
-                    ChangedAt = now.UtcDateTime,
-                }
+            var session = CreateSession(
+                scenario.Module,
+                scenario.Capacity,
+                now,
+                PeopleFor(scenario.Enrolled),
+                scenario.RegistrationOpen
             );
             foreach (var slot in scenario.Slots)
                 session.Schedules.Add(
                     CreateSchedule(slot, first, (short)(session.Schedules.Count + 1))
                 );
-            foreach (var person in PeopleFor(scenario.Enrolled))
-                session.Enrollments.Add(
-                    new TrainingModuleEnrollment
-                    {
-                        Person = person,
-                        FormationCondition = person.FormationCondition,
-                        HadAccount = person.User is not null,
-                        EnrollmentSource = sources[
-                            person.User is null ? "SECRETARIAT" : "AUTHENTICATED_USER"
-                        ],
-                        RegisteredByUser = person.User,
-                        CreatedAt = now.UtcDateTime,
-                        UpdatedAt = now.UtcDateTime,
-                    }
-                );
-            db.TrainingModuleSessions.Add(session);
             await db.SaveChangesAsync();
 
             var cancelled = scenario
@@ -211,7 +232,56 @@ public static class CalendarDemoSeeder
             );
         }
 
-        return Scenarios.Length;
+        TrainingModuleSession CreateSession(
+            string module,
+            int? capacity,
+            DateTimeOffset createdAt,
+            IEnumerable<Person> enrolled,
+            bool registrationOpen = true
+        )
+        {
+            var session = new TrainingModuleSession
+            {
+                TrainingModule = modules[module],
+                Status = statuses["OPEN"],
+                Capacity = capacity,
+                IsRegistrationOpen = registrationOpen,
+                CreatedAt = createdAt.UtcDateTime,
+            };
+            session.StatusHistories.Add(
+                new TrainingModuleSessionStatusHistory
+                {
+                    Status = statuses["OPEN"],
+                    ChangedAt = createdAt.UtcDateTime,
+                }
+            );
+            foreach (var person in enrolled)
+                session.Enrollments.Add(
+                    new TrainingModuleEnrollment
+                    {
+                        Person = person,
+                        FormationCondition = person.FormationCondition,
+                        HadAccount = person.User is not null,
+                        EnrollmentSource = sources[
+                            person.User is null ? "SECRETARIAT" : "AUTHENTICATED_USER"
+                        ],
+                        RegisteredByUser = person.User,
+                        CreatedAt = createdAt.UtcDateTime,
+                        UpdatedAt = createdAt.UtcDateTime,
+                    }
+                );
+            db.TrainingModuleSessions.Add(session);
+            return session;
+        }
+
+        TrainingModuleInstructor TaughtBy(User user) =>
+            new()
+            {
+                InstructorType = InstructorType.Internal,
+                Person = user.Person,
+                User = user,
+                InvitedAt = now.UtcDateTime,
+            };
 
         IEnumerable<Person> PeopleFor(Enrolled enrolled) =>
             enrolled switch
@@ -239,13 +309,7 @@ public static class CalendarDemoSeeder
                     : facilities[Facility.NormalizeName(slot.Place)],
                 CustomLocation = slot.Details,
                 Instructor = slot.TaughtByAccount
-                    ? new TrainingModuleInstructor
-                    {
-                        InstructorType = InstructorType.Internal,
-                        Person = speaker.Person,
-                        User = speaker,
-                        InvitedAt = now.UtcDateTime,
-                    }
+                    ? TaughtBy(speaker)
                     : new TrainingModuleInstructor
                     {
                         InstructorType = InstructorType.External,
@@ -271,72 +335,38 @@ public static class CalendarDemoSeeder
         return (start, end > lastMinute ? lastMinute : end);
     }
 
-    private static async Task RemovePreviousAsync(ScoutDbContext db)
+    /// <summary>Desde hace una hora y durante tres más, sin salir del día actual.</summary>
+    private static (DateTime Start, DateTime End) InProgress(DateTime now)
     {
-        var mine = db.TrainingModuleSessions.Where(s =>
-            s.StatusHistories.Any(h => h.Reason == Marker)
-        );
-        // Con asistencia o evaluaciones ya son parte de una prueba en curso: se conservan.
-        var ids = await mine.Where(s =>
-                s.LessonPlan == null
-                && s.Schedules.All(b =>
-                    b.AttendanceList == null
-                    && (b.Instructor == null || !b.Instructor.Evaluations.Any())
-                )
-            )
-            .Select(s => s.Id)
-            .ToListAsync();
-        var kept = await mine.CountAsync() - ids.Count;
-
-        await db
-            .TrainingModuleEnrollments.Where(e => ids.Contains(e.TrainingModuleSessionId))
-            .ExecuteDeleteAsync();
-        await db
-            .TrainingModuleInstructors.Where(i => ids.Contains(i.Schedule.TrainingModuleSessionId))
-            .ExecuteDeleteAsync();
-        await db
-            .TrainingModuleSchedules.Where(b => ids.Contains(b.TrainingModuleSessionId))
-            .ExecuteDeleteAsync();
-        await db
-            .TrainingModuleSessionStatusHistories.Where(h =>
-                ids.Contains(h.TrainingModuleSessionId)
-            )
-            .ExecuteDeleteAsync();
-        await db.TrainingModuleSessions.Where(s => ids.Contains(s.Id)).ExecuteDeleteAsync();
-
-        if (ids.Count > 0)
-            Console.WriteLine($"Programaciones de demo anteriores reemplazadas: {ids.Count}.");
-        if (kept > 0)
-            Console.WriteLine($"Programaciones de demo con asistencia, conservadas: {kept}.");
+        var start = now.AddHours(-1);
+        var end = now.AddHours(3);
+        var lastMinute = now.Date.AddDays(1).AddMinutes(-1);
+        return (start < now.Date ? now.Date : start, end > lastMinute ? lastMinute : end);
     }
 
-    private static async Task<List<Person>> EnsureParticipantsAsync(ScoutDbContext db)
+    /// <summary>Terminó hace media hora; si cruzaría la medianoche, terminó al final del día anterior.</summary>
+    private static (DateTime Start, DateTime End) JustFinished(DateTime now)
+    {
+        var end = now.AddMinutes(-30);
+        if (end.AddHours(-2) < now.Date)
+            end = now.Date.AddMinutes(-1);
+        return (end.AddHours(-2), end);
+    }
+
+    private static async Task<List<Person>> CreateParticipantsAsync(ScoutDbContext db)
     {
         var active = await db.PersonStatuses.SingleAsync(s => s.Code == "ACTIVE");
-        var people = new List<Person>();
-        foreach (var (ci, name, surname) in Participants)
-        {
-            var person = await db
-                .Persons.Include(p => p.User)
-                .FirstOrDefaultAsync(p => p.IdCard == ci && p.IdCardExtension == null);
-            if (person is null)
+        var people = Participants
+            .Select(p => new Person
             {
-                person = new Person
-                {
-                    IdCard = ci,
-                    FirstName = name,
-                    FirstLastName = surname,
-                    PersonStatus = active,
-                    FormationCondition = FormationConditionCodes.Rover,
-                };
-                db.Persons.Add(person);
-            }
-            else if (person.User is not null || person.FirstName != name)
-                throw new InvalidOperationException(
-                    $"El Carnet de Identidad de demo {ci} ya lo usa otra persona."
-                );
-            people.Add(person);
-        }
+                IdCard = p.Ci,
+                FirstName = p.Name,
+                FirstLastName = p.Surname,
+                PersonStatus = active,
+                FormationCondition = FormationConditionCodes.Rover,
+            })
+            .ToList();
+        db.Persons.AddRange(people);
         return people;
     }
 }

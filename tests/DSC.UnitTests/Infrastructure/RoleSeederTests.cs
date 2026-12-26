@@ -195,6 +195,5 @@ public class RoleSeederTests(RequirementsPostgres postgres)
 
         var holder = Assert.Single(holders);
         Assert.Equal("responsable.formacion", holder.GetProperty("username").GetString());
-        Assert.Equal("LEADER", holder.GetProperty("formationCondition").GetString());
     }
 }

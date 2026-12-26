@@ -20,12 +20,10 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
         var db = lease.Context;
         var account = await PrepareAsync(db);
 
-        var created = await RunAsync(db, Afternoon);
+        await RunAsync(db, Afternoon);
 
-        var sessions = await LoadAsync(db);
-        Assert.Equal(created, sessions.Count);
+        var sessions = await LoadUpcomingAsync(db, Afternoon);
         Assert.Equal(Afternoon.AddHours(1).AddSeconds(-40), sessions.Min(FirstStart));
-        Assert.All(sessions, s => Assert.True(FirstStart(s) > Afternoon));
         var blocks = sessions.Select(s => s.GetEnrollmentBlock(Afternoon)).ToHashSet();
         Assert.Superset(
             new HashSet<EnrollmentBlock?>
@@ -69,7 +67,7 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
 
         await RunAsync(db, now);
 
-        var sessions = await LoadAsync(db);
+        var sessions = await LoadUpcomingAsync(db, now);
         Assert.All(
             sessions.SelectMany(s => s.Schedules),
             b => Assert.True(b.EndTime - b.StartTime >= TimeSpan.FromMinutes(15))
@@ -77,67 +75,41 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
         Assert.All(sessions, s => Assert.True(FirstStart(s) >= now.AddMinutes(30)));
     }
 
-    [Fact]
-    public async Task Rerun_ReplacesOnlyItsOwnSessions()
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 40)]
+    [InlineData(2, 10)]
+    [InlineData(15, 20)]
+    [InlineData(23, 58)]
+    public async Task Seed_LeavesModulesReadyToTakeAttendance(int hour, int minute)
     {
         await using var lease = await postgres.CreateDatabase(seed: false);
         var db = lease.Context;
         await PrepareAsync(db);
-        await CalendarCatalogSeeder.SeedAsync(db);
-        var others = await db.TrainingModuleSessions.Select(s => s.Id).ToListAsync();
-        var created = await RunAsync(db, Afternoon);
-        var attended = await db
-            .TrainingModuleSchedules.Include(b => b.Session.Status)
-            .Include(b => b.Session.Enrollments)
-            .Where(b => b.Session.StatusHistories.Any(h => h.Reason == CalendarDemoSeeder.Marker))
-            .OrderBy(b => b.Id)
-            .FirstAsync();
-        db.AttendanceLists.Add(
-            AttendanceList.Record(
-                attended,
-                [],
-                (await db.Users.FirstAsync()).Id,
-                Afternoon.UtcDateTime,
-                attended.SessionDate
-            )
-        );
-        await db.SaveChangesAsync();
-        var people = await db.Persons.CountAsync();
+        var now = new DateTimeOffset(2026, 12, 25, hour, minute, 20, Bolivia);
+        var speaker = await db
+            .Users.Where(u => u.Username == "demo.disertante")
+            .Select(u => u.PersonId)
+            .SingleAsync();
 
-        var later = Afternoon.AddDays(3);
-        await RunAsync(db, later);
+        await RunAsync(db, now);
 
-        var sessions = await LoadAsync(db);
-        Assert.Equal(created + 1, sessions.Count);
-        Assert.Contains(sessions, s => s.Id == attended.TrainingModuleSessionId);
+        var started = (await LoadAsync(db)).Where(s => FirstStart(s) <= now).ToList();
         Assert.All(
-            sessions.Where(s => s.Id != attended.TrainingModuleSessionId),
-            s => Assert.True(FirstStart(s) > later)
+            started,
+            s =>
+            {
+                Assert.NotEmpty(s.Enrollments);
+                Assert.DoesNotContain(s.Enrollments, e => s.IsTaughtBy(e.PersonId));
+                Assert.All(s.Schedules, b => Assert.Null(b.AttendanceList));
+                Assert.All(s.Schedules, b => Assert.True(b.EndTime > b.StartTime));
+            }
         );
-        Assert.Equal(
-            others.Count,
-            await db.TrainingModuleSessions.CountAsync(s => others.Contains(s.Id))
-        );
-        Assert.Equal(people, await db.Persons.CountAsync());
-    }
-
-    [Fact]
-    public async Task Command_RunsWithoutPasswordAndKeepsAccounts()
-    {
-        await using var lease = await postgres.CreateDatabase(seed: false);
-        var db = lease.Context;
-        await PrepareAsync(db);
-        var started = DateTimeOffset.UtcNow;
-
-        await DemoSeederTests.RunSeeder(db, AppContext.BaseDirectory, "--demo-modulos");
-
-        db.ChangeTracker.Clear();
-        Assert.InRange(
-            (await LoadAsync(db)).Min(FirstStart),
-            started.AddMinutes(30),
-            DateTimeOffset.UtcNow.AddMinutes(61)
-        );
-        Assert.Equal(1, await db.Users.CountAsync());
+        var running = started.Where(s => LastEnd(s) > now).ToList();
+        Assert.Equal(2, running.Count);
+        Assert.Single(running, s => s.IsTaughtBy(speaker));
+        var finished = Assert.Single(started, s => LastEnd(s) <= now);
+        Assert.True(finished.IsTaughtBy(speaker));
     }
 
     private static DateTimeOffset FirstStart(TrainingModuleSession session) =>
@@ -146,14 +118,19 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
             Bolivia
         ));
 
-    private static async Task<int> RunAsync(ScoutDbContext db, DateTimeOffset now)
+    private static DateTimeOffset LastEnd(TrainingModuleSession session) =>
+        session.Schedules.Max(b => new DateTimeOffset(
+            b.SessionDate.ToDateTime(b.EndTime),
+            Bolivia
+        ));
+
+    private static async Task RunAsync(ScoutDbContext db, DateTimeOffset now)
     {
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var created = await CalendarDemoSeeder.SeedAsync(db, now);
+        await CalendarDemoSeeder.SeedAsync(db, now);
         await transaction.CommitAsync();
         db.ChangeTracker.Clear();
-        return created;
     }
 
     private static Task<List<TrainingModuleSession>> LoadAsync(ScoutDbContext db) =>
@@ -164,33 +141,49 @@ public class CalendarDemoSeederTests(RequirementsPostgres postgres)
                 .ThenInclude(b => b.AttendanceList)
             .Include(s => s.Schedules)
                 .ThenInclude(b => b.Instructor)
-            .Where(s => s.StatusHistories.Any(h => h.Reason == CalendarDemoSeeder.Marker))
             .AsSplitQuery()
             .ToListAsync();
+
+    private static async Task<List<TrainingModuleSession>> LoadUpcomingAsync(
+        ScoutDbContext db,
+        DateTimeOffset now
+    ) => (await LoadAsync(db)).Where(s => FirstStart(s) > now).ToList();
 
     private static async Task<User> PrepareAsync(ScoutDbContext db)
     {
         await TrainingCatalogSeeder.SeedAsync(db);
-        var personStatus = await db.PersonStatuses.FirstOrDefaultAsync(s => s.Code == "ACTIVE");
-        var userStatus = await db.UserStatuses.FirstOrDefaultAsync(s => s.Code == "ACTIVE");
-        var user = new User
+        await CalendarCatalogSeeder.SeedAsync(db, includeExamples: false);
+        var personStatus =
+            await db.PersonStatuses.FirstOrDefaultAsync(s => s.Code == "ACTIVE")
+            ?? new PersonStatus { Code = "ACTIVE", Name = "Activa" };
+        var userStatus =
+            await db.UserStatuses.FirstOrDefaultAsync(s => s.Code == "ACTIVE")
+            ?? new UserStatus { Code = "ACTIVE", Name = "Activo" };
+        var users = new[] { "revisa.interfaz", "demo.disertante", "demo.dirigente" }
+            .Select(
+                (username, index) =>
+                    new User
+                    {
+                        Username = username,
+                        Email = $"{username}@example.invalid",
+                        Password = "sin-uso",
+                        UserStatus = userStatus,
+                        Person = new Person
+                        {
+                            IdCard = $"123456{index}",
+                            FirstName = "Revisa",
+                            FirstLastName = "Interfaz",
+                            PersonStatus = personStatus,
+                            FormationCondition = FormationConditionCodes.Leader,
+                        },
+                    }
+            )
+            .ToArray();
+        foreach (var user in users)
         {
-            Username = "revisa.interfaz",
-            Email = "revisa.interfaz@example.invalid",
-            Password = "sin-uso",
-            UserStatus = userStatus ?? new UserStatus { Code = "ACTIVE", Name = "Activo" },
-            Person = new Person
-            {
-                IdCard = "1234567",
-                FirstName = "Revisa",
-                FirstLastName = "Interfaz",
-                PersonStatus =
-                    personStatus ?? new PersonStatus { Code = "ACTIVE", Name = "Activa" },
-                FormationCondition = FormationConditionCodes.Leader,
-            },
-        };
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-        return user;
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+        }
+        return users[0];
     }
 }

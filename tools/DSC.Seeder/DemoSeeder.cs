@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DSC.Seeder;
 
-/// <summary>Escenarios locales de las épicas 1, 2, 3 y 6. Se insertan juntos una sola vez.</summary>
+/// <summary>Escenarios locales de las épicas 1, 2, 3 y 6. Requiere la base recién creada.</summary>
 internal sealed partial class DemoSeeder(ScoutDbContext db, DateOnly today, DemoFiles files)
 {
     private sealed record Profile(
@@ -51,51 +51,10 @@ internal sealed partial class DemoSeeder(ScoutDbContext db, DateOnly today, Demo
         new("99001021", "observado", "Ariel", "Lagos", BranchCodes.Rovers),
     ];
 
-    internal static int PeopleCount => Profiles.Length;
-    internal static int AccountCount => Profiles.Count(p => !p.WithoutAccount);
-    internal static int RoleCount => Profiles.Count(p => p.Role != null);
-
     private readonly Dictionary<string, Person> people = [];
     private Dictionary<string, TrainingLevel> levels = null!;
     private User manager = null!;
     private User secretary = null!;
-
-    // Las claves son estables aunque se promueva al Rover o se cierren los cuadernillos.
-    internal static async Task<bool> AlreadyLoadedAsync(ScoutDbContext db)
-    {
-        var cards = Profiles.Select(p => p.Ci).ToArray();
-        var accounts = Profiles.Where(p => !p.WithoutAccount).ToArray();
-        var names = accounts.Select(p => p.Username).ToArray();
-        var emails = accounts.Select(p => p.Email).ToArray();
-        var existing = await db
-            .Persons.Where(p =>
-                cards.Contains(p.IdCard)
-                || (
-                    p.User != null
-                    && (
-                        names.Contains(p.User.Username.ToLower())
-                        || emails.Contains(p.User.Email.ToLower())
-                    )
-                )
-            )
-            .Select(p => new { p.IdCard, Username = p.User == null ? null : p.User.Username })
-            .ToListAsync();
-        if (existing.Count == 0)
-            return false;
-        if (
-            existing.Count == Profiles.Length
-            && Profiles.All(p =>
-                existing.Any(e =>
-                    e.IdCard == p.Ci && (p.WithoutAccount || e.Username == p.Username)
-                )
-            )
-        )
-            return true;
-
-        throw new InvalidOperationException(
-            "Hay carnets o cuentas de demo en uso. No se modificaron esas personas; usa una base local separada."
-        );
-    }
 
     internal static async Task SeedAsync(
         ScoutDbContext db,
@@ -116,7 +75,7 @@ internal sealed partial class DemoSeeder(ScoutDbContext db, DateOnly today, Demo
         await demo.CreateBookletsAsync();
         await db.SaveChangesAsync();
         Console.WriteLine(
-            $"Demo: {PeopleCount} personas, {AccountCount} cuentas y 5 confirmaciones pendientes."
+            $"Demo: {Profiles.Length} personas, {Profiles.Count(p => !p.WithoutAccount)} cuentas y 5 confirmaciones pendientes."
         );
         Console.WriteLine(
             "Accesos: demo.admin, demo.director, demo.nuevo, demo.dirigente, demo.disertante, demo.rover."

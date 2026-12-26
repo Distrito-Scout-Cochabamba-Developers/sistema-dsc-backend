@@ -2,6 +2,7 @@ using System.Text.Json;
 using DotNetEnv;
 using DSC.Application.Interfaces;
 using DSC.Domain.Entities;
+using DSC.Domain.Enums;
 using DSC.Infrastructure;
 using DSC.Infrastructure.Persistence;
 using DSC.Seeder;
@@ -12,12 +13,8 @@ Env.TraversePath().Load();
 
 var seedDate = ResolveSeedDate(args);
 var demo = args.Contains("--demo", StringComparer.OrdinalIgnoreCase);
-var demoModules = args.Contains("--demo-modulos", StringComparer.OrdinalIgnoreCase);
 var resetAllPasswords = args.Any(argument =>
     string.Equals(argument, "--reset-all-passwords", StringComparison.OrdinalIgnoreCase)
-);
-var resetDatabase = args.Any(argument =>
-    string.Equals(argument, "--reset", StringComparison.OrdinalIgnoreCase)
 );
 var manifestPath = Path.Combine(AppContext.BaseDirectory, "dev-users.json");
 
@@ -48,18 +45,26 @@ if (string.IsNullOrWhiteSpace(connectionString))
     return 1;
 }
 
-if ((demo || demoModules) && !DatabaseReset.IsLocal(connectionString))
+var password = "";
+var demoFilesRoot = "";
+try
 {
-    Console.Error.WriteLine(
-        $"{(demo ? "--demo" : "--demo-modulos")} solo admite una base de datos local."
-    );
+    // Todo lo que puede faltar se comprueba antes de borrar la base.
+    if (demo)
+    {
+        DatabaseReset.EnsureLocal(connectionString);
+        demoFilesRoot = DemoFiles.ResolveRoot();
+    }
+    password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") is { Length: > 0 } configured
+        ? configured
+        : ReadPassword();
+}
+catch (InvalidOperationException ex)
+{
+    Console.Error.WriteLine($"Carga abortada: {ex.Message}");
     return 1;
 }
 
-if (demoModules)
-    return await SeedDemoModulesAsync(connectionString);
-
-var password = Environment.GetEnvironmentVariable("DSC_SEED_PASSWORD") ?? ReadPassword();
 var services = new ServiceCollection();
 services.AddInfrastructure(connectionString);
 await using var provider = services.BuildServiceProvider();
@@ -67,12 +72,11 @@ using var scope = provider.CreateScope();
 var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
 var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
-if (resetDatabase)
+if (demo)
 {
     try
     {
-        DSC.Seeder.DatabaseReset.EnsureLocal(connectionString);
-        await DSC.Seeder.DatabaseReset.ResetAsync(db);
+        await DatabaseReset.ResetAsync(db);
     }
     catch (Exception ex)
     {
@@ -252,6 +256,17 @@ try
                     );
                 }
 
+                person.FormationCondition ??= seed.FormationCondition;
+                if (
+                    person.FormationCondition != FormationConditionCodes.Rover
+                    && !await db.ScoutLeaders.AnyAsync(leader => leader.PersonId == person.Id)
+                )
+                {
+                    db.ScoutLeaders.Add(new ScoutLeader { PersonId = person.Id });
+                    Console.WriteLine("  Registro de dirigente creado.");
+                }
+                await db.SaveChangesAsync();
+
                 if (user is null)
                 {
                     user = new User
@@ -309,37 +324,23 @@ try
             throw;
         }
 
-        if (demo && await DemoSeeder.AlreadyLoadedAsync(db))
-        {
-            Console.WriteLine(
-                "Demo ya cargada. Se conservan el catálogo y el avance de las pruebas."
-            );
-            return;
-        }
-
         await using var catalogTransaction = await db.Database.BeginTransactionAsync();
         try
         {
-            // No restablecer una malla que ya se haya editado durante las pruebas del catálogo.
-            if (
-                !demo
-                || !await db.TrainingLevelRequirements.AnyAsync(r =>
-                    r.TrainingLevel.Code == "IM I-II"
-                    && r.RequirementType == TrainingLevelRequirement.ModulesType
-                )
-            )
-                await TrainingCatalogSeeder.SeedAsync(db);
+            await TrainingCatalogSeeder.SeedAsync(db);
             await CalendarCatalogSeeder.SeedAsync(db, includeExamples: !demo);
             await DSC.Seeder.ScoutCatalogSeeder.SeedAsync(db, scoutCatalogs);
             if (demo)
             {
+                var now = DateTimeOffset.UtcNow;
                 var today = DateOnly.FromDateTime(
-                    DateTimeOffset.UtcNow.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
+                    now.ToOffset(TrainingModuleSession.BoliviaOffset).DateTime
                 );
-                await DemoSeeder.SeedAsync(db, hasher, password, today, DemoFiles.ResolveRoot());
-                createdPeople += DemoSeeder.PeopleCount;
-                createdUsers += DemoSeeder.AccountCount;
-                createdAssignments += DemoSeeder.RoleCount;
+                await DemoSeeder.SeedAsync(db, hasher, password, today, demoFilesRoot);
+                await CalendarDemoSeeder.SeedAsync(db, now);
+                createdPeople = await db.Persons.CountAsync();
+                createdUsers = await db.Users.CountAsync();
+                createdAssignments = await db.UserRoles.CountAsync();
             }
             await catalogTransaction.CommitAsync();
         }
@@ -366,34 +367,6 @@ Console.WriteLine($"  Roles asignados:        {createdAssignments}");
 Console.WriteLine($"  Contraseñas reseteadas: {resetPasswords}");
 Console.WriteLine($"  Fecha de inicio roles:  {seedDate:yyyy-MM-dd}");
 return 0;
-
-static async Task<int> SeedDemoModulesAsync(string connectionString)
-{
-    var services = new ServiceCollection();
-    services.AddInfrastructure(connectionString);
-    await using var provider = services.BuildServiceProvider();
-    using var scope = provider.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
-    try
-    {
-        var created = 0;
-        await db
-            .Database.CreateExecutionStrategy()
-            .ExecuteAsync(async () =>
-            {
-                await using var transaction = await db.Database.BeginTransactionAsync();
-                created = await CalendarDemoSeeder.SeedAsync(db, DateTimeOffset.UtcNow);
-                await transaction.CommitAsync();
-            });
-        Console.WriteLine($"Programaciones de demo creadas: {created}.");
-        return 0;
-    }
-    catch (Exception ex)
-    {
-        Console.Error.WriteLine($"Carga abortada: {ex.GetBaseException().Message}");
-        return 1;
-    }
-}
 
 static DateOnly ResolveSeedDate(string[] args)
 {
@@ -469,10 +442,11 @@ static void ValidateManifest(SeedManifest manifest)
 
         if (user.Roles.Count == 0)
             throw new InvalidOperationException($"El usuario '{user.Username}' no tiene roles.");
-        if (user.FormationCondition is not (null or "ROVER" or "LEADER"))
-            throw new InvalidOperationException(
-                "formationCondition debe ser ROVER, LEADER o null."
-            );
+        if (
+            user.FormationCondition
+            is not (FormationConditionCodes.Rover or FormationConditionCodes.Leader)
+        )
+            throw new InvalidOperationException("formationCondition debe ser ROVER o LEADER.");
     }
 
     var duplicateUsernames = manifest
@@ -551,6 +525,6 @@ internal sealed class SeedUser
     public string? IdCardExtension { get; set; }
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
-    public string? FormationCondition { get; set; }
+    public string FormationCondition { get; set; } = FormationConditionCodes.Leader;
     public List<string> Roles { get; set; } = [];
 }

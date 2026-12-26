@@ -5,24 +5,18 @@ using Npgsql;
 namespace DSC.Seeder;
 
 /// <summary>
-/// Borra la base local y la recrea con todas las migraciones (<c>--reset</c>).
+/// Borra la base local y la recrea con todas las migraciones (<c>--demo</c>).
 /// </summary>
 public static class DatabaseReset
 {
     private static readonly string[] LocalHosts = ["localhost", "127.0.0.1", "::1"];
 
-    internal static bool IsLocal(string connectionString) =>
-        LocalHosts.Contains(
-            new NpgsqlConnectionStringBuilder(connectionString).Host,
-            StringComparer.OrdinalIgnoreCase
-        );
-
     public static void EnsureLocal(string connectionString)
     {
         var host = new NpgsqlConnectionStringBuilder(connectionString).Host ?? string.Empty;
-        if (!IsLocal(connectionString))
+        if (!LocalHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"--reset solo borra bases locales; el host configurado es '{host}'."
+                $"--demo solo borra bases locales; el host configurado es '{host}'."
             );
     }
 
