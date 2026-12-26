@@ -3,6 +3,7 @@ using DSC.Application.DTOs;
 using DSC.Application.Interfaces;
 using DSC.Application.Notifications;
 using DSC.Application.Queries;
+using DSC.Domain.Entities;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 
@@ -43,15 +44,16 @@ public class AssignReviewerCommandHandler(
                 )
                     throw new ReviewerNotEligibleException();
                 var now = clock.GetUtcNow().UtcDateTime;
-                if (previous is not null)
-                {
-                    booklet.ReleaseReviewer(actor, now);
-                    await booklets.SaveChangesAsync(ct);
-                }
-                var assignment = booklet.AssignManually(reviewer, actor, now, request.Reason);
-                await booklets.SaveChangesAsync(ct);
+                booklet.ReleaseReviewer(actor, now);
+                var assignment = await booklets.SaveHandoverAsync(
+                    _ =>
+                        Task.FromResult<ReviewAssignment?>(
+                            booklet.AssignManually(reviewer, actor, now, request.Reason)
+                        ),
+                    ct
+                );
                 await notifications.PublishAsync(
-                    ReviewAssignmentNotifications.Assigned(booklet, assignment.Id),
+                    ReviewAssignmentNotifications.Assigned(booklet, assignment!.Id),
                     [reviewer],
                     ct
                 );

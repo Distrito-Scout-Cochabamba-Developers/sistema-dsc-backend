@@ -50,11 +50,11 @@ public class RemoveReviewCommissionMemberCommandHandler(
         );
         await booklets.LockManyForUpdateAsync(bookletIds, cancellationToken);
         foreach (var bookletId in bookletIds)
-        {
-            var booklet = (await booklets.FindByIdForUpdateAsync(bookletId, cancellationToken))!;
-            // Pudo cerrarse o aprobarse su tercer envío mientras se esperaba su bloqueo.
-            if (booklet.NeedsReviewer && booklet.IsReviewedBy(personId))
-                await reviewers.ReassignAsync(booklet, currentUser.PersonId, cancellationToken);
-        }
+            await reviewers.ReplaceUnavailableAsync(
+                bookletId,
+                personId,
+                currentUser.PersonId,
+                cancellationToken
+            );
     }
 }

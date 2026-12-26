@@ -28,8 +28,14 @@ public class SubmissionFilesHttpTests(RequirementsPostgres postgres) : Submissio
             return Task.CompletedTask;
         }
 
-        public Task ReassignAsync(
+        public Task ReassignAfterRejectionAsync(
             Booklet booklet,
+            CancellationToken cancellationToken
+        ) => Task.CompletedTask;
+
+        public Task ReplaceUnavailableAsync(
+            long bookletId,
+            long reviewerPersonId,
             long? actorPersonId,
             CancellationToken cancellationToken
         ) => Task.CompletedTask;

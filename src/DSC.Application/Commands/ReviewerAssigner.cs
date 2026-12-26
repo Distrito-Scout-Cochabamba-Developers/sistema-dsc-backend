@@ -9,8 +9,7 @@ namespace DSC.Application.Commands;
 
 /// <summary>
 /// Elige al revisor de un cuadernillo y le avisa; sin candidatos, avisa a los Responsables de Formación
-/// Distrital. La asignación automática exige la Comisión Revisora y el cuadernillo
-/// bloqueados, en ese orden, dentro de la transacción de quien llama.
+/// Distrital.
 /// </summary>
 public class ReviewerAssigner(
     IBookletRepository booklets,
@@ -21,25 +20,61 @@ public class ReviewerAssigner(
 ) : IReviewerAssigner
 {
     public Task AssignAsync(Booklet booklet, CancellationToken cancellationToken) =>
-        AssignNextAsync(booklet, cancellationToken);
+        HandOverAsync(booklet, cancellationToken);
 
-    public async Task ReassignAsync(
-        Booklet booklet,
+    public Task ReassignAfterRejectionAsync(Booklet booklet, CancellationToken cancellationToken) =>
+        HandOverAsync(booklet, cancellationToken);
+
+    public async Task ReplaceUnavailableAsync(
+        long bookletId,
+        long reviewerPersonId,
         long? actorPersonId,
         CancellationToken cancellationToken
     )
     {
+        var booklet = (await booklets.FindByIdForUpdateAsync(bookletId, cancellationToken))!;
+        // Pudo cambiar de revisor, cerrarse o aprobarse su tercer envío mientras se esperaba su bloqueo.
+        if (!booklet.NeedsReviewer || !booklet.IsReviewedBy(reviewerPersonId))
+            return;
         booklet.ReleaseReviewer(actorPersonId, clock.GetUtcNow().UtcDateTime);
-        // Se guarda antes del alta: el índice único solo admite una asignación vigente.
-        await booklets.SaveChangesAsync(cancellationToken);
-        await AssignNextAsync(booklet, cancellationToken);
+        await HandOverAsync(booklet, cancellationToken);
     }
 
-    private async Task AssignNextAsync(Booklet booklet, CancellationToken cancellationToken)
+    private async Task HandOverAsync(Booklet booklet, CancellationToken cancellationToken)
     {
-        // Copia recién leída: tras fijar la rama, el cuadernillo recibido solo tiene su identificador.
-        var current = (await booklets.FindByIdAsync(booklet.Id, cancellationToken))!;
-        var selected = ReviewerSelector.Select(
+        var assignment = await booklets.SaveHandoverAsync(
+            async ct =>
+                await SelectAsync(booklet.Id, ct) is { } selected
+                    ? booklet.AssignReviewer(selected.PersonId, clock.GetUtcNow().UtcDateTime)
+                    : null,
+            cancellationToken
+        );
+        if (assignment is null)
+            await notifications.PublishAsync(
+                ReviewAssignmentNotifications.NoReviewerAvailable(booklet),
+                await roleHolders.ListActivePersonIdsAsync(
+                    SystemRoles.DistrictTrainingManager,
+                    clock.GetBoliviaToday(),
+                    cancellationToken
+                ),
+                cancellationToken
+            );
+        else
+            await notifications.PublishAsync(
+                ReviewAssignmentNotifications.Assigned(booklet, assignment.Id),
+                [assignment.ReviewerPersonId],
+                cancellationToken
+            );
+    }
+
+    private async Task<ReviewerCandidate?> SelectAsync(
+        long bookletId,
+        CancellationToken cancellationToken
+    )
+    {
+        // Copia recién leída: al fijar la rama, el cuadernillo en memoria solo tiene su identificador.
+        var current = (await booklets.FindByIdAsync(bookletId, cancellationToken))!;
+        return ReviewerSelector.Select(
             new ReviewerPreferences(
                 await candidates.GetCurrentScoutGroupIdAsync(
                     current.LeaderPersonId,
@@ -51,27 +86,6 @@ public class ReviewerAssigner(
                 current.CanAssignAutomatically(candidate.PersonId)
             ),
             Random.Shared
-        );
-        if (selected is null)
-        {
-            await notifications.PublishAsync(
-                ReviewAssignmentNotifications.NoReviewerAvailable(current),
-                await roleHolders.ListActivePersonIdsAsync(
-                    SystemRoles.DistrictTrainingManager,
-                    clock.GetBoliviaToday(),
-                    cancellationToken
-                ),
-                cancellationToken
-            );
-            return;
-        }
-
-        var assignment = booklet.AssignReviewer(selected.PersonId, clock.GetUtcNow().UtcDateTime);
-        await booklets.SaveChangesAsync(cancellationToken);
-        await notifications.PublishAsync(
-            ReviewAssignmentNotifications.Assigned(current, assignment.Id),
-            [selected.PersonId],
-            cancellationToken
         );
     }
 }

@@ -14,7 +14,6 @@ namespace DSC.Application.Commands;
 public class AcceptAdvisoryCommandHandler(
     AdvisoryTransition transition,
     IReviewCommissionRepository commission,
-    IBookletRepository booklets,
     ILeaderTrainingLevelRepository levels,
     IReviewerAssigner reviewers,
     IUnitOfWork unitOfWork
@@ -47,9 +46,7 @@ public class AcceptAdvisoryCommandHandler(
                 if (answer.Status == AdvisoryStatusCodes.Cancelled)
                     return answer;
                 var advisorId = answer.Advisor.PersonId;
-                var booklet = (await booklets.FindByIdForUpdateAsync(answer.BookletId, ct))!;
-                if (booklet.NeedsReviewer && booklet.IsReviewedBy(advisorId))
-                    await reviewers.ReassignAsync(booklet, advisorId, ct);
+                await reviewers.ReplaceUnavailableAsync(answer.BookletId, advisorId, advisorId, ct);
                 return answer;
             },
             cancellationToken

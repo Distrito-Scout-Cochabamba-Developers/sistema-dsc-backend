@@ -64,7 +64,7 @@ public class RejectReviewAssignmentCommandHandler(
                     ct
                 );
                 assignment.Reject(actorId, clock.GetUtcNow().UtcDateTime);
-                await reviewers.ReassignAsync(booklet, actorId, ct);
+                await reviewers.ReassignAfterRejectionAsync(booklet, ct);
                 return ReviewAssignmentDto.From(assignment, booklet);
             },
             cancellationToken
