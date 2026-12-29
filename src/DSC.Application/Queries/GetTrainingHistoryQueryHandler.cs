@@ -64,7 +64,8 @@ public class GetTrainingHistoryQueryHandler(
             .OrderBy(module => module.ModuleName, StringComparer.CurrentCulture)
             .ThenBy(module => module.ModuleId)
             .ToArray();
-        return new TrainingHistoryDto(leader, asOf, currentLevels, modules, taught);
+        var rover = await readModel.ListRoverProgrammingsAsync(personId, cancellationToken);
+        return new TrainingHistoryDto(leader, asOf, currentLevels, modules, taught, rover);
     }
 
     private static TrainingHistoryTaughtModuleDto ToTaughtDto(

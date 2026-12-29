@@ -30,6 +30,25 @@ public interface IScoutLeaderRepository
     /// <summary>Serializa altas por número de Carnet de Identidad.</summary>
     Task LockCiAsync(string ciNumber, CancellationToken cancellationToken);
 
+    /// <summary>Identificador del celular según el catálogo, con compatibilidad para registros antiguos.</summary>
+    Task<short> CellphoneTypeIdAsync(CancellationToken cancellationToken);
+
+    /// <summary>Cuenta las inscripciones históricas como Rover sin cuenta.</summary>
+    Task<int> CountRoverParticipationsAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Bloquea la persona y sus participaciones elegibles durante el alta.</summary>
+    Task<bool> LockRoverParticipationsAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Completa el perfil del titular sin reemplazar su identidad ni su historial.</summary>
+    Task CompleteLeaderAsync(
+        long personId,
+        string firstName,
+        string lastName,
+        string phone,
+        string email,
+        CancellationToken cancellationToken
+    );
+
     Task<Person> CreateSecretariatLeaderAsync(
         string ci,
         string? extension,

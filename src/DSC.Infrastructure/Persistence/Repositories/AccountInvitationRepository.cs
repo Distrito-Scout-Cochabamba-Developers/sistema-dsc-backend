@@ -10,20 +10,15 @@ public class AccountInvitationRepository(ScoutDbContext db) : IAccountInvitation
 {
     private const string Alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
-    public async Task CreatePendingAsync(
+    public async Task<long> CreatePendingAsync(
         long personId,
-        long enrollmentId,
+        long? enrollmentId,
         string email,
         CancellationToken cancellationToken
     )
     {
-        var normalized = email.Trim();
-        if (
-            await db.Users.AnyAsync(
-                u => u.Email.ToLower() == normalized.ToLower(),
-                cancellationToken
-            )
-        )
+        var normalized = email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email.ToLower() == normalized, cancellationToken))
             throw new EmailInUseException();
         var pendingId = await db
             .UserStatuses.Where(s => s.Code == "PENDING_VERIFICATION")
@@ -42,9 +37,23 @@ public class AccountInvitationRepository(ScoutDbContext db) : IAccountInvitation
             UserStatusId = pendingId,
             IsEmailVerified = false,
         };
-        db.AccountInvitations.Add(
-            new AccountInvitation { User = user, EnrollmentId = enrollmentId }
-        );
-        await db.SaveChangesAsync(cancellationToken);
+        var invitation = new AccountInvitation { User = user, EnrollmentId = enrollmentId };
+        db.AccountInvitations.Add(invitation);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is Npgsql.PostgresException
+                    {
+                        SqlState: "23505",
+                        ConstraintName: "IX_user_email"
+                    }
+            )
+        {
+            throw new EmailInUseException();
+        }
+        return invitation.Id;
     }
 }

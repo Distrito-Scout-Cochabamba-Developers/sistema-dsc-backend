@@ -2,7 +2,7 @@ namespace DSC.Domain.Entities;
 
 /// <summary>
 /// Entrega pendiente o realizada de la invitación de activación de una cuenta creada
-/// junto con una inscripción asistida. No contiene el secreto del enlace ni datos personales.
+/// por Secretaría. No contiene el secreto del enlace ni datos personales.
 /// </summary>
 public class AccountInvitation
 {
@@ -13,7 +13,7 @@ public class AccountInvitation
     public long Id { get; set; }
     public long UserId { get; set; }
 
-    /// <summary>Inscripción que la originó; null si la persona la canceló.</summary>
+    /// <summary>Inscripción de origen, si existe. Las promociones tienen invitación propia.</summary>
     public long? EnrollmentId { get; set; }
 
     /// <summary>PENDING (por enviar o enviar de nuevo), SENT o CLOSED (la cuenta ya no admite invitación).</summary>

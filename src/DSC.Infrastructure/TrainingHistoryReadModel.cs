@@ -25,6 +25,37 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
             : new TrainingHistoryLeaderDto(person.Id, person.FullName, person.IdCard);
     }
 
+    public async Task<IReadOnlyList<RoverProgrammingDto>> ListRoverProgrammingsAsync(
+        long personId,
+        CancellationToken cancellationToken
+    ) =>
+        await db
+            .TrainingModuleEnrollments.AsNoTracking()
+            .Where(e =>
+                e.PersonId == personId
+                && e.FormationCondition == FormationConditionCodes.Rover
+                && !e.HadAccount
+            )
+            .OrderByDescending(e => e.CreatedAt)
+            .ThenByDescending(e => e.Id)
+            .Select(e => new RoverProgrammingDto(
+                e.TrainingModuleSessionId,
+                e.Session.TrainingModule.Name,
+                e.Session.Schedules.Where(s => s.Status != TrainingSessionStatus.Cancelled)
+                    .OrderBy(s => s.PartNumber)
+                    .Select(s => new RoverAttendanceDto(
+                        s.PartNumber,
+                        s.SessionDate,
+                        s.AttendanceList!.Entries.Where(entry =>
+                                entry.TrainingModuleEnrollmentId == e.Id
+                            )
+                            .Select(entry => (bool?)entry.Present)
+                            .FirstOrDefault()
+                    ))
+                    .ToList()
+            ))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<TrainingHistoryModuleRow>> ListModulesAsync(
         long personId,
         CancellationToken cancellationToken = default
