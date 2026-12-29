@@ -8,9 +8,9 @@ public interface IAccountInvitationRepository
     /// Crea la cuenta pendiente (sin contraseña) y su invitación PENDING en la transacción actual.
     /// Lanza <see cref="Exceptions.EmailInUseException"/> si el correo ya pertenece a otra cuenta.
     /// </summary>
-    Task CreatePendingAsync(
+    Task<long> CreatePendingAsync(
         long personId,
-        long enrollmentId,
+        long? enrollmentId,
         string email,
         CancellationToken cancellationToken
     );

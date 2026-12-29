@@ -26,12 +26,29 @@ public class SecretariatInvitationsController(
 
     /// <summary>Reintenta manualmente la entrega. No modifica la inscripción ni crea otra.</summary>
     [HttpPost("{enrollmentId:long}/retry")]
-    public async Task<IActionResult> Retry(long enrollmentId, CancellationToken cancellationToken)
+    public Task<IActionResult> Retry(long enrollmentId, CancellationToken cancellationToken) =>
+        RetryAsync(() => delivery.DeliverAsync(enrollmentId, cancellationToken), cancellationToken);
+
+    /// <summary>Reintenta el envío de una invitación de alta sin inscripción asociada.</summary>
+    [HttpPost("standalone/{invitationId:long}/retry")]
+    public Task<IActionResult> RetryStandalone(
+        long invitationId,
+        CancellationToken cancellationToken
+    ) =>
+        RetryAsync(
+            () => delivery.DeliverStandaloneAsync(invitationId, cancellationToken),
+            cancellationToken
+        );
+
+    private async Task<IActionResult> RetryAsync(
+        Func<Task<InvitationDeliveryOutcome>> send,
+        CancellationToken cancellationToken
+    )
     {
         Response.Headers.CacheControl = "no-store";
         try
         {
-            return await delivery.DeliverAsync(enrollmentId, cancellationToken) switch
+            return await send() switch
             {
                 InvitationDeliveryOutcome.Sent => Ok(new { invitation = "SENT" }),
                 InvitationDeliveryOutcome.Pending => Problem(

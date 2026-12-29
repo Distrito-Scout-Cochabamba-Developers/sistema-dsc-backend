@@ -99,13 +99,13 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
             new WebApplicationOptions { EnvironmentName = "Testing" }
         );
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Logging.ClearProviders();
-        builder.Logging.AddProvider(logs);
         builder.Configuration["Jwt:Secret"] = Convert.ToBase64String(
             System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
         );
         builder.Configuration["Jwt:Issuer"] = "DSC.Invitation.Tests";
         builder.Configuration["Jwt:Audience"] = "DSC.Invitation.Tests.Client";
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(logs);
         if (origin is not null)
             builder.Configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
@@ -581,6 +581,228 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         );
     }
 
+    [Fact]
+    public async Task PromotionPreservesTwoRoverProgrammingsAndTheirAttendance()
+    {
+        var first = await CreateSessionAsync(1);
+        var second = await CreateSessionAsync(1);
+        var personId = await EnrollRover(first.Id);
+        using var another = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/{personId}/sessions/{second.Id}/enrollments",
+            new { ci = Ci }
+        );
+        Assert.Equal(HttpStatusCode.Created, another.StatusCode);
+        var entries = await db
+            .TrainingModuleEnrollments.AsNoTracking()
+            .OrderBy(e => e.Id)
+            .ToArrayAsync();
+        Assert.Equal(2, entries.Length);
+        await db.TrainingModuleEnrollments.ExecuteUpdateAsync(setters =>
+            setters
+                .SetProperty(e => e.Attended, e => e.TrainingModuleSessionId == first.Id)
+                .SetProperty(e => e.AttendanceRegisteredAt, DateTime.UtcNow)
+        );
+        using var lookup = await Send(
+            HttpMethod.Post,
+            "/api/v1/secretariat/participants/lookup",
+            new { ci = Ci }
+        );
+        Assert.Equal(
+            2,
+            (
+                await lookup.Content.ReadFromJsonAsync<DSC.Application.DTOs.SecretariatParticipantDto>()
+            )!.RoverParticipationCount
+        );
+
+        using var promoted = await Promote(personId);
+        Assert.Equal(HttpStatusCode.Created, promoted.StatusCode);
+        Assert.Contains("\"invitation\":\"SENT\"", await promoted.Content.ReadAsStringAsync());
+        var message = Assert.Single(mailer.Sent);
+        var token = message.ActivationUrl.Split("#token=")[1];
+        using var activate = await client.PostAsJsonAsync(
+            "/api/v1/auth/activate",
+            new { token, password = "clave-ficticia-segura-1" }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, activate.StatusCode);
+        using var reuse = await client.PostAsJsonAsync(
+            "/api/v1/auth/activate",
+            new { token, password = "clave-ficticia-segura-1" }
+        );
+        Assert.False(reuse.IsSuccessStatusCode);
+
+        db.ChangeTracker.Clear();
+        var person = await db
+            .Persons.Include(p => p.User)
+            .Include(p => p.ScoutLeader)
+            .Include(p => p.ContactMechanisms)
+            .SingleAsync(p => p.IdCard == Ci);
+        Assert.Equal(personId, person.Id);
+        Assert.Equal("LEADER", person.FormationCondition);
+        Assert.NotNull(person.ScoutLeader);
+        Assert.NotNull(person.User);
+        Assert.Equal(2, person.ContactMechanisms.Count);
+        Assert.Contains(person.ContactMechanisms, c => c.ContactValue == "70000000");
+        Assert.Empty(
+            await db.Set<ScoutAffiliation>().Where(a => a.PersonId == personId).ToListAsync()
+        );
+        Assert.Equal(
+            entries.Select(e => e.Id),
+            await db.TrainingModuleEnrollments.OrderBy(e => e.Id).Select(e => e.Id).ToListAsync()
+        );
+        Assert.All(
+            await db.TrainingModuleEnrollments.ToListAsync(),
+            e =>
+            {
+                Assert.True(e.RoverWithoutAccount);
+                Assert.Equal("ROVER", e.FormationCondition);
+            }
+        );
+        using var history = await Send(
+            HttpMethod.Get,
+            "/api/v1/me/training-history",
+            role: "SCOUT_LEADER",
+            personId: personId
+        );
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        var result =
+            await history.Content.ReadFromJsonAsync<DSC.Application.DTOs.TrainingHistoryDto>();
+        Assert.Equal(2, result!.RoverProgrammings.Count);
+        Assert.True(result.RoverProgrammings.Single(p => p.ProgrammingId == first.Id).Present);
+        Assert.False(result.RoverProgrammings.Single(p => p.ProgrammingId == second.Id).Present);
+        using var duplicate = await Promote(personId);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Contains("account-exists", await duplicate.Content.ReadAsStringAsync());
+        Assert.Single(mailer.Sent);
+    }
+
+    [Fact]
+    public async Task WithoutParticipationOnlyNormalRegistrationCanProceed()
+    {
+        var person = new Person
+        {
+            FirstName = "Ana",
+            FirstLastName = "Prueba",
+            IdCard = Ci,
+            PersonStatusId = secretary.PersonStatusId,
+            FormationCondition = "ROVER",
+        };
+        db.Persons.Add(person);
+        await db.SaveChangesAsync();
+        using var rejected = await Promote(person.Id);
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Contains("no-rover-participation", await rejected.Content.ReadAsStringAsync());
+        Assert.Empty(mailer.Sent);
+        using var normal = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/leaders?personId={person.Id}",
+            LeaderData()
+        );
+        Assert.Equal(HttpStatusCode.Created, normal.StatusCode);
+        Assert.Single(mailer.Sent);
+        Assert.Equal(1, await db.Persons.CountAsync(p => p.IdCard == Ci));
+    }
+
+    [Fact]
+    public async Task OnlySecretaryCanPromoteAndExistingAccountIsRejected()
+    {
+        var id = await EnrollRover((await CreateSessionAsync(1)).Id);
+        using var forbidden = await Promote(id, "ADMIN");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var existing = await Promote(secretary.Id, ci: secretary.IdCard);
+        Assert.Equal(HttpStatusCode.Conflict, existing.StatusCode);
+        Assert.Contains("account-exists", await existing.Content.ReadAsStringAsync());
+        Assert.Empty(mailer.Sent);
+    }
+
+    [Fact]
+    public async Task PromotionRollsBackOnEmailConflictAndRetriesMailWithoutReenrolling()
+    {
+        var id = await EnrollRover((await CreateSessionAsync(1)).Id);
+        using var conflict = await Promote(id, email: "secretaria@example.test");
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.False(await db.ScoutLeaders.AnyAsync(l => l.PersonId == id));
+        Assert.False(await db.Users.AnyAsync(u => u.PersonId == id));
+        mailer.FailWith = new TimeoutException();
+        using var result = await Promote(id);
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        var invitation = await db.AccountInvitations.SingleAsync();
+        Assert.Null(invitation.EnrollmentId);
+        Assert.Equal("PENDING", invitation.Status);
+        using var pending = await Send(HttpMethod.Get, "/api/v1/secretariat/invitations/pending");
+        Assert.Contains(
+            $"\"invitationId\":{invitation.Id}",
+            await pending.Content.ReadAsStringAsync()
+        );
+        mailer.FailWith = null;
+        using var retry = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/invitations/standalone/{invitation.Id}/retry"
+        );
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Single(mailer.Sent);
+        Assert.Equal(1, await db.TrainingModuleEnrollments.CountAsync());
+    }
+
+    private async Task<long> EnrollRover(long sessionId)
+    {
+        using var registration = await Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/sessions/{sessionId}/rover-enrollments",
+            new
+            {
+                ci = Ci,
+                firstName = "Ana",
+                lastName = "Prueba",
+                phone = "70000001",
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        return await db.Persons.Where(p => p.IdCard == Ci).Select(p => p.Id).SingleAsync();
+    }
+
+    private static object LeaderData(string ci = Ci, string email = Email) =>
+        new
+        {
+            ci,
+            firstName = "Ana",
+            lastName = "Prueba",
+            phone = "70000000",
+            email,
+        };
+
+    private Task<HttpResponseMessage> Promote(
+        long personId,
+        string role = "DISTRICT_SECRETARY",
+        string ci = Ci,
+        string email = Email
+    ) =>
+        Send(
+            HttpMethod.Post,
+            $"/api/v1/secretariat/participants/{personId}/promotion",
+            LeaderData(ci, email),
+            role
+        );
+
+    [Fact]
+    public async Task ConcurrentPromotionsCreateOnlyOneAccountAndInvitation()
+    {
+        var id = await EnrollRover((await CreateSessionAsync(1)).Id);
+        var responses = await Task.WhenAll(Promote(id), Promote(id));
+        try
+        {
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
+            Assert.Equal(1, await db.Users.CountAsync(u => u.PersonId == id));
+            Assert.Single(mailer.Sent);
+        }
+        finally
+        {
+            foreach (var response in responses)
+                response.Dispose();
+        }
+    }
+
     private Task<HttpResponseMessage> Enroll(long sessionId, string ci, string email = Email) =>
         Send(
             HttpMethod.Post,
@@ -604,26 +826,30 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         HttpMethod method,
         string url,
         object? body = null,
-        string role = "DISTRICT_SECRETARY"
+        string role = "DISTRICT_SECRETARY",
+        long? personId = null
     )
     {
         using var request = new HttpRequestMessage(method, url);
         if (body is not null)
             request.Content = JsonContent.Create(body);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(role));
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(role, personId)
+        );
         return await client.SendAsync(request);
     }
 
     private static long EnrollmentId(string json) =>
         JsonDocument.Parse(json).RootElement.GetProperty("enrollmentId").GetInt64();
 
-    private string Token(string role) =>
+    private string Token(string role, long? personId = null) =>
         new JwtSecurityTokenHandler().WriteToken(
             new JwtSecurityToken(
                 claims:
                 [
                     new Claim("sub", secretaryUserId.ToString()),
-                    new Claim("personId", secretary.Id.ToString()),
+                    new Claim("personId", (personId ?? secretary.Id).ToString()),
                     new Claim("roles", role),
                 ],
                 expires: DateTime.UtcNow.AddMinutes(5),

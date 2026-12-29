@@ -133,22 +133,9 @@ public class SecretariatParticipantsController(
                 cancellationToken
             );
             // La inscripción ya está confirmada: un fallo de correo nunca la afecta; queda PENDING para reintento manual.
-            var invitation = "PENDING";
-            try
-            {
-                if (
-                    await invitations.DeliverAsync(result.Id, CancellationToken.None)
-                    == InvitationDeliveryOutcome.Sent
-                )
-                    invitation = "SENT";
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(
-                    "Falló la entrega de la invitación: {ExceptionType}",
-                    ex.GetType().Name
-                );
-            }
+            var invitation = await DeliverAsync(() =>
+                invitations.DeliverAsync(result.Id, CancellationToken.None)
+            );
             return StatusCode(201, new { enrollmentId = result.Id, invitation });
         }
         catch (EmailInUseException)
@@ -203,6 +190,115 @@ public class SecretariatParticipantsController(
                 ex.GetType().Name
             );
             return Problem(statusCode: 500, detail: "No se pudo completar la inscripción.");
+        }
+    }
+
+    /// <summary>Promueve al titular de una inscripción como Rover sin cuenta.</summary>
+    [HttpPost("{personId:long}/promotion")]
+    public Task<IActionResult> Promote(
+        long personId,
+        [FromBody] NewSecretariatLeader request,
+        [FromServices] SecretariatEnrollment handler,
+        [FromServices] IAccountInvitationDelivery invitations,
+        CancellationToken cancellationToken
+    ) => RegisterAsync(personId, request, true, handler, invitations, cancellationToken);
+
+    /// <summary>Alta ordinaria de un dirigente sin inscripción nueva, con identidad verificada.</summary>
+    [HttpPost("leaders")]
+    public Task<IActionResult> Register(
+        [FromQuery] long? personId,
+        [FromBody] NewSecretariatLeader request,
+        [FromServices] SecretariatEnrollment handler,
+        [FromServices] IAccountInvitationDelivery invitations,
+        CancellationToken cancellationToken
+    ) => RegisterAsync(personId, request, false, handler, invitations, cancellationToken);
+
+    private async Task<IActionResult> RegisterAsync(
+        long? personId,
+        NewSecretariatLeader request,
+        bool promotion,
+        SecretariatEnrollment handler,
+        IAccountInvitationDelivery invitations,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        try
+        {
+            var id = await handler.RegisterLeaderAsync(
+                personId,
+                request,
+                promotion,
+                cancellationToken
+            );
+            var invitation = await DeliverAsync(() =>
+                invitations.DeliverStandaloneAsync(id, CancellationToken.None)
+            );
+            return StatusCode(201, new { invitationId = id, invitation });
+        }
+        catch (LeaderRegistrationConflict ex)
+        {
+            return Problem(
+                statusCode: 409,
+                type: $"urn:dsc:secretariat:{ex.Code}",
+                detail: ex.Code switch
+                {
+                    "account-exists" => "La persona ya tiene una cuenta.",
+                    "no-rover-participation" =>
+                        "No hay participaciones como Rover sin cuenta. Usa el alta normal de dirigente.",
+                    _ =>
+                        "La persona tiene participaciones como Rover sin cuenta. Usa la promoción.",
+                }
+            );
+        }
+        catch (CiExtensionRequiredException)
+        {
+            return this.ExtensionRequiredProblem();
+        }
+        catch (AmbiguousSecretariatCiException)
+        {
+            return Problem(
+                statusCode: 409,
+                type: "urn:dsc:secretariat:identity-changed",
+                detail: "Vuelve a buscar la identidad."
+            );
+        }
+        catch (EmailInUseException)
+        {
+            return Problem(
+                statusCode: 409,
+                type: "urn:dsc:secretariat:email-in-use",
+                detail: "El correo ya pertenece a otra cuenta."
+            );
+        }
+        catch (DomainException)
+        {
+            return Problem(statusCode: 400, detail: "Los datos de la persona no son válidos.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("Falló el alta de dirigente: {ExceptionType}", ex.GetType().Name);
+            return Problem(statusCode: 500, detail: "No se pudo completar el alta.");
+        }
+    }
+
+    private async Task<string> DeliverAsync(Func<Task<InvitationDeliveryOutcome>> send)
+    {
+        try
+        {
+            return await send() == InvitationDeliveryOutcome.Sent ? "SENT" : "PENDING";
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                "Falló la entrega de la invitación: {ExceptionType}",
+                ex.GetType().Name
+            );
+            return "PENDING";
         }
     }
 

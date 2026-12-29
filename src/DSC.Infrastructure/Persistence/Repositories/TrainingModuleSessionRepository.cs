@@ -324,7 +324,9 @@ public class TrainingModuleSessionRepository(ScoutDbContext dbContext)
             PersonId = request.PersonId,
             EnrollmentSourceId = source.Id,
             RegisteredByUserId = request.RegisteredByUserId,
-            RoverWithoutAccount = null,
+            RoverWithoutAccount =
+                person.FormationCondition == "ROVER"
+                && !await dbContext.Users.AnyAsync(u => u.PersonId == person.Id, cancellationToken),
             FormationCondition = person.FormationCondition,
         };
 
