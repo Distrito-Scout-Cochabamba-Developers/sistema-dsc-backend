@@ -146,10 +146,20 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
 
     public static TheoryData<int> RegistrationRoles => new() { 0, 1 };
 
-    [Fact]
-    public async Task CancelledSession_IsRejected()
+    [Theory]
+    [InlineData(nameof(Diego))]
+    [InlineData(nameof(Sara))]
+    [InlineData(nameof(Carla))]
+    public async Task CancelledSession_IsRejectedForEveryRole(string actor)
     {
-        Authenticate(Diego);
+        Authenticate(
+            actor switch
+            {
+                nameof(Diego) => Diego,
+                nameof(Sara) => Sara,
+                _ => Carla,
+            }
+        );
 
         using var response = await RecordAsync(
             CancelledSchedule,
@@ -255,6 +265,34 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
 
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, record.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("GET", "modules", false)]
+    [InlineData("GET", "modules", true)]
+    [InlineData("GET", "modules/900", false)]
+    [InlineData("GET", "modules/900", true)]
+    [InlineData("GET", "lookup-ci/9100705", false)]
+    [InlineData("GET", "lookup-ci/9100705", true)]
+    [InlineData("POST", "register", false)]
+    [InlineData("POST", "register", true)]
+    public async Task SelfRegistrationRoutes_NoLongerExist(
+        string method,
+        string route,
+        bool authenticated
+    )
+    {
+        if (authenticated)
+            Authenticate(Sara);
+        using var request = new HttpRequestMessage(new(method), $"/api/attendance/{route}");
+        if (method == "POST")
+            request.Content = JsonContent.Create(new { });
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // Un 404 de un controlador trae ProblemDetails; sin ruta, el cuerpo llega vacío.
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
     }
 
     [Fact]
