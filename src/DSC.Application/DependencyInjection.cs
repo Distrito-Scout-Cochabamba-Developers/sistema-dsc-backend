@@ -15,6 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<LookupSecretariatParticipantByCiQueryHandler>();
+        services.AddScoped<GetPromotionCandidateQueryHandler>();
         services.AddScoped<SecretariatEnrollment>();
         services.AddScoped<ListTrainingModulesQueryHandler>();
         services.AddScoped<GetTrainingModuleByIdQueryHandler>();

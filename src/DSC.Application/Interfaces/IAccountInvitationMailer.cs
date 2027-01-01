@@ -1,7 +1,13 @@
 namespace DSC.Application.Interfaces;
 
 /// <summary>Contenido de la invitación. Nunca incluye contraseña.</summary>
-public sealed record AccountInvitationMessage(string To, string Username, string ActivationUrl);
+/// <param name="FromEnrollment">La cuenta se creó junto con una inscripción asistida, no por una promoción o alta.</param>
+public sealed record AccountInvitationMessage(
+    string To,
+    string Username,
+    string ActivationUrl,
+    bool FromEnrollment
+);
 
 /// <summary>Transporte del correo de invitación (SMTP en producción, ficticio en pruebas).</summary>
 public interface IAccountInvitationMailer

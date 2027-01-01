@@ -78,7 +78,7 @@ Rol `DISTRICT_DIRECTOR` que dirige el distrito; administra los requisitos de niv
 _Avoid_: Director (sin calificar), Director de grupo.
 
 **Invitación de cuenta**:
-Correo con un enlace de un solo uso (vence en 24 horas) para que una persona creada por la inscripción asistida elija su contraseña y active su cuenta. Queda PENDING si el envío falla y solo se reintenta manualmente; nunca duplica la inscripción.
+Correo con un enlace de un solo uso (vence en 24 horas) para que una persona dada de alta por Secretaría (inscripción asistida, promoción de Rover o alta de dirigente) elija su contraseña y active su cuenta. Queda PENDING si el envío falla y solo se reintenta manualmente; nunca duplica la inscripción.
 _Avoid_: Invitación (sin calificar), recuperación de contraseña, invitación a la programación, invitación a la Comisión Revisora.
 
 **Notificación**:

@@ -28,13 +28,7 @@ internal static class PersonCatalogs
                 .Select(x => (short?)x.Id)
                 .SingleOrDefaultAsync(cancellationToken)
             ?? throw new CatalogMissingException("person_status", ActiveStatus);
-        var phone =
-            await db
-                .ContactMechanismTypes.AsNoTracking()
-                .Where(x => x.Code == CellphoneMechanism)
-                .Select(x => (short?)x.Id)
-                .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new CatalogMissingException("contact_mechanism_type", CellphoneMechanism);
+        var phone = await CellphoneAsync(db, cancellationToken);
         var purpose =
             await db
                 .ContactPurposeTypes.AsNoTracking()
@@ -45,14 +39,23 @@ internal static class PersonCatalogs
         return new PersonCatalogIds(status, phone, purpose);
     }
 
-    public static async Task<short> EmailAsync(
+    public static Task<short> CellphoneAsync(
         ScoutDbContext db,
+        CancellationToken cancellationToken
+    ) => ContactMechanismAsync(db, CellphoneMechanism, cancellationToken);
+
+    public static Task<short> EmailAsync(ScoutDbContext db, CancellationToken cancellationToken) =>
+        ContactMechanismAsync(db, EmailMechanism, cancellationToken);
+
+    private static async Task<short> ContactMechanismAsync(
+        ScoutDbContext db,
+        string code,
         CancellationToken cancellationToken
     ) =>
         await db
             .ContactMechanismTypes.AsNoTracking()
-            .Where(x => x.Code == EmailMechanism)
+            .Where(x => x.Code == code)
             .Select(x => (short?)x.Id)
             .SingleOrDefaultAsync(cancellationToken)
-        ?? throw new CatalogMissingException("contact_mechanism_type", EmailMechanism);
+        ?? throw new CatalogMissingException("contact_mechanism_type", code);
 }

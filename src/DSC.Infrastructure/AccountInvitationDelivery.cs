@@ -95,7 +95,8 @@ public sealed class AccountInvitationDelivery(
                                 new(
                                     invitation.User.Email,
                                     invitation.User.Username,
-                                    $"{origin}/auth/activar#token={token}"
+                                    $"{origin}/auth/activar#token={token}",
+                                    invitation.EnrollmentId is not null
                                 ),
                                 cancellationToken
                             );

@@ -94,10 +94,6 @@ public class LookupSecretariatParticipantByCiQueryHandler(IScoutLeaderRepository
             person.ScoutLeader is not null,
             person.IsProfileComplete,
             person.FormationCondition,
-            RoverParticipationCount: await leaderRepository.CountRoverParticipationsAsync(
-                person.Id,
-                cancellationToken
-            ),
             RegisteredFirstName: person.FirstName,
             RegisteredLastName: person.FirstLastName
         );

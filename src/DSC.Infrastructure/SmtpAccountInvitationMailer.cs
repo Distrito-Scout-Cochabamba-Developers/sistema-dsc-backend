@@ -47,7 +47,9 @@ public sealed class SmtpAccountInvitationMailer(IConfiguration configuration)
         {
             Text = string.Join(
                 "\r\n",
-                "Se registró tu inscripción y se creó tu cuenta.",
+                message.FromEnrollment
+                    ? "Se registró tu inscripción y se creó tu cuenta."
+                    : "Se creó tu cuenta de dirigente.",
                 "",
                 $"Tu nombre de usuario: {message.Username}",
                 "",

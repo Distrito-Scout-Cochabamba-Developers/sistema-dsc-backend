@@ -44,4 +44,41 @@ public class Person
     public ICollection<TrainingModuleLessonPlanTemplate> LessonPlanTemplates { get; set; } = [];
     public ICollection<TrainingModuleLessonPlan> LessonPlans { get; set; } = [];
     public ICollection<TrainingModuleEvaluation> GivenEvaluations { get; set; } = [];
+
+    /// <summary>Convierte a la persona en dirigente sin alterar su identidad ni sus inscripciones.</summary>
+    public void BecomeLeader(string firstName, string lastName)
+    {
+        FirstName = firstName;
+        FirstLastName = lastName;
+        FormationCondition = FormationConditionCodes.Leader;
+        ScoutLeader ??= new ScoutLeader();
+    }
+
+    /// <summary>Deja un único contacto principal vigente para ese tipo y propósito.</summary>
+    public void SetPrimaryContact(short typeId, short purposeId, string value, DateOnly today)
+    {
+        var current = ContactMechanisms
+            .Where(c =>
+                c.ContactMechanismTypeId == typeId
+                && c.ContactPurposeTypeId == purposeId
+                && c.ValidFrom <= today
+                && (c.ValidUntil is null || c.ValidUntil >= today)
+            )
+            .ToArray();
+        var primary = current.FirstOrDefault(c => c.IsPrimary) ?? current.FirstOrDefault();
+        if (primary is null)
+        {
+            primary = new PersonContactMechanism
+            {
+                ContactMechanismTypeId = typeId,
+                ContactPurposeTypeId = purposeId,
+                ValidFrom = today,
+            };
+            ContactMechanisms.Add(primary);
+        }
+        foreach (var contact in current)
+            contact.IsPrimary = false;
+        primary.IsPrimary = true;
+        primary.ContactValue = value;
+    }
 }

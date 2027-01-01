@@ -23,8 +23,10 @@ public class SmtpAccountInvitationMailerTests
             )
             .Build();
 
-    [Fact]
-    public async Task SendsUsernameAndLinkInPlainTextWithoutPassword()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SendsUsernameAndLinkInPlainTextWithoutPassword(bool fromEnrollment)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -35,7 +37,8 @@ public class SmtpAccountInvitationMailerTests
             new(
                 "ana@example.test",
                 "dsc-abc234",
-                "https://dsc.example.test/auth/activar#token=ficticio"
+                "https://dsc.example.test/auth/activar#token=ficticio",
+                fromEnrollment
             ),
             CancellationToken.None
         );
@@ -44,6 +47,7 @@ public class SmtpAccountInvitationMailerTests
         Assert.Contains("RCPT TO:<ana@example.test>", data);
         Assert.Contains("dsc-abc234", data);
         Assert.Contains("https://dsc.example.test/auth/activar#token=ficticio", data);
+        Assert.Equal(fromEnrollment, data.Contains("inscripci"));
         Assert.DoesNotContain("text/html", data);
         Assert.DoesNotContain("contraseña:", data, StringComparison.OrdinalIgnoreCase);
     }
@@ -52,7 +56,7 @@ public class SmtpAccountInvitationMailerTests
     public async Task MissingConfigurationFailsWithoutSending() =>
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new SmtpAccountInvitationMailer(Config(25, withHost: false)).SendAsync(
-                new("a@example.test", "u", "https://x.test"),
+                new("a@example.test", "u", "https://x.test", FromEnrollment: true),
                 CancellationToken.None
             )
         );
@@ -80,7 +84,7 @@ public class SmtpAccountInvitationMailerTests
         var started = System.Diagnostics.Stopwatch.StartNew();
         await Assert.ThrowsAnyAsync<Exception>(() =>
             new SmtpAccountInvitationMailer(config).SendAsync(
-                new("a@example.test", "u", "https://x.test"),
+                new("a@example.test", "u", "https://x.test", FromEnrollment: true),
                 CancellationToken.None
             )
         );

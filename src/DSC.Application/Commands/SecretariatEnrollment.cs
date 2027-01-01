@@ -17,12 +17,10 @@ public record NewSecretariatLeader(
     string LastName,
     string Phone,
     string Email
-);
-
-/// <summary>Conflicto de elegibilidad detectado durante el alta de dirigente.</summary>
-public sealed class LeaderRegistrationConflict(string code) : Exception
+)
 {
-    public string Code { get; } = code;
+    internal LeaderProfile ToProfile() =>
+        new(FirstName.Trim(), LastName.Trim(), Phone.Trim(), Email.Trim());
 }
 
 /// <summary>Coordina identidad y cupo bajo la misma transacción.</summary>
@@ -68,11 +66,28 @@ public class SecretariatEnrollment(
         return ci;
     }
 
-    /// <summary>Registra a un dirigente sin crear una inscripción. La promoción exige evidencia histórica.</summary>
-    public Task<long> RegisterLeaderAsync(
+    /// <summary>Promueve a dirigente a una persona con participaciones como Rover sin cuenta.</summary>
+    public Task<long> PromoteAsync(
+        long personId,
+        NewSecretariatLeader input,
+        CancellationToken cancellationToken
+    )
+    {
+        var ci = ValidateLeader(input);
+        return unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                await people.LockCiAsync(ci.Number, token);
+                return await CompleteExistingAsync(ci, personId, input, promotion: true, token);
+            },
+            cancellationToken
+        );
+    }
+
+    /// <summary>Registra a un dirigente sin inscripción; reutiliza a la persona si ya existe sin participaciones como Rover.</summary>
+    public Task<long> RegisterAsync(
         long? personId,
         NewSecretariatLeader input,
-        bool promotion,
         CancellationToken cancellationToken
     )
     {
@@ -82,49 +97,49 @@ public class SecretariatEnrollment(
             async token =>
             {
                 await people.LockCiAsync(ci.Number, token);
-                if (personId is null)
-                {
-                    if (promotion)
-                        throw new LeaderRegistrationConflict("no-rover-participation");
-                    await EnsureNewIdentityAsync(ci.Number, extension, token);
-                    var created = await people.CreateSecretariatLeaderAsync(
-                        ci.Number,
-                        extension,
-                        input.FirstName.Trim(),
-                        input.LastName.Trim(),
-                        input.Phone.Trim(),
-                        input.Email.Trim(),
+                if (personId is long existing)
+                    return await CompleteExistingAsync(
+                        ci,
+                        existing,
+                        input,
+                        promotion: false,
                         token
                     );
-                    return await invitations.CreatePendingAsync(
-                        created.Id,
-                        null,
-                        input.Email,
-                        token
-                    );
-                }
-
-                var person = await MatchPersonAsync(ci, personId.Value, token);
-                if (person.User is not null)
-                    throw new LeaderRegistrationConflict("account-exists");
-                var participated = await people.LockRoverParticipationsAsync(person.Id, token);
-                if (promotion && !participated)
-                    throw new LeaderRegistrationConflict("no-rover-participation");
-                if (!promotion && participated)
-                    throw new LeaderRegistrationConflict("promotion-required");
-
-                await people.CompleteLeaderAsync(
-                    person.Id,
-                    input.FirstName.Trim(),
-                    input.LastName.Trim(),
-                    input.Phone.Trim(),
-                    input.Email.Trim(),
+                await EnsureNewIdentityAsync(ci.Number, extension, token);
+                var created = await people.CreateSecretariatLeaderAsync(
+                    ci.Number,
+                    extension,
+                    input.ToProfile(),
                     token
                 );
-                return await invitations.CreatePendingAsync(person.Id, null, input.Email, token);
+                return await invitations.CreatePendingAsync(created.Id, null, input.Email, token);
             },
             cancellationToken
         );
+    }
+
+    private async Task<long> CompleteExistingAsync(
+        CiNumber ci,
+        long personId,
+        NewSecretariatLeader input,
+        bool promotion,
+        CancellationToken token
+    )
+    {
+        var person = await MatchPersonAsync(ci, personId, token);
+        if (person.User is not null)
+            throw new LeaderRegistrationConflictException(
+                LeaderRegistrationConflictReason.AccountExists
+            );
+        var participated = await people.LockRoverParticipationsAsync(person.Id, token);
+        if (participated != promotion)
+            throw new LeaderRegistrationConflictException(
+                promotion
+                    ? LeaderRegistrationConflictReason.NoRoverParticipation
+                    : LeaderRegistrationConflictReason.PromotionRequired
+            );
+        await people.CompleteLeaderAsync(person.Id, input.ToProfile(), token);
+        return await invitations.CreatePendingAsync(person.Id, null, input.Email, token);
     }
 
     private async Task<Person> MatchPersonAsync(CiNumber ci, long personId, CancellationToken token)
@@ -183,11 +198,8 @@ public class SecretariatEnrollment(
                 await EnsureNewIdentityAsync(ci.Number, extension, token);
                 var person = await people.CreateSecretariatLeaderAsync(
                     ci.Number,
-                    string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension,
-                    input.FirstName.Trim(),
-                    input.LastName.Trim(),
-                    input.Phone.Trim(),
-                    input.Email.Trim(),
+                    extension,
+                    input.ToProfile(),
                     token
                 );
                 var result = await enrollment.HandleAsync(

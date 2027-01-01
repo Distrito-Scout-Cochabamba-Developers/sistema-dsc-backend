@@ -91,6 +91,14 @@ public class SecretariatParticipantLookupHttpTests : IAsyncLifetime
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ScoutDbContext>();
+            db.ContactMechanismTypes.Add(
+                new ContactMechanismType
+                {
+                    Id = 2,
+                    Code = "CELLPHONE",
+                    Name = "Celular",
+                }
+            );
             db.Persons.AddRange(
                 new Person
                 {

@@ -166,6 +166,7 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         var message = Assert.Single(mailer.Sent);
         Assert.Equal(Email, message.To);
         Assert.Equal(user.Username, message.Username);
+        Assert.True(message.FromEnrollment);
         Assert.StartsWith($"{Origin}/auth/activar#token=", message.ActivationUrl);
         Assert.Equal(43, message.ActivationUrl[$"{Origin}/auth/activar#token=".Length..].Length);
         Assert.Equal("SENT", (await db.Set<AccountInvitation>().SingleAsync()).Status);
@@ -620,22 +621,23 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
             );
         }
         await db.SaveChangesAsync();
-        using var lookup = await Send(
-            HttpMethod.Post,
-            "/api/v1/secretariat/participants/lookup",
-            new { ci = Ci }
-        );
+        using var lookup = await PromotionCandidate(Ci);
+        Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
+        var candidate =
+            await lookup.Content.ReadFromJsonAsync<DSC.Application.DTOs.PromotionCandidateDto>();
+        Assert.Equal(personId, candidate!.Person.PersonId);
         Assert.Equal(
-            2,
-            (
-                await lookup.Content.ReadFromJsonAsync<DSC.Application.DTOs.SecretariatParticipantDto>()
-            )!.RoverParticipationCount
+            new[] { (first.Id, (bool?)true), (second.Id, (bool?)false) },
+            candidate
+                .Programmings.Select(p => (p.ProgrammingId, Assert.Single(p.Sessions).Present))
+                .OrderBy(p => p.ProgrammingId)
         );
 
         using var promoted = await Promote(personId);
         Assert.Equal(HttpStatusCode.Created, promoted.StatusCode);
         Assert.Contains("\"invitation\":\"SENT\"", await promoted.Content.ReadAsStringAsync());
         var message = Assert.Single(mailer.Sent);
+        Assert.False(message.FromEnrollment);
         var token = message.ActivationUrl.Split("#token=")[1];
         using var activate = await client.PostAsJsonAsync(
             "/api/v1/auth/activate",
@@ -766,6 +768,74 @@ public class AssistedEnrollmentInvitationHttpTests(RequirementsPostgres postgres
         Assert.Single(mailer.Sent);
         Assert.Equal(1, await db.TrainingModuleEnrollments.CountAsync());
     }
+
+    [Fact]
+    public async Task PromotionCandidateExplainsWhyAPersonCannotBePromoted()
+    {
+        db.Persons.Add(
+            new Person
+            {
+                FirstName = "Ana",
+                FirstLastName = "Prueba",
+                IdCard = Ci,
+                PersonStatusId = secretary.PersonStatusId,
+                FormationCondition = "ROVER",
+            }
+        );
+        await db.SaveChangesAsync();
+
+        using var withoutParticipation = await PromotionCandidate(Ci);
+        using var withAccount = await PromotionCandidate(secretary.IdCard);
+        using var unknown = await PromotionCandidate("8101999");
+        using var invalid = await PromotionCandidate("abc");
+
+        Assert.Equal(HttpStatusCode.Conflict, withoutParticipation.StatusCode);
+        Assert.Contains(
+            "no-rover-participation",
+            await withoutParticipation.Content.ReadAsStringAsync()
+        );
+        Assert.Equal(HttpStatusCode.Conflict, withAccount.StatusCode);
+        Assert.Contains("account-exists", await withAccount.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Contains("participant-not-found", await unknown.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("ADMIN")]
+    [InlineData("SCOUT_LEADER")]
+    public async Task OnlySecretaryReachesThePromotionEndpoints(string role)
+    {
+        using var candidate = await PromotionCandidate(Ci, role);
+        using var promotion = await Promote(1, role);
+        using var registration = await Send(
+            HttpMethod.Post,
+            "/api/v1/secretariat/participants/leaders",
+            LeaderData(),
+            role
+        );
+        using var retry = await Send(
+            HttpMethod.Post,
+            "/api/v1/secretariat/invitations/standalone/1/retry",
+            role: role
+        );
+
+        Assert.All(
+            new[] { candidate, promotion, registration, retry },
+            response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode)
+        );
+    }
+
+    private Task<HttpResponseMessage> PromotionCandidate(
+        string ci,
+        string role = "DISTRICT_SECRETARY"
+    ) =>
+        Send(
+            HttpMethod.Post,
+            "/api/v1/secretariat/participants/promotion-candidate",
+            new { ci },
+            role
+        );
 
     private async Task<long> EnrollRover(long sessionId)
     {

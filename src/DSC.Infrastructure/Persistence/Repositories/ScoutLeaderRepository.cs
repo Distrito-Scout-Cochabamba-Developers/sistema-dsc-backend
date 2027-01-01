@@ -2,6 +2,7 @@ using DSC.Domain.Entities;
 using DSC.Domain.Enums;
 using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
+using DSC.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace DSC.Infrastructure.Persistence.Repositories;
@@ -27,18 +28,6 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
                 .ToListAsync(cancellationToken);
     }
 
-    public Task<int> CountRoverParticipationsAsync(
-        long personId,
-        CancellationToken cancellationToken
-    ) =>
-        dbContext.TrainingModuleEnrollments.CountAsync(
-            e =>
-                e.PersonId == personId
-                && e.FormationCondition == FormationConditionCodes.Rover
-                && !e.HadAccount,
-            cancellationToken
-        );
-
     public async Task<bool> LockRoverParticipationsAsync(
         long personId,
         CancellationToken cancellationToken
@@ -59,10 +48,7 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
 
     public async Task CompleteLeaderAsync(
         long personId,
-        string firstName,
-        string lastName,
-        string phone,
-        string email,
+        LeaderProfile profile,
         CancellationToken cancellationToken
     )
     {
@@ -71,50 +57,23 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
             .Include(p => p.ScoutLeader)
             .SingleAsync(p => p.Id == personId, cancellationToken);
         var catalogs = await PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
-        var emailType = await PersonCatalogs.EmailAsync(dbContext, cancellationToken);
-        person.FirstName = firstName;
-        person.FirstLastName = lastName;
-        person.FormationCondition = FormationConditionCodes.Leader;
-        person.ScoutLeader ??= new ScoutLeader();
-        SetContact(catalogs.CellphoneTypeId, phone);
-        SetContact(emailType, email);
+        var emailTypeId = await PersonCatalogs.EmailAsync(dbContext, cancellationToken);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        person.BecomeLeader(profile.FirstName, profile.LastName);
+        person.SetPrimaryContact(
+            catalogs.CellphoneTypeId,
+            catalogs.PersonalPurposeId,
+            profile.Phone,
+            today
+        );
+        person.SetPrimaryContact(emailTypeId, catalogs.PersonalPurposeId, profile.Email, today);
         await dbContext.SaveChangesAsync(cancellationToken);
-
-        void SetContact(short type, string value)
-        {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var contacts = person
-                .ContactMechanisms.Where(c =>
-                    c.ContactMechanismTypeId == type
-                    && c.ContactPurposeTypeId == catalogs.PersonalPurposeId
-                    && c.ValidFrom <= today
-                    && (c.ValidUntil == null || c.ValidUntil >= today)
-                )
-                .ToArray();
-            var primary = contacts.FirstOrDefault(c => c.IsPrimary) ?? contacts.FirstOrDefault();
-            if (primary is null)
-            {
-                primary = new PersonContactMechanism
-                {
-                    ContactMechanismTypeId = type,
-                    ContactPurposeTypeId = catalogs.PersonalPurposeId,
-                };
-                person.ContactMechanisms.Add(primary);
-            }
-            foreach (var contact in contacts)
-                contact.IsPrimary = false;
-            primary.IsPrimary = true;
-            primary.ContactValue = value;
-        }
     }
 
     public async Task<Person> CreateSecretariatLeaderAsync(
         string ci,
         string? extension,
-        string firstName,
-        string lastName,
-        string phone,
-        string email,
+        LeaderProfile profile,
         CancellationToken cancellationToken
     )
     {
@@ -125,8 +84,8 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
         {
             IdCard = ci,
             IdCardExtension = extension,
-            FirstName = firstName,
-            FirstLastName = lastName,
+            FirstName = profile.FirstName,
+            FirstLastName = profile.LastName,
             PersonStatusId = catalogs.ActiveStatusId,
             FormationCondition = FormationConditionCodes.Leader,
             ScoutLeader = new ScoutLeader(),
@@ -136,7 +95,7 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
                 {
                     ContactMechanismTypeId = catalogs.CellphoneTypeId,
                     ContactPurposeTypeId = catalogs.PersonalPurposeId,
-                    ContactValue = phone,
+                    ContactValue = profile.Phone,
                     IsPrimary = true,
                     ValidFrom = today,
                 },
@@ -144,7 +103,7 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
                 {
                     ContactMechanismTypeId = emailTypeId,
                     ContactPurposeTypeId = catalogs.PersonalPurposeId,
-                    ContactValue = email,
+                    ContactValue = profile.Email,
                     IsPrimary = true,
                     ValidFrom = today,
                 },
@@ -154,13 +113,8 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
         return person;
     }
 
-    public async Task<short> CellphoneTypeIdAsync(CancellationToken cancellationToken) =>
-        await dbContext
-            .ContactMechanismTypes.AsNoTracking()
-            .Where(type => type.Code == PersonCatalogs.CellphoneMechanism)
-            .Select(type => (short?)type.Id)
-            .SingleOrDefaultAsync(cancellationToken)
-        ?? 2;
+    public Task<short> CellphoneTypeIdAsync(CancellationToken cancellationToken) =>
+        PersonCatalogs.CellphoneAsync(dbContext, cancellationToken);
 
     public async Task<IReadOnlyList<Person>> FindByCiAsync(
         string ciNumber,

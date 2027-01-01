@@ -47,10 +47,7 @@ public class SecretariatCatalogsMigrationTests(RequirementsPostgres postgres)
             ).CreateSecretariatLeaderAsync(
                 "9100063",
                 null,
-                "Ana",
-                "Ficticia",
-                "70000000",
-                "ana@example.test",
+                new("Ana", "Ficticia", "70000000", "ana@example.test"),
                 CancellationToken.None
             )
         );
