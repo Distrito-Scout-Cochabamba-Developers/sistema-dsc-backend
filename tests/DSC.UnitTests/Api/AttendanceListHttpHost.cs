@@ -50,6 +50,17 @@ public abstract class AttendanceListHttpHost(RequirementsPostgres postgres) : IA
     protected static readonly Actor Sara = new(803, 703, "DISTRICT_SECRETARY");
     protected static readonly Actor Carla = new(804, 704, "ADULT_RESOURCES_COORDINATOR");
     protected static readonly Actor Ana = new(805, 705, "SCOUT_LEADER");
+    protected static readonly Actor DiegoAsSecretary = Diego with { Role = "DISTRICT_SECRETARY" };
+
+    protected static Actor ActorNamed(string name) =>
+        name switch
+        {
+            nameof(Diego) => Diego,
+            nameof(Sara) => Sara,
+            nameof(Carla) => Carla,
+            nameof(DiegoAsSecretary) => DiegoAsSecretary,
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
 
     protected static readonly DateTimeOffset Now = new(2026, 12, 3, 16, 0, 0, TimeSpan.Zero);
 

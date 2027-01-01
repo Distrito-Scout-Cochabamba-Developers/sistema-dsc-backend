@@ -14,17 +14,6 @@ public class AttendanceRecordingPeriodHttpTests(RequirementsPostgres postgres)
     private const string Closed = "urn:dsc:attendance:recording-closed";
     private const string Forbidden = "urn:dsc:authorization:forbidden";
 
-    private static readonly Actor DiegoAsSecretary = Diego with { Role = "DISTRICT_SECRETARY" };
-
-    private static Actor ActorNamed(string name) =>
-        name switch
-        {
-            nameof(Diego) => Diego,
-            nameof(Sara) => Sara,
-            nameof(Carla) => Carla,
-            _ => DiegoAsSecretary,
-        };
-
     private void SetBoliviaTime(string localTime) =>
         clock.UtcNow = DateTimeOffset.Parse(localTime + "-04:00");
 

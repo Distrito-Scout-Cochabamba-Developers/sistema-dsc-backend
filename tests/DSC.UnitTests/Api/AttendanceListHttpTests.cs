@@ -152,14 +152,7 @@ public class AttendanceListHttpTests(RequirementsPostgres postgres)
     [InlineData(nameof(Carla))]
     public async Task CancelledSession_IsRejectedForEveryRole(string actor)
     {
-        Authenticate(
-            actor switch
-            {
-                nameof(Diego) => Diego,
-                nameof(Sara) => Sara,
-                _ => Carla,
-            }
-        );
+        Authenticate(ActorNamed(actor));
 
         using var response = await RecordAsync(
             CancelledSchedule,
