@@ -9,7 +9,7 @@ using DSC.Domain.ValueObjects;
 
 namespace DSC.Application.Commands;
 
-/// <summary>Alta mínima inseparable de la inscripción asistida.</summary>
+/// <summary>Datos obligatorios del alta de dirigente por Secretaría.</summary>
 public record NewSecretariatLeader(
     string Ci,
     string? Extension,
@@ -18,6 +18,12 @@ public record NewSecretariatLeader(
     string Phone,
     string Email
 );
+
+/// <summary>Conflicto de elegibilidad detectado durante el alta de dirigente.</summary>
+public sealed class LeaderRegistrationConflict(string code) : Exception
+{
+    public string Code { get; } = code;
+}
 
 /// <summary>Coordina identidad y cupo bajo la misma transacción.</summary>
 public class SecretariatEnrollment(
@@ -42,12 +48,7 @@ public class SecretariatEnrollment(
         }
     }
 
-    public Task<TrainingModuleEnrollment> CreateAsync(
-        long sessionId,
-        long operatorId,
-        NewSecretariatLeader input,
-        CancellationToken cancellationToken
-    )
+    private static CiNumber ValidateLeader(NewSecretariatLeader input)
     {
         var ci = Parse(input.Ci, input.Extension);
         if (
@@ -64,24 +65,122 @@ public class SecretariatEnrollment(
             throw new DomainException(
                 "Nombres, apellidos, celular y correo válido son obligatorios."
             );
+        return ci;
+    }
+
+    /// <summary>Registra a un dirigente sin crear una inscripción. La promoción exige evidencia histórica.</summary>
+    public Task<long> RegisterLeaderAsync(
+        long? personId,
+        NewSecretariatLeader input,
+        bool promotion,
+        CancellationToken cancellationToken
+    )
+    {
+        var ci = ValidateLeader(input);
+        var extension = string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension;
+        return unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                await people.LockCiAsync(ci.Number, token);
+                if (personId is null)
+                {
+                    if (promotion)
+                        throw new LeaderRegistrationConflict("no-rover-participation");
+                    await EnsureNewIdentityAsync(ci.Number, extension, token);
+                    var created = await people.CreateSecretariatLeaderAsync(
+                        ci.Number,
+                        extension,
+                        input.FirstName.Trim(),
+                        input.LastName.Trim(),
+                        input.Phone.Trim(),
+                        input.Email.Trim(),
+                        token
+                    );
+                    return await invitations.CreatePendingAsync(
+                        created.Id,
+                        null,
+                        input.Email,
+                        token
+                    );
+                }
+
+                var person = await MatchPersonAsync(ci, personId.Value, token);
+                if (person.User is not null)
+                    throw new LeaderRegistrationConflict("account-exists");
+                var participated = await people.LockRoverParticipationsAsync(person.Id, token);
+                if (promotion && !participated)
+                    throw new LeaderRegistrationConflict("no-rover-participation");
+                if (!promotion && participated)
+                    throw new LeaderRegistrationConflict("promotion-required");
+
+                await people.CompleteLeaderAsync(
+                    person.Id,
+                    input.FirstName.Trim(),
+                    input.LastName.Trim(),
+                    input.Phone.Trim(),
+                    input.Email.Trim(),
+                    token
+                );
+                return await invitations.CreatePendingAsync(person.Id, null, input.Email, token);
+            },
+            cancellationToken
+        );
+    }
+
+    private async Task<Person> MatchPersonAsync(CiNumber ci, long personId, CancellationToken token)
+    {
+        var extension = string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension;
+        var matches = await people.FindByCiAsync(ci.Number, extension, token);
+        // Varias personas con el Carnet de Identidad, o ninguna con ese complemento pero sí con otros: se pide el complemento.
+        if (
+            matches.Count > 1
+            || (
+                matches.Count == 0
+                && extension is not null
+                && CiExtensionRule.Classify(
+                    await people.ExtensionsOfCiAsync(ci.Number, token),
+                    extension
+                ) == CiPresence.OtherComplement
+            )
+        )
+            throw new CiExtensionRequiredException();
+        if (matches.Count != 1 || matches[0].Id != personId)
+            throw new AmbiguousSecretariatCiException();
+        return matches[0];
+    }
+
+    private async Task EnsureNewIdentityAsync(
+        string number,
+        string? extension,
+        CancellationToken token
+    )
+    {
+        switch (
+            CiExtensionRule.Classify(await people.ExtensionsOfCiAsync(number, token), extension)
+        )
+        {
+            case CiPresence.ExactMatch:
+                throw new AmbiguousSecretariatCiException();
+            case CiPresence.OtherComplement:
+                throw new CiExtensionRequiredException();
+        }
+    }
+
+    public Task<TrainingModuleEnrollment> CreateAsync(
+        long sessionId,
+        long operatorId,
+        NewSecretariatLeader input,
+        CancellationToken cancellationToken
+    )
+    {
+        var ci = ValidateLeader(input);
         return unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
                 await people.LockCiAsync(ci.Number, token);
                 // Un Carnet de Identidad existente nunca se duplica ni se crea con otro complemento sin que el operador lo desambigüe.
                 var extension = string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension;
-                switch (
-                    CiExtensionRule.Classify(
-                        await people.ExtensionsOfCiAsync(ci.Number, token),
-                        extension
-                    )
-                )
-                {
-                    case CiPresence.ExactMatch:
-                        throw new AmbiguousSecretariatCiException();
-                    case CiPresence.OtherComplement:
-                        throw new CiExtensionRequiredException();
-                }
+                await EnsureNewIdentityAsync(ci.Number, extension, token);
                 var person = await people.CreateSecretariatLeaderAsync(
                     ci.Number,
                     string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension,
@@ -129,23 +228,7 @@ public class SecretariatEnrollment(
                 if (ci is not null)
                 {
                     await people.LockCiAsync(ci.Number, token);
-                    var extension = string.IsNullOrEmpty(ci.Extension) ? null : ci.Extension;
-                    var matches = await people.FindByCiAsync(ci.Number, extension, token);
-                    // Varias personas con el Carnet de Identidad, o ninguna con ese complemento pero sí con otros: se pide el complemento.
-                    if (
-                        matches.Count > 1
-                        || (
-                            matches.Count == 0
-                            && extension is not null
-                            && CiExtensionRule.Classify(
-                                await people.ExtensionsOfCiAsync(ci.Number, token),
-                                extension
-                            ) == CiPresence.OtherComplement
-                        )
-                    )
-                        throw new CiExtensionRequiredException();
-                    if (matches.Count != 1 || matches[0].Id != personId)
-                        throw new AmbiguousSecretariatCiException();
+                    await MatchPersonAsync(ci, personId, token);
                 }
                 var person = await people.GetByIdAsync(personId, token);
                 if (person is null)

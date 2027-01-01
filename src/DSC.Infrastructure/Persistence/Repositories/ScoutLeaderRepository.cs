@@ -27,6 +27,87 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
                 .ToListAsync(cancellationToken);
     }
 
+    public Task<int> CountRoverParticipationsAsync(
+        long personId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.TrainingModuleEnrollments.CountAsync(
+            e =>
+                e.PersonId == personId
+                && e.FormationCondition == FormationConditionCodes.Rover
+                && !e.HadAccount,
+            cancellationToken
+        );
+
+    public async Task<bool> LockRoverParticipationsAsync(
+        long personId,
+        CancellationToken cancellationToken
+    )
+    {
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM person WHERE id = {personId} FOR UPDATE",
+            cancellationToken
+        );
+        // Una cancelación concurrente no debe eliminar la última participación durante la promoción.
+        var rows = await dbContext
+            .Database.SqlQuery<long>(
+                $"SELECT id AS \"Value\" FROM training_module_enrollment WHERE person_id = {personId} AND formation_condition = {FormationConditionCodes.Rover} AND NOT had_account ORDER BY id FOR UPDATE"
+            )
+            .ToListAsync(cancellationToken);
+        return rows.Count > 0;
+    }
+
+    public async Task CompleteLeaderAsync(
+        long personId,
+        string firstName,
+        string lastName,
+        string phone,
+        string email,
+        CancellationToken cancellationToken
+    )
+    {
+        var person = await dbContext
+            .Persons.Include(p => p.ContactMechanisms)
+            .Include(p => p.ScoutLeader)
+            .SingleAsync(p => p.Id == personId, cancellationToken);
+        var catalogs = await PersonCatalogs.ResolveAsync(dbContext, cancellationToken);
+        var emailType = await PersonCatalogs.EmailAsync(dbContext, cancellationToken);
+        person.FirstName = firstName;
+        person.FirstLastName = lastName;
+        person.FormationCondition = FormationConditionCodes.Leader;
+        person.ScoutLeader ??= new ScoutLeader();
+        SetContact(catalogs.CellphoneTypeId, phone);
+        SetContact(emailType, email);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        void SetContact(short type, string value)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var contacts = person
+                .ContactMechanisms.Where(c =>
+                    c.ContactMechanismTypeId == type
+                    && c.ContactPurposeTypeId == catalogs.PersonalPurposeId
+                    && c.ValidFrom <= today
+                    && (c.ValidUntil == null || c.ValidUntil >= today)
+                )
+                .ToArray();
+            var primary = contacts.FirstOrDefault(c => c.IsPrimary) ?? contacts.FirstOrDefault();
+            if (primary is null)
+            {
+                primary = new PersonContactMechanism
+                {
+                    ContactMechanismTypeId = type,
+                    ContactPurposeTypeId = catalogs.PersonalPurposeId,
+                };
+                person.ContactMechanisms.Add(primary);
+            }
+            foreach (var contact in contacts)
+                contact.IsPrimary = false;
+            primary.IsPrimary = true;
+            primary.ContactValue = value;
+        }
+    }
+
     public async Task<Person> CreateSecretariatLeaderAsync(
         string ci,
         string? extension,
@@ -72,6 +153,14 @@ public class ScoutLeaderRepository(ScoutDbContext dbContext) : IScoutLeaderRepos
         await AddAsync(person, cancellationToken);
         return person;
     }
+
+    public async Task<short> CellphoneTypeIdAsync(CancellationToken cancellationToken) =>
+        await dbContext
+            .ContactMechanismTypes.AsNoTracking()
+            .Where(type => type.Code == PersonCatalogs.CellphoneMechanism)
+            .Select(type => (short?)type.Id)
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? 2;
 
     public async Task<IReadOnlyList<Person>> FindByCiAsync(
         string ciNumber,

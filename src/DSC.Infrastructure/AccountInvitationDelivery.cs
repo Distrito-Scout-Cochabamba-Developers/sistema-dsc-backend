@@ -22,8 +22,19 @@ public sealed class AccountInvitationDelivery(
     ILogger<AccountInvitationDelivery> logger
 ) : IAccountInvitationDelivery
 {
-    public async Task<InvitationDeliveryOutcome> DeliverAsync(
+    public Task<InvitationDeliveryOutcome> DeliverAsync(
         long enrollmentId,
+        CancellationToken cancellationToken
+    ) => DeliverLockedAsync(enrollmentId, null, cancellationToken);
+
+    public Task<InvitationDeliveryOutcome> DeliverStandaloneAsync(
+        long invitationId,
+        CancellationToken cancellationToken
+    ) => DeliverLockedAsync(null, invitationId, cancellationToken);
+
+    private async Task<InvitationDeliveryOutcome> DeliverLockedAsync(
+        long? enrollmentId,
+        long? invitationId,
         CancellationToken cancellationToken
     )
     {
@@ -38,11 +49,14 @@ public sealed class AccountInvitationDelivery(
                     System.Data.IsolationLevel.ReadCommitted,
                     cancellationToken
                 );
-                var locked = await db
-                    .Database.SqlQuery<long>(
-                        $"SELECT id AS \"Value\" FROM account_invitation WHERE enrollment_id = {enrollmentId} FOR UPDATE"
+                var query = enrollmentId is long enrollment
+                    ? db.Database.SqlQuery<long>(
+                        $"SELECT id AS \"Value\" FROM account_invitation WHERE enrollment_id = {enrollment} FOR UPDATE"
                     )
-                    .ToListAsync(cancellationToken);
+                    : db.Database.SqlQuery<long>(
+                        $"SELECT id AS \"Value\" FROM account_invitation WHERE id = {invitationId} AND enrollment_id IS NULL FOR UPDATE"
+                    );
+                var locked = await query.ToListAsync(cancellationToken);
                 if (locked.Count == 0)
                     return InvitationDeliveryOutcome.NotFound;
                 var invitation = await db
@@ -120,13 +134,14 @@ public sealed class AccountInvitationDelivery(
     public Task<List<PendingInvitationDto>> ListPendingAsync(CancellationToken cancellationToken) =>
         db
             .AccountInvitations.AsNoTracking()
-            .Where(i => i.Status == AccountInvitation.Pending && i.EnrollmentId != null)
+            .Where(i => i.Status == AccountInvitation.Pending)
             .OrderBy(i => i.Id)
             .Select(i => new PendingInvitationDto(
-                i.EnrollmentId!.Value,
+                i.EnrollmentId,
                 i.Attempts,
                 i.LastFailureCode,
-                i.CreatedAt
+                i.CreatedAt,
+                i.EnrollmentId == null ? i.Id : null
             ))
             .ToListAsync(cancellationToken);
 

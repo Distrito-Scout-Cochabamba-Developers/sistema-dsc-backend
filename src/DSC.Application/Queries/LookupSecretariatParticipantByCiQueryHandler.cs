@@ -58,10 +58,11 @@ public class LookupSecretariatParticipantByCiQueryHandler(IScoutLeaderRepository
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var cellphoneId = await leaderRepository.CellphoneTypeIdAsync(cancellationToken);
         var phone =
             person
                 .ContactMechanisms.Where(contact =>
-                    contact.ContactMechanismTypeId == 2
+                    contact.ContactMechanismTypeId == cellphoneId
                     && contact.ValidFrom <= today
                     && (contact.ValidUntil is null || contact.ValidUntil >= today)
                 )
@@ -92,7 +93,13 @@ public class LookupSecretariatParticipantByCiQueryHandler(IScoutLeaderRepository
             person.User is not null,
             person.ScoutLeader is not null,
             person.IsProfileComplete,
-            person.FormationCondition
+            person.FormationCondition,
+            RoverParticipationCount: await leaderRepository.CountRoverParticipationsAsync(
+                person.Id,
+                cancellationToken
+            ),
+            RegisteredFirstName: person.FirstName,
+            RegisteredLastName: person.FirstLastName
         );
     }
 }

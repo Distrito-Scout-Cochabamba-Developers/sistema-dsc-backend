@@ -5,8 +5,19 @@ public record class TrainingHistoryDto(
     DateOnly AsOf,
     IReadOnlyList<TrainingHistoryLevelDto> Levels,
     IReadOnlyList<TrainingHistoryModuleDto> Modules,
-    IReadOnlyList<TrainingHistoryTaughtModuleDto> TaughtModules
+    IReadOnlyList<TrainingHistoryTaughtModuleDto> TaughtModules,
+    IReadOnlyList<RoverProgrammingDto> RoverProgrammings
 );
+
+/// <summary>Participación previa como Rover sin cuenta, independiente de la aprobación del módulo.</summary>
+public record RoverProgrammingDto(
+    long ProgrammingId,
+    string ModuleName,
+    IReadOnlyList<RoverAttendanceDto> Sessions
+);
+
+/// <summary>Asistencia por sesión. Un valor nulo indica que todavía no hay anotación.</summary>
+public record RoverAttendanceDto(short PartNumber, DateOnly Date, bool? Present);
 
 /// <summary>Módulo en el que el dirigente es disertante; una sesión de hoy aún cuenta como pendiente.</summary>
 public record class TrainingHistoryTaughtModuleDto(

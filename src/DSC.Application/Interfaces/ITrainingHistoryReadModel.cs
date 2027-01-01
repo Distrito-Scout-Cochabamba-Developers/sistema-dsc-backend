@@ -10,6 +10,12 @@ public interface ITrainingHistoryReadModel
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Programaciones cursadas como Rover sin cuenta y sus listas de asistencia.</summary>
+    Task<IReadOnlyList<RoverProgrammingDto>> ListRoverProgrammingsAsync(
+        long personId,
+        CancellationToken cancellationToken
+    );
+
     Task<IReadOnlyList<TrainingHistoryModuleRow>> ListModulesAsync(
         long personId,
         CancellationToken cancellationToken = default

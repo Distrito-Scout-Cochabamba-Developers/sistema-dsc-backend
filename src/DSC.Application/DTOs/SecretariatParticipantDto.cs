@@ -11,5 +11,8 @@ public record SecretariatParticipantDto(
     bool IsScoutLeader,
     bool IsProfileComplete,
     string? Condition = null,
-    bool? IsEnrolled = null
+    bool? IsEnrolled = null,
+    int RoverParticipationCount = 0,
+    string? RegisteredFirstName = null,
+    string? RegisteredLastName = null
 );
