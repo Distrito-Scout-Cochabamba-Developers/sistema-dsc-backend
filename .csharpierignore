@@ -5,5 +5,5 @@
 .vs/**
 .idea/**
 node_modules/**
-.agent/**
+.agents/**
 .claude/**
