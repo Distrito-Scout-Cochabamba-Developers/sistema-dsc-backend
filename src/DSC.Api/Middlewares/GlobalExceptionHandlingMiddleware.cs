@@ -200,6 +200,14 @@ public class GlobalExceptionHandlingMiddleware(
                 ApprovalDateInFutureException => "urn:dsc:training-history:approval-date-in-future",
                 PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
                 DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
+                InvalidTrainingLevelGrantDateException =>
+                    "urn:dsc:training-level:granted-on-in-future",
+                TrainingLevelNotFoundException => "urn:dsc:training-level:level-not-found",
+                InvalidTrainingLevelCertificateException =>
+                    "urn:dsc:training-level:invalid-certificate",
+                TrainingLevelAlreadyGrantedException => "urn:dsc:training-level:already-granted",
+                TrainingLevelCertificateAlreadyUsedException =>
+                    "urn:dsc:training-level:certificate-already-used",
                 LeaderSearchTooShortException => "urn:dsc:training-history:search-too-short",
                 NotificationNotFoundException => "urn:dsc:notification:not-found",
                 InvalidNotificationLimitException => "urn:dsc:notification:invalid-limit",

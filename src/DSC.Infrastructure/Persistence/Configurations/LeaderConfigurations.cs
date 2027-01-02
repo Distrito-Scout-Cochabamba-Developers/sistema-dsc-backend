@@ -25,6 +25,9 @@ public class ScoutLeaderConfiguration : IEntityTypeConfiguration<ScoutLeader>
 public class ScoutLeaderTrainingLevelConfiguration
     : IEntityTypeConfiguration<ScoutLeaderTrainingLevel>
 {
+    public const string CurrentLevelIndex = "ux_scout_leader_training_level_current";
+    public const string CertificateIndex = "IX_scout_leader_training_level_certificate_file_id";
+
     public void Configure(EntityTypeBuilder<ScoutLeaderTrainingLevel> builder)
     {
         builder.ToTable(
@@ -69,10 +72,10 @@ public class ScoutLeaderTrainingLevelConfiguration
 
         builder
             .HasIndex(x => new { x.PersonId, x.TrainingLevelId })
-            .HasDatabaseName("ux_scout_leader_training_level_current")
+            .HasDatabaseName(CurrentLevelIndex)
             .IsUnique()
             .HasFilter("withdrawn_at IS NULL");
-        builder.HasIndex(x => x.CertificateFileId).IsUnique();
+        builder.HasIndex(x => x.CertificateFileId).HasDatabaseName(CertificateIndex).IsUnique();
 
         // Destino de la clave compuesta de la confirmación de nivel.
         builder.HasAlternateKey(x => new

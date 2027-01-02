@@ -64,10 +64,12 @@ public sealed class LeaderTrainingLevelsHttpTests(RequirementsPostgres postgres)
     );
 
     private sealed record Level(
+        long Id,
         string LevelCode,
         string LevelName,
         string LineCode,
         string GrantedOn,
+        DateTimeOffset GrantedAt,
         string Origin,
         PersonRef GrantedBy,
         long? CertificateFileId,
@@ -106,6 +108,8 @@ public sealed class LeaderTrainingLevelsHttpTests(RequirementsPostgres postgres)
         Assert.Equal("Asesor Personal de Formación", advisor.LevelName);
         Assert.Equal("AE", advisor.LineCode);
         Assert.Equal("2025-08-10", advisor.GrantedOn);
+        Assert.Equal(new DateTimeOffset(2025, 8, 11, 12, 0, 0, TimeSpan.Zero), advisor.GrantedAt);
+        Assert.Equal(3, levels.Select(l => l.Id).Where(id => id > 0).Distinct().Count());
         Assert.Equal("MANUAL_REGISTRATION", advisor.Origin);
         Assert.Equal(new PersonRef(708, "Rita Paz"), advisor.GrantedBy);
         Assert.Equal(9301, advisor.CertificateFileId);

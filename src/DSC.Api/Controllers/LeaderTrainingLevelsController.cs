@@ -1,3 +1,4 @@
+using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
@@ -11,7 +12,8 @@ namespace DSC.Api.Controllers;
 [Route("v1/leaders/{personId:long}")]
 public class LeaderTrainingLevelsController(
     GetLeaderTrainingLevelsQueryHandler levelsHandler,
-    GetTrainingAdvisorEligibilityQueryHandler eligibilityHandler
+    GetTrainingAdvisorEligibilityQueryHandler eligibilityHandler,
+    RegisterTrainingLevelCommandHandler registerHandler
 ) : ControllerBase
 {
     [HttpGet("training-levels")]
@@ -32,6 +34,31 @@ public class LeaderTrainingLevelsController(
     {
         Response.Headers.CacheControl = "no-store";
         return Ok(await levelsHandler.HandleAsync(personId, cancellationToken));
+    }
+
+    [HttpPost("training-levels")]
+    [EndpointSummary("Registra a mano un nivel de formación ya obtenido")]
+    [EndpointDescription(
+        "DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Nivel activo de cualquier línea y fecha de obtención no futura en Bolivia; "
+            + "`certificateFileId` opcional, de un archivo `TRAINING_LEVEL_CERTIFICATE` subido por quien registra. "
+            + "400 si la fecha, el nivel o el certificado no valen; 403 para otros roles; 404 si el dirigente no existe; "
+            + "409 si ya tiene vigente el nivel o el certificado ya se usó."
+    )]
+    [ProducesResponseType(typeof(LeaderTrainingLevelDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<LeaderTrainingLevelDto>> Register(
+        [FromRoute] long personId,
+        [FromBody] RegisterTrainingLevelDto request,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        var created = await registerHandler.HandleAsync(personId, request, cancellationToken);
+        return Created($"/api/v1/leaders/{personId}/training-levels", created);
     }
 
     [HttpGet("training-advisor-eligibility")]

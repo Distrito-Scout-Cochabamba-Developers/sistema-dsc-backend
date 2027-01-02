@@ -3,6 +3,17 @@ namespace DSC.Domain.Exceptions;
 public sealed class InvalidTrainingLevelGrantDateException()
     : DomainException("La fecha de obtención del nivel no puede ser futura.");
 
+public sealed class TrainingLevelNotFoundException()
+    : DomainException("El nivel de formación no existe o está inactivo.");
+
+public sealed class InvalidTrainingLevelCertificateException()
+    : DomainException(
+        "El certificado no existe, no es un certificado de nivel de formación o lo subió otra persona."
+    );
+
+public sealed class TrainingLevelCertificateAlreadyUsedException()
+    : InvalidOperationException("El certificado ya respalda otro nivel de formación.");
+
 public sealed class TrainingLevelAlreadyGrantedException()
     : InvalidOperationException("El dirigente ya tiene este nivel de formación vigente.");
 
