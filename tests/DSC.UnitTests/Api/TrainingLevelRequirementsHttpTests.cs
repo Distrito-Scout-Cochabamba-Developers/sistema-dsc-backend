@@ -232,6 +232,7 @@ public class TrainingLevelRequirementsHttpTests(RequirementsPostgres postgres) :
         Assert.Equal("IM-I-II", level.Code);
         Assert.Equal("Insignia de Madera I-II", level.Name);
         Assert.Equal("PJ", level.TrainingLineCode);
+        Assert.Equal("Programa de Jóvenes", level.LineName);
         Assert.Equal(
             HttpStatusCode.NotFound,
             (

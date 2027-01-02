@@ -15,6 +15,7 @@ public class ListTrainingLevelsQueryHandler(ITrainingLevelRepository repository)
                 level.Code,
                 level.Name,
                 level.TrainingLine.Code,
+                level.TrainingLine.Name,
                 level.IsActive
             ))
             .ToArray();

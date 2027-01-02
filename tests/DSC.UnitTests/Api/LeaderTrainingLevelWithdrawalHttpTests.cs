@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 
@@ -147,9 +148,9 @@ public sealed class LeaderTrainingLevelWithdrawalHttpTests(RequirementsPostgres 
         );
 
         var first = WithdrawAsync(manager, AnaEligible, level.Id, "Primer motivo");
-        await WaitForBlockedSessionsAsync(1);
+        await db.WaitForBlockedAsync(1);
         var second = WithdrawAsync(coordinator, AnaEligible, level.Id, "Segundo motivo");
-        await WaitForBlockedSessionsAsync(2);
+        await db.WaitForBlockedAsync(2);
         await transaction.CommitAsync();
 
         using var kept = await first;
@@ -221,28 +222,34 @@ public sealed class LeaderTrainingLevelWithdrawalHttpTests(RequirementsPostgres 
         Assert.True((await ImIIIOfAsync(AnaEligible)).Current);
     }
 
+    [Theory]
+    [InlineData("{ no es JSON")]
+    [InlineData(null)]
+    public async Task OtherRolesAreForbiddenEvenWithAnUnreadableOrMissingBody(string? body)
+    {
+        Authenticate(AnaUser, AnaEligible, "SCOUT_LEADER");
+        using var content = body is null
+            ? null
+            : new StringContent(body, Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(
+            $"{LevelsPath(AnaEligible)}/{MissingGrant}/withdrawal",
+            content
+        );
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "urn:dsc:authorization:forbidden"
+        );
+    }
+
     [Fact]
     public async Task AnonymousIsUnauthorized()
     {
         using var response = await WithdrawAsync(client, AnaEligible, MissingGrant, Reason);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    private async Task WaitForBlockedSessionsAsync(int expected)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        while (
-            await db
-                .Database.SqlQuery<int>(
-                    $"""
-                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
-                    WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0
-                    """
-                )
-                .SingleAsync(timeout.Token) < expected
-        )
-            await Task.Delay(25, timeout.Token);
     }
 
     private static Task<HttpResponseMessage> WithdrawAsync(

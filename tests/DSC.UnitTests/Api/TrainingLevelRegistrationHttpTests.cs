@@ -81,7 +81,12 @@ public sealed class TrainingLevelRegistrationHttpTests(RequirementsPostgres post
         Withdrawal? Withdrawal
     );
 
-    private sealed record HistoryLevel(string LevelCode, string Origin, PersonRef GrantedBy);
+    private sealed record HistoryLevel(
+        string LevelCode,
+        DateTimeOffset GrantedAt,
+        string Origin,
+        PersonRef GrantedBy
+    );
 
     private sealed record History(HistoryLevel[] Levels);
 
@@ -315,7 +320,7 @@ public sealed class TrainingLevelRegistrationHttpTests(RequirementsPostgres post
             $"/api/v1/leaders/{Ana.PersonId}/training-history"
         );
         Assert.Equal(
-            new HistoryLevel("IM III", "MANUAL_REGISTRATION", new(Rita.PersonId, "Rita Paz")),
+            new HistoryLevel("IM III", Now, "MANUAL_REGISTRATION", new(Rita.PersonId, "Rita Paz")),
             Assert.Single(history!.Levels)
         );
     }
@@ -424,6 +429,25 @@ public sealed class TrainingLevelRegistrationHttpTests(RequirementsPostgres post
                 );
             }
         }
+    }
+
+    [Theory]
+    [InlineData("{ no es JSON")]
+    [InlineData(null)]
+    public async Task OtherRolesAreForbiddenEvenWithAnUnreadableOrMissingBody(string? body)
+    {
+        Authenticate(Ana);
+        using var content = body is null
+            ? null
+            : new StringContent(body, Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(LevelsPath(Ana.PersonId), content);
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "urn:dsc:authorization:forbidden"
+        );
     }
 
     [Fact]

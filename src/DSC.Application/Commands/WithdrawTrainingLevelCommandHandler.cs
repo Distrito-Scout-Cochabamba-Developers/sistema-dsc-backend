@@ -23,9 +23,7 @@ public class WithdrawTrainingLevelCommandHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (!TrainingLevelGrantRoles.All.Any(currentUser.IsInRole))
-            throw new ResourceAccessDeniedException();
-        var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
+        var userId = currentUser.RequireTrainingLevelGranter();
 
         return unitOfWork.ExecuteInTransactionAsync(
             async ct =>
@@ -38,7 +36,7 @@ public class WithdrawTrainingLevelCommandHandler(
                     ?? throw new TrainingLevelGrantNotFoundException();
                 level.Withdraw(request?.Reason, userId, clock.GetUtcNow().UtcDateTime);
                 await levels.SaveChangesAsync(ct);
-                return (await query.ListAsync(personId, ct)).Single(x => x.Id == id);
+                return await query.GetAsync(personId, id, ct);
             },
             cancellationToken
         );

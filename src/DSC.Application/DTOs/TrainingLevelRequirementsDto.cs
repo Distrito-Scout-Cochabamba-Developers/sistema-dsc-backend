@@ -3,7 +3,13 @@ using DSC.Domain.Entities;
 
 namespace DSC.Application.DTOs;
 
-public record TrainingLevelDto(string Code, string Name, string TrainingLineCode, bool IsActive);
+public record TrainingLevelDto(
+    string Code,
+    string Name,
+    string TrainingLineCode,
+    string LineName,
+    bool IsActive
+);
 
 public record MandatoryModuleDto(long Id, string Name, string? Description);
 

@@ -1,3 +1,4 @@
+using DSC.Api.Conventions;
 using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Queries;
@@ -39,6 +40,7 @@ public class LeaderTrainingLevelsController(
     }
 
     [HttpPost("training-levels")]
+    [TrainingLevelGranterOnly]
     [EndpointSummary("Registra a mano un nivel de formación ya obtenido")]
     [EndpointDescription(
         "DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Nivel activo de cualquier línea y fecha de obtención no futura en Bolivia; "
@@ -64,6 +66,7 @@ public class LeaderTrainingLevelsController(
     }
 
     [HttpPost("training-levels/{id:long}/withdrawal")]
+    [TrainingLevelGranterOnly]
     [EndpointSummary("Retira un nivel de formación vigente")]
     [EndpointDescription(
         "DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Exige motivo (hasta 255 caracteres) y guarda quién y cuándo; "

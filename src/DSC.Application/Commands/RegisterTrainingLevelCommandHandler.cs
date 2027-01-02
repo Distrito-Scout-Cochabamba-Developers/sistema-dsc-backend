@@ -29,9 +29,7 @@ public class RegisterTrainingLevelCommandHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (!TrainingLevelGrantRoles.All.Any(currentUser.IsInRole))
-            throw new ResourceAccessDeniedException();
-        var userId = currentUser.Id ?? throw new ResourceAccessDeniedException();
+        var userId = currentUser.RequireTrainingLevelGranter();
         if (!await leaders.LeaderExistsAsync(personId, cancellationToken))
             throw new LeaderNotFoundException();
         if (string.IsNullOrWhiteSpace(request.LevelCode) || request.GrantedOn is not { } grantedOn)
@@ -79,6 +77,6 @@ public class RegisterTrainingLevelCommandHandler(
             },
             cancellationToken
         );
-        return (await query.ListAsync(personId, cancellationToken)).Single(x => x.Id == id);
+        return await query.GetAsync(personId, id, cancellationToken);
     }
 }

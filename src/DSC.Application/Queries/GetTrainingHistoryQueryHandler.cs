@@ -44,6 +44,7 @@ public class GetTrainingHistoryQueryHandler(
                 level.LevelName,
                 level.LineCode,
                 level.GrantedOn,
+                level.GrantedAt,
                 level.Origin,
                 level.GrantedBy
             ))

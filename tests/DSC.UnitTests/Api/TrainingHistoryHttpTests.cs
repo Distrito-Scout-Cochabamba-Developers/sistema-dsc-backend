@@ -86,6 +86,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         string LevelName,
         string LineCode,
         string GrantedOn,
+        DateTimeOffset GrantedAt,
         string Origin,
         PersonRef GrantedBy
     );
@@ -150,6 +151,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
                 "Nivel Básico PJ",
                 "PJ",
                 "2025-08-10",
+                new DateTimeOffset(2025, 8, 11, 12, 0, 0, TimeSpan.Zero),
                 "MANUAL_REGISTRATION",
                 new PersonRef(708, "Rita Paz")
             ),

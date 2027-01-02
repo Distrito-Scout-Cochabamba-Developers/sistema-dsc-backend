@@ -36,6 +36,7 @@ public record class TrainingHistoryLevelDto(
     string LevelName,
     string LineCode,
     DateOnly GrantedOn,
+    DateTime GrantedAt,
     string Origin,
     PersonRefDto GrantedBy
 );

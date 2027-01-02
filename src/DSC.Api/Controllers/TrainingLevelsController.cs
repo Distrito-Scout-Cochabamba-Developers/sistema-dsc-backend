@@ -19,7 +19,7 @@ public class TrainingLevelsController(
     [HttpGet]
     [EndpointSummary("Lista niveles de formación")]
     [EndpointDescription(
-        "Requiere JWT. Incluye código, nombre, línea y estado del nivel, ordenados por nombre."
+        "Requiere JWT. Incluye código, nombre, código y nombre de la línea, y estado del nivel, ordenados por nombre."
     )]
     [ProducesResponseType(typeof(IReadOnlyList<TrainingLevelDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
