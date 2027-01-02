@@ -1,7 +1,10 @@
 using DSC.Domain.Entities;
+using DSC.Domain.Exceptions;
 using DSC.Domain.Repositories;
 using DSC.Domain.ValueObjects;
+using DSC.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DSC.Infrastructure.Persistence.Repositories;
 
@@ -53,6 +56,35 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
     public void AddConfirmation(LevelConfirmation confirmation) =>
         dbContext.LevelConfirmations.Add(confirmation);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        dbContext.SaveChangesAsync(cancellationToken);
+    public Task<long?> FindOwnerByCertificateAsync(
+        long fileId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext
+            .ScoutLeaderTrainingLevels.Where(x => x.CertificateFileId == fileId)
+            .Select(x => (long?)x.PersonId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException
+                    {
+                        SqlState: PostgresErrorCodes.UniqueViolation,
+                        ConstraintName: ScoutLeaderTrainingLevelConfiguration.CurrentLevelIndex
+                            or ScoutLeaderTrainingLevelConfiguration.CertificateIndex
+                    } unique
+            )
+        {
+            dbContext.ChangeTracker.Clear();
+            throw unique.ConstraintName == ScoutLeaderTrainingLevelConfiguration.CertificateIndex
+                ? new TrainingLevelCertificateAlreadyUsedException()
+                : new TrainingLevelAlreadyGrantedException();
+        }
+    }
 }

@@ -68,6 +68,10 @@ public static class DependencyInjection
             PriorModuleCertificate.Purpose(sp.GetRequiredService<IServiceScopeFactory>())
         );
         services.AddScoped<LeaderTrainingLevelsQuery>();
+        services.AddScoped<RegisterTrainingLevelCommandHandler>();
+        services.AddSingleton(sp =>
+            TrainingLevelCertificate.Purpose(sp.GetRequiredService<IServiceScopeFactory>())
+        );
         services.AddScoped<GetLeaderTrainingLevelsQueryHandler>();
         services.AddScoped<WithdrawTrainingLevelCommandHandler>();
         services.AddScoped<GetTrainingAdvisorEligibilityQueryHandler>();

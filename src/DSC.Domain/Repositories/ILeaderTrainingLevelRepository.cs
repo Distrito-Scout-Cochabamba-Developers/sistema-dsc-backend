@@ -28,5 +28,10 @@ public interface ILeaderTrainingLevelRepository
 
     void AddConfirmation(LevelConfirmation confirmation);
 
+    /// <returns>El <c>personId</c> del dirigente cuyo nivel usa el certificado, o nulo si no está vinculado.</returns>
+    Task<long?> FindOwnerByCertificateAsync(long fileId, CancellationToken cancellationToken);
+
+    /// <exception cref="DSC.Domain.Exceptions.TrainingLevelAlreadyGrantedException">409</exception>
+    /// <exception cref="DSC.Domain.Exceptions.TrainingLevelCertificateAlreadyUsedException">409</exception>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

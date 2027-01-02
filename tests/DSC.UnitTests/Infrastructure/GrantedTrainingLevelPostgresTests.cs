@@ -1,6 +1,8 @@
 using DSC.Domain.Entities;
 using DSC.Domain.Enums;
+using DSC.Domain.Exceptions;
 using DSC.Infrastructure.Persistence;
+using DSC.Infrastructure.Persistence.Repositories;
 using DSC.UnitTests.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -93,6 +95,22 @@ public class GrantedTrainingLevelPostgresTests(RequirementsPostgres postgres)
         db.ScoutLeaderTrainingLevels.Add(Grant(certificateFileId: CertificateId));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task RepositoryReportsALevelGrantedMeanwhileAsAlreadyGranted()
+    {
+        await using var dbLease = await postgres.CreateDatabase();
+        var db = dbLease.Context;
+        await SeedAsync(db);
+        db.ScoutLeaderTrainingLevels.Add(Grant());
+        await db.SaveChangesAsync();
+        var repository = new LeaderTrainingLevelRepository(db);
+        repository.Add(Grant());
+
+        await Assert.ThrowsAsync<TrainingLevelAlreadyGrantedException>(() =>
+            repository.SaveChangesAsync(default)
+        );
     }
 
     [Theory]

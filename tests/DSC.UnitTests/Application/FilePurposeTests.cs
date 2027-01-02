@@ -160,6 +160,7 @@ public class FilePurposeTests
                     "SUBMISSION_ATTACHMENT",
                     "SUBMISSION_BOOKLET",
                     "SUBMISSION_PROGRAM_CYCLE",
+                    TrainingLevelCertificate.PurposeCode,
                 ],
                 scope
                     .ServiceProvider.GetRequiredService<IFilePurposeRegistry>()

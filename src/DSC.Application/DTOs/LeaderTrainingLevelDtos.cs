@@ -14,6 +14,12 @@ public record class LeaderTrainingLevelDto(
     TrainingLevelWithdrawalDto? Withdrawal
 );
 
+public record class RegisterTrainingLevelDto(
+    string? LevelCode,
+    DateOnly? GrantedOn,
+    long? CertificateFileId
+);
+
 public record class TrainingLevelWithdrawalDto(
     string Reason,
     DateTime WithdrawnAt,
