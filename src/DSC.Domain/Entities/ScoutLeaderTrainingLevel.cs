@@ -10,6 +10,8 @@ namespace DSC.Domain.Entities;
 /// </summary>
 public class ScoutLeaderTrainingLevel
 {
+    public const int WithdrawalReasonMaxLength = 255;
+
     public long Id { get; private set; }
     public long PersonId { get; private set; }
     public TrainingLevelId TrainingLevelId { get; private set; }
@@ -67,14 +69,17 @@ public class ScoutLeaderTrainingLevel
         };
     }
 
-    public void Withdraw(string reason, long withdrawnByUserId, DateTime withdrawnAtUtc)
+    public void Withdraw(string? reason, long withdrawnByUserId, DateTime withdrawnAtUtc)
     {
         if (!IsCurrent)
             throw new TrainingLevelAlreadyWithdrawnException();
         if (string.IsNullOrWhiteSpace(reason))
             throw new TrainingLevelWithdrawalReasonRequiredException();
+        var trimmedReason = reason.Trim();
+        if (trimmedReason.Length > WithdrawalReasonMaxLength)
+            throw new TrainingLevelWithdrawalReasonTooLongException(WithdrawalReasonMaxLength);
 
-        WithdrawalReason = reason.Trim();
+        WithdrawalReason = trimmedReason;
         WithdrawnByUserId = withdrawnByUserId;
         WithdrawnAt = withdrawnAtUtc;
     }

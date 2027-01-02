@@ -37,9 +37,22 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
             cancellationToken
         );
 
+    public Task<ScoutLeaderTrainingLevel?> FindByIdAsync(
+        long personId,
+        long id,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.ScoutLeaderTrainingLevels.SingleOrDefaultAsync(
+            x => x.Id == id && x.PersonId == personId,
+            cancellationToken
+        );
+
     public void Add(ScoutLeaderTrainingLevel level) =>
         dbContext.ScoutLeaderTrainingLevels.Add(level);
 
     public void AddConfirmation(LevelConfirmation confirmation) =>
         dbContext.LevelConfirmations.Add(confirmation);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
+        dbContext.SaveChangesAsync(cancellationToken);
 }

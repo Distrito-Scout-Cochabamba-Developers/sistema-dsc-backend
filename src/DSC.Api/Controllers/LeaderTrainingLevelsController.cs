@@ -1,7 +1,9 @@
+using DSC.Application.Commands;
 using DSC.Application.DTOs;
 using DSC.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace DSC.Api.Controllers;
 
@@ -11,6 +13,7 @@ namespace DSC.Api.Controllers;
 [Route("v1/leaders/{personId:long}")]
 public class LeaderTrainingLevelsController(
     GetLeaderTrainingLevelsQueryHandler levelsHandler,
+    WithdrawTrainingLevelCommandHandler withdrawHandler,
     GetTrainingAdvisorEligibilityQueryHandler eligibilityHandler
 ) : ControllerBase
 {
@@ -32,6 +35,30 @@ public class LeaderTrainingLevelsController(
     {
         Response.Headers.CacheControl = "no-store";
         return Ok(await levelsHandler.HandleAsync(personId, cancellationToken));
+    }
+
+    [HttpPost("training-levels/{id:long}/withdrawal")]
+    [EndpointSummary("Retira un nivel de formación vigente")]
+    [EndpointDescription(
+        "DISTRICT_TRAINING_MANAGER o ADULT_RESOURCES_COORDINATOR. Exige motivo (hasta 255 caracteres) y guarda quién y cuándo; "
+            + "el nivel se conserva en la lista y deja de contar para la elegibilidad. 400 sin motivo o demasiado largo; "
+            + "403 para otros roles; 404 si no existe el dirigente o el nivel no es suyo; 409 si ya estaba retirado."
+    )]
+    [ProducesResponseType(typeof(LeaderTrainingLevelDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<LeaderTrainingLevelDto>> Withdraw(
+        [FromRoute] long personId,
+        [FromRoute] long id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] WithdrawTrainingLevelDto? request,
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await withdrawHandler.HandleAsync(personId, id, request, cancellationToken));
     }
 
     [HttpGet("training-advisor-eligibility")]

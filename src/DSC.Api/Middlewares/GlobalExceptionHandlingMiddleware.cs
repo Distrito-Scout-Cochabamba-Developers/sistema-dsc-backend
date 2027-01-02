@@ -201,6 +201,13 @@ public class GlobalExceptionHandlingMiddleware(
                 PriorModuleNotFoundException => "urn:dsc:training-history:module-not-found",
                 DuplicatePriorModuleException => "urn:dsc:training-history:duplicate-prior-module",
                 LeaderSearchTooShortException => "urn:dsc:training-history:search-too-short",
+                TrainingLevelWithdrawalReasonRequiredException =>
+                    "urn:dsc:training-level:withdrawal-reason-required",
+                TrainingLevelWithdrawalReasonTooLongException =>
+                    "urn:dsc:training-level:withdrawal-reason-too-long",
+                TrainingLevelGrantNotFoundException => "urn:dsc:training-level:grant-not-found",
+                TrainingLevelAlreadyWithdrawnException =>
+                    "urn:dsc:training-level:already-withdrawn",
                 NotificationNotFoundException => "urn:dsc:notification:not-found",
                 InvalidNotificationLimitException => "urn:dsc:notification:invalid-limit",
                 BookletLevelCompletedException => "urn:dsc:booklet:level-completed",

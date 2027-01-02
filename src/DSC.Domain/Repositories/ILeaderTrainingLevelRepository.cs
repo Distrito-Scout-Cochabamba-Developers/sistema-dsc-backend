@@ -17,7 +17,16 @@ public interface ILeaderTrainingLevelRepository
         CancellationToken cancellationToken
     );
 
+    /// <summary>Nivel otorgado a la persona, vigente o retirado; null si no existe o es de otra.</summary>
+    Task<ScoutLeaderTrainingLevel?> FindByIdAsync(
+        long personId,
+        long id,
+        CancellationToken cancellationToken
+    );
+
     void Add(ScoutLeaderTrainingLevel level);
 
     void AddConfirmation(LevelConfirmation confirmation);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -9,5 +9,11 @@ public sealed class TrainingLevelAlreadyGrantedException()
 public sealed class TrainingLevelWithdrawalReasonRequiredException()
     : DomainException("El retiro de un nivel de formación requiere un motivo.");
 
+public sealed class TrainingLevelWithdrawalReasonTooLongException(int maxLength)
+    : DomainException($"El motivo del retiro admite hasta {maxLength} caracteres.");
+
+public sealed class TrainingLevelGrantNotFoundException()
+    : KeyNotFoundException("El dirigente no tiene registrado ese nivel de formación.");
+
 public sealed class TrainingLevelAlreadyWithdrawnException()
     : InvalidOperationException("Este nivel de formación ya fue retirado.");

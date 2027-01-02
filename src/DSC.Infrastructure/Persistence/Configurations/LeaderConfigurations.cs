@@ -63,7 +63,7 @@ public class ScoutLeaderTrainingLevelConfiguration
         builder
             .Property(x => x.WithdrawalReason)
             .HasColumnName("withdrawal_reason")
-            .HasMaxLength(255);
+            .HasMaxLength(ScoutLeaderTrainingLevel.WithdrawalReasonMaxLength);
         builder.Property(x => x.WithdrawnByUserId).HasColumnName("withdrawn_by_user_id");
         builder.Property(x => x.WithdrawnAt).HasColumnName("withdrawn_at");
 

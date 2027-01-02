@@ -44,10 +44,12 @@ public class LeaderTrainingLevelsQuery(
 
     private static LeaderTrainingLevelDto ToDto(ScoutLeaderTrainingLevel level) =>
         new(
+            level.Id,
             level.TrainingLevel.Code,
             level.TrainingLevel.Name,
             level.TrainingLevel.TrainingLine.Code,
             level.GrantedOn,
+            level.GrantedAt,
             level.Origin.ToCode(),
             PersonRefDto.From(level.GrantedByUser.Person),
             level.CertificateFileId,
