@@ -137,29 +137,12 @@ public class AccountActivationHttpTests(RequirementsPostgres postgres) : IAsyncL
             userId
         );
         var redeem = RedeemAsync(token, Password);
-        await WaitForBlockedUpdateAsync();
+        await db.WaitForBlockedAsync(1);
         await Task.Delay(TimeSpan.FromSeconds(4));
         await transaction.CommitAsync();
         using var response = await redeem;
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(Password));
-    }
-
-    private async Task WaitForBlockedUpdateAsync()
-    {
-        await using var observer = new NpgsqlConnection(db.Database.GetConnectionString());
-        await observer.OpenAsync();
-        for (var i = 0; i < 100; i++)
-        {
-            await using var command = new NpgsqlCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%user%'",
-                observer
-            );
-            if ((long)(await command.ExecuteScalarAsync())! > 0)
-                return;
-            await Task.Delay(100);
-        }
-        throw new TimeoutException("El canje no quedó esperando el bloqueo");
     }
 
     [Fact]

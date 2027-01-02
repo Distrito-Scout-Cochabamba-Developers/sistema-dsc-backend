@@ -269,28 +269,11 @@ public abstract class ReviewAssignmentHttpHost(RequirementsPostgres postgres)
         foreach (var send in requests)
         {
             pending.Add(send());
-            await WaitForBlockedAsync(pending.Count);
+            await db.WaitForBlockedAsync(pending.Count);
         }
 
         await transaction.RollbackAsync();
         return await Task.WhenAll(pending);
-    }
-
-    protected async Task WaitForBlockedAsync(int expected)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (
-            await ScalarAsync(
-                """
-                SELECT count(*) AS "Value" FROM pg_stat_activity
-                WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0
-                """
-            ) < expected
-        )
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Nadie esperó el bloqueo del cuadernillo.");
-            await Task.Delay(20);
-        }
     }
 
     /// <summary>

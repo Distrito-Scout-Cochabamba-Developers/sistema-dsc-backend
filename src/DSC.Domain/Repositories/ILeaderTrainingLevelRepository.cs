@@ -24,6 +24,13 @@ public interface ILeaderTrainingLevelRepository
         CancellationToken cancellationToken
     );
 
+    /// <summary>Como <see cref="FindByIdAsync"/>, solo para lectura y con nivel, línea y personas cargados.</summary>
+    Task<ScoutLeaderTrainingLevel?> FindWithDetailsAsync(
+        long personId,
+        long id,
+        CancellationToken cancellationToken
+    );
+
     void Add(ScoutLeaderTrainingLevel level);
 
     void AddConfirmation(LevelConfirmation confirmation);

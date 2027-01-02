@@ -195,7 +195,7 @@ public class ReviewOverdueHttpTests(RequirementsPostgres postgres)
         await new BookletRepository(other).LockManyForUpdateAsync([bookletId]);
 
         var run = RunOnAsync(FirstOverdueDay);
-        await WaitForBlockedAsync(1);
+        await db.WaitForBlockedAsync(1);
         // Lo que dejan guardado una revisión o una reasignación hechas con el cuadernillo bloqueado.
         if (reviewed)
             await ObserveSubmissionsAsync(other, Hugo);

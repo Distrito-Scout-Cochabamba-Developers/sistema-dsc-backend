@@ -15,15 +15,8 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
         long personId,
         CancellationToken cancellationToken
     ) =>
-        await dbContext
-            .ScoutLeaderTrainingLevels.AsNoTracking()
+        await WithDetails()
             .Where(x => x.PersonId == personId)
-            .Include(x => x.TrainingLevel)
-                .ThenInclude(level => level.TrainingLine)
-            .Include(x => x.GrantedByUser)
-                .ThenInclude(user => user.Person)
-            .Include(x => x.WithdrawnByUser)
-                .ThenInclude(user => user!.Person)
             .OrderBy(x => x.WithdrawnAt != null)
             .ThenByDescending(x => x.GrantedOn)
             .ThenBy(x => x.Id)
@@ -49,6 +42,24 @@ public class LeaderTrainingLevelRepository(ScoutDbContext dbContext)
             x => x.Id == id && x.PersonId == personId,
             cancellationToken
         );
+
+    public Task<ScoutLeaderTrainingLevel?> FindWithDetailsAsync(
+        long personId,
+        long id,
+        CancellationToken cancellationToken
+    ) =>
+        WithDetails()
+            .SingleOrDefaultAsync(x => x.Id == id && x.PersonId == personId, cancellationToken);
+
+    private IQueryable<ScoutLeaderTrainingLevel> WithDetails() =>
+        dbContext
+            .ScoutLeaderTrainingLevels.AsNoTracking()
+            .Include(x => x.TrainingLevel)
+                .ThenInclude(level => level.TrainingLine)
+            .Include(x => x.GrantedByUser)
+                .ThenInclude(user => user.Person)
+            .Include(x => x.WithdrawnByUser)
+                .ThenInclude(user => user!.Person);
 
     public void Add(ScoutLeaderTrainingLevel level) =>
         dbContext.ScoutLeaderTrainingLevels.Add(level);

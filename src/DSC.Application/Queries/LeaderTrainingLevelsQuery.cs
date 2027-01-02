@@ -21,6 +21,17 @@ public class LeaderTrainingLevelsQuery(
         CancellationToken cancellationToken = default
     ) => (await LoadAsync(personId, cancellationToken)).Select(ToDto).ToArray();
 
+    /// <exception cref="TrainingLevelGrantNotFoundException">404</exception>
+    public async Task<LeaderTrainingLevelDto> GetAsync(
+        long personId,
+        long id,
+        CancellationToken cancellationToken = default
+    ) =>
+        ToDto(
+            await repository.FindWithDetailsAsync(personId, id, cancellationToken)
+                ?? throw new TrainingLevelGrantNotFoundException()
+        );
+
     public async Task<TrainingAdvisorEligibilityDto> GetAdvisorEligibilityAsync(
         long personId,
         CancellationToken cancellationToken = default

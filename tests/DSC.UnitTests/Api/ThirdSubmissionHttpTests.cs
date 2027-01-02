@@ -190,7 +190,7 @@ public class ThirdSubmissionHttpTests(RequirementsPostgres postgres)
         foreach (var send in requests)
         {
             pending.Add(send());
-            await WaitForBlockedAsync(pending.Count);
+            await db.WaitForBlockedAsync(pending.Count);
         }
         await meanwhile();
         await transaction.RollbackAsync();
