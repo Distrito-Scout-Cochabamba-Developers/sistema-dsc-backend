@@ -99,7 +99,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         bool Approved,
         string? ApprovalDate,
         bool PresentableToday,
-        JsonElement? UsedInLevel,
+        JsonElement[] UsedInLevels,
         string Origin,
         PersonRef? RegisteredBy,
         long? CertificateFileId
@@ -177,7 +177,7 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         Assert.True(intro.Approved);
         Assert.Equal("2026-11-27", intro.ApprovalDate);
         Assert.True(intro.PresentableToday);
-        Assert.Equal(JsonValueKind.Null, intro.UsedInLevel?.ValueKind ?? JsonValueKind.Null);
+        Assert.Empty(intro.UsedInLevels);
         Assert.Equal("SYSTEM", intro.Origin);
         Assert.Null(intro.RegisteredBy);
         Assert.Null(intro.CertificateFileId);
@@ -346,7 +346,10 @@ public sealed class TrainingHistoryHttpTests(RequirementsPostgres postgres) : IA
         );
         Assert.Equal(expected, Assert.Single(own.TaughtModules));
         Authenticate(Rita);
-        Assert.Equal(expected, Assert.Single((await GetAsync(LeaderPath(AnaPerson))).TaughtModules));
+        Assert.Equal(
+            expected,
+            Assert.Single((await GetAsync(LeaderPath(AnaPerson))).TaughtModules)
+        );
         Assert.Empty((await GetAsync(LeaderPath(DiegoPerson))).TaughtModules);
     }
 

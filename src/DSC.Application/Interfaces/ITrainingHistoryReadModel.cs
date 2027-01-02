@@ -34,7 +34,17 @@ public interface ITrainingHistoryReadModel
         long personId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Obligatorios usados en niveles vigentes. Van aparte porque su uso no impide volver a presentarlos.
+    /// </summary>
+    Task<IReadOnlyList<MandatoryModuleUse>> ListMandatoryModuleUsesAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    );
 }
+
+public sealed record MandatoryModuleUse(long ModuleId, string LevelCode, DateOnly ConfirmedOn);
 
 public sealed record TaughtSession(long ModuleId, string ModuleName, DateOnly Date);
 

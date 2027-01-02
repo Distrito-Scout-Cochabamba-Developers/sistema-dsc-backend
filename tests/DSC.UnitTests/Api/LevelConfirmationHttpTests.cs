@@ -51,7 +51,7 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         long ModuleId,
         bool Approved,
         bool PresentableToday,
-        UseItem? UsedInLevel,
+        UseItem[] UsedInLevels,
         string? ReservedForLevelCode
     );
 
@@ -153,11 +153,11 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         await ActAsync(beto, next.Advisory!.Id, "accept");
         await AssertPresentableAsync(next.Id, Legal);
         var modules = (await HistoryAsync(ana)).Modules.ToDictionary(m => m.ModuleId);
-        Assert.Null(modules[Legal].UsedInLevel);
+        Assert.Equal([new UseItem("IM I-II", "2027-03-06")], modules[Legal].UsedInLevels);
         Assert.True(modules[Legal].PresentableToday);
         foreach (var used in new[] { modules[Tierra], modules[Equipos] })
         {
-            Assert.Equal(new UseItem("IM I-II", "2027-03-06"), used.UsedInLevel);
+            Assert.Equal([new UseItem("IM I-II", "2027-03-06")], used.UsedInLevels);
             Assert.False(used.PresentableToday);
         }
 
@@ -166,7 +166,7 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         await AssertPresentableAsync(next.Id, Legal, Tierra, Equipos);
         Assert.All(
             (await HistoryAsync(ana)).Modules,
-            m => Assert.True(m is { PresentableToday: true, UsedInLevel: null })
+            m => Assert.True(m is { PresentableToday: true, UsedInLevels: [] })
         );
     }
 
@@ -202,6 +202,46 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
 
         await AssertPresentableAsync(second.Id, Legal, Tierra, Equipos);
         await AssertHistoryAsync(Equipos, 1, presentable: true);
+    }
+
+    [Fact]
+    public async Task AMandatoryModuleShowsEveryCurrentLevelItWasUsedIn()
+    {
+        await ApproveAsync(Recent, Legal, Tierra);
+        var first = await ApprovedThirdAsync(Legal, Tierra);
+        await ConfirmedAsync(first.Id);
+        var second = await AnotherReadyForThirdAsync();
+        await ReviewedAsync(await ThirdAsync(second.Id, 1, Legal), "APPROVED");
+        await ConfirmedAsync(second.Id);
+
+        var modules = (await HistoryAsync(ana)).Modules.ToDictionary(m => m.ModuleId);
+
+        Assert.Equal(
+            ["IM I-II", "IM III"],
+            modules[Legal].UsedInLevels.Select(use => use.LevelCode).Order()
+        );
+        Assert.True(modules[Legal].PresentableToday);
+        Assert.Equal(["IM I-II"], modules[Tierra].UsedInLevels.Select(use => use.LevelCode));
+    }
+
+    [Fact]
+    public async Task AModuleUsedAsMandatoryStaysPresentableWhereItIsVoluntary()
+    {
+        await ApproveAsync(Recent, Legal);
+        var first = await ApprovedThirdAsync(Legal);
+        await ConfirmedAsync(first.Id);
+        var second = await AnotherReadyForThirdAsync();
+        Assert.Equal("IM III", second.LevelCode);
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            DELETE FROM training_level_mandatory_module m
+            USING training_level_requirement r, training_level l
+            WHERE r.id = m.training_level_requirement_id AND l.id = r.training_level_id
+                AND l.code = 'IM III' AND m.training_module_id = {Legal}
+            """
+        );
+
+        await AssertPresentableAsync(second.Id, Legal);
     }
 
     [Fact]
@@ -258,10 +298,10 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         var attempts = (await HistoryAsync(ana)).Modules;
         Assert.Equal(2, attempts.Length);
         Assert.Equal(
-            new UseItem("IM I-II", "2027-03-06"),
-            Assert.Single(attempts, m => m.Approved).UsedInLevel
+            [new UseItem("IM I-II", "2027-03-06")],
+            Assert.Single(attempts, m => m.Approved).UsedInLevels
         );
-        Assert.Null(Assert.Single(attempts, m => !m.Approved).UsedInLevel);
+        Assert.Empty(Assert.Single(attempts, m => !m.Approved).UsedInLevels);
     }
 
     [Fact]
@@ -416,7 +456,7 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         Assert.Equal(("2024-03-01", "MANUAL_REGISTRATION"), (level.GrantedOn, level.Origin));
         Assert.All(
             history.Modules,
-            m => Assert.Equal(new UseItem("IM I-II", "2027-03-06"), m.UsedInLevel)
+            m => Assert.Equal([new UseItem("IM I-II", "2027-03-06")], m.UsedInLevels)
         );
         Assert.Equal(
             2,
@@ -465,7 +505,9 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         );
         Assert.Equal([Tierra], confirmations[0].VoluntaryUses.Select(u => u.TrainingModuleId));
         Assert.Empty(confirmations[1].VoluntaryUses);
-        Assert.All((await HistoryAsync(ana)).Modules, m => Assert.Null(m.UsedInLevel));
+        var modules = (await HistoryAsync(ana)).Modules.ToDictionary(m => m.ModuleId);
+        Assert.Equal(["IM I-II"], modules[Legal].UsedInLevels.Select(use => use.LevelCode));
+        Assert.Empty(modules[Tierra].UsedInLevels);
     }
 
     private Task WithdrawLevelsAsync() =>
@@ -528,7 +570,11 @@ public class LevelConfirmationHttpTests(RequirementsPostgres postgres)
         Assert.Equal(
             Enumerable.Repeat((presentable, reservedFor, usedIn), appearances),
             entries.Select(m =>
-                (m.PresentableToday, m.ReservedForLevelCode, m.UsedInLevel?.LevelCode)
+                (
+                    m.PresentableToday,
+                    m.ReservedForLevelCode,
+                    m.UsedInLevels.SingleOrDefault()?.LevelCode
+                )
             )
         );
     }

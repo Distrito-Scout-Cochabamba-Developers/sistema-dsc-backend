@@ -51,8 +51,13 @@ public class GetTrainingHistoryQueryHandler(
         var usedOrReserved = (
             await readModel.ListUsedOrReservedModulesAsync(personId, cancellationToken)
         ).ToLookup(module => module.ModuleId);
+        var mandatoryUses = (
+            await readModel.ListMandatoryModuleUsesAsync(personId, cancellationToken)
+        ).ToLookup(use => use.ModuleId);
         var modules = (await readModel.ListModulesAsync(personId, cancellationToken))
-            .Select(row => ToDto(row, usedOrReserved[row.ModuleId], asOf))
+            .Select(row =>
+                ToDto(row, usedOrReserved[row.ModuleId], mandatoryUses[row.ModuleId], asOf)
+            )
             .OrderBy(module => module.ApprovalDate is null)
             .ThenByDescending(module => module.ApprovalDate)
             .ThenBy(module => module.ModuleName, StringComparer.CurrentCulture)
@@ -91,12 +96,25 @@ public class GetTrainingHistoryQueryHandler(
     private static TrainingHistoryModuleDto ToDto(
         TrainingHistoryModuleRow row,
         IEnumerable<UsedOrReservedModule> usedOrReserved,
+        IEnumerable<MandatoryModuleUse> mandatoryUses,
         DateOnly asOf
     )
     {
         // El uso y la reserva son del módulo aprobado, no de los intentos fallidos del mismo módulo.
         UsedOrReservedModule[] applicable = row.Approved ? [.. usedOrReserved] : [];
-        var use = applicable.Where(x => x.ConfirmedOn is not null).MaxBy(x => x.ConfirmedOn);
+        UsedInLevelDto[] uses = row.Approved
+            ?
+            [
+                .. applicable
+                    .Where(x => x.ConfirmedOn is not null)
+                    .Select(x => new UsedInLevelDto(x.LevelCode, x.ConfirmedOn!.Value))
+                    .Concat(
+                        mandatoryUses.Select(x => new UsedInLevelDto(x.LevelCode, x.ConfirmedOn))
+                    )
+                    .OrderByDescending(x => x.ConfirmedOn)
+                    .DistinctBy(x => x.LevelCode),
+            ]
+            : [];
         var reservation = applicable.FirstOrDefault(x => x.ConfirmedOn is null);
         var mandatory = row.MandatoryForLevelCodes.Count > 0;
         return new TrainingHistoryModuleDto(
@@ -116,9 +134,7 @@ public class GetTrainingHistoryQueryHandler(
                 ),
                 asOf
             ),
-            use is { ConfirmedOn: { } confirmedOn }
-                ? new UsedInLevelDto(use.LevelCode, confirmedOn)
-                : null,
+            uses,
             reservation?.LevelCode,
             row.RegisteredBy is null
                 ? TrainingOriginCodes.System

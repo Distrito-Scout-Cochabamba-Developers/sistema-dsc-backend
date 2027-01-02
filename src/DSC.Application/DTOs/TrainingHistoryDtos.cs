@@ -42,6 +42,9 @@ public record class TrainingHistoryLevelDto(
 
 public record class UsedInLevelDto(string LevelCode, DateOnly ConfirmedOn);
 
+/// <param name="UsedInLevels">
+/// Niveles vigentes que respaldó, del más reciente al más antiguo. Un obligatorio puede respaldar varios.
+/// </param>
 /// <param name="PresentableToday">Orientación general; la elegibilidad para un nivel la da el cotejo.</param>
 /// <param name="ReservedForLevelCode">
 /// Nivel del cuadernillo activo cuyo último tercer envío incluye el módulo como voluntario.
@@ -55,7 +58,7 @@ public record class TrainingHistoryModuleDto(
     bool Approved,
     DateOnly? ApprovalDate,
     bool PresentableToday,
-    UsedInLevelDto? UsedInLevel,
+    IReadOnlyList<UsedInLevelDto> UsedInLevels,
     string? ReservedForLevelCode,
     string Origin,
     PersonRefDto? RegisteredBy,

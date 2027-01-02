@@ -185,6 +185,38 @@ public sealed class TrainingHistoryReadModel(ScoutDbContext db) : ITrainingHisto
         ];
     }
 
+    public async Task<IReadOnlyList<MandatoryModuleUse>> ListMandatoryModuleUsesAsync(
+        long personId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var uses = await db
+            .LevelConfirmations.AsNoTracking()
+            .Where(confirmation =>
+                confirmation.PersonId == personId && confirmation.GrantedLevel.WithdrawnAt == null
+            )
+            .SelectMany(
+                confirmation =>
+                    confirmation.Submission.ModuleCheck!.Modules.Where(module => module.Mandatory),
+                (confirmation, module) =>
+                    new
+                    {
+                        module.TrainingModuleId,
+                        confirmation.GrantedLevel.TrainingLevel.Code,
+                        ConfirmedAt = confirmation.Booklet.ClosedAt!.Value,
+                    }
+            )
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. uses.Select(use => new MandatoryModuleUse(
+                use.TrainingModuleId,
+                use.Code,
+                use.ConfirmedAt.ToBoliviaDate()
+            )),
+        ];
+    }
+
     private sealed record ModuleInfo(
         long Id,
         string Name,
